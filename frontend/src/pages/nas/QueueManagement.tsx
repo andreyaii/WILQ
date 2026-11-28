@@ -59,7 +59,7 @@ export default function QueueManagement() {
             window.cancelAnimationFrame(animationFrame);
             window.clearTimeout(timeout);
         };
-    }, [bookings]);
+    }, []);
 
     const reorder = (sourceReference: string, targetReference: string) => {
         if (sourceReference === targetReference) return;

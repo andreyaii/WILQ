@@ -46,7 +46,8 @@ export default function SubmittedBookings() {
             .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
     }, [bookings, filter, query]);
 
-    useEffect(() => setPage(1), [filter, query]);
+    useEffect(() => setPage(1), []);
+
     useEffect(() => {
         if (
             !highlightReference ||
