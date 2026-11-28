@@ -25,12 +25,12 @@ public class JwtService {
         return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateToken(Account account) {
+    public String generateAccessToken(Account account) {
         return Jwts.builder()
                 .subject(account.getId().toString())
-                .claim("role", account.getRole().getRoleName())
+                .claim("role", account.getRole().getRoleName().name())
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 10))
+                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 15)) // 15 minutes
                 .signWith(getSignInKey())
                 .compact();
     }
@@ -50,5 +50,13 @@ public class JwtService {
                 .parseSignedClaims(token)
                 .getPayload();
         return resolver.apply(claims);
+    }
+
+    public Claims parseClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(getSignInKey())
+                .build()
+                .parseSignedClaims(token) // throws JwtException if invalid/expired
+                .getPayload();
     }
 }

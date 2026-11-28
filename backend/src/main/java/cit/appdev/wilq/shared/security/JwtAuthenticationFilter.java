@@ -1,15 +1,18 @@
 package cit.appdev.wilq.shared.security;
 
 import java.io.IOException;
+import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import cit.appdev.wilq.account.AccountRepository;
+import cit.appdev.wilq.account.entity.RoleName;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -22,7 +25,6 @@ import lombok.RequiredArgsConstructor;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
-    private final AccountRepository accountRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest req,
@@ -38,20 +40,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = header.substring(7);
         try {
-            UUID accountId = jwtService.extractAccountId(token);
+            var claims = jwtService.parseClaims(token);
+            UUID accountId = UUID.fromString(claims.getSubject());
 
-            if (SecurityContextHolder.getContext().getAuthentication() == null
-                    && jwtService.isTokenValid(token)) {
+            String role = claims.get("role", String.class);
+            if (role == null) {
+                chain.doFilter(req, res);
+                return;
+            }
+            RoleName roleName = RoleName.valueOf(role);
 
-                accountRepository.findById(accountId).ifPresent(account -> {
-                    var auth = new UsernamePasswordAuthenticationToken(
-                            account, null, account.getAuthorities());
-                    auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
-                    SecurityContextHolder.getContext().setAuthentication(auth);
-                });
+            Date expiration = claims.getExpiration();
+
+            boolean expired = expiration.before(new Date());
+
+            if (!expired
+                    && role != null
+                    && SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                AuthenticatedAccount principal = new AuthenticatedAccount(accountId, roleName);
+                List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
+                UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(principal, null,
+                        authorities);
+                auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
+                SecurityContextHolder.getContext().setAuthentication(auth);
             }
         } catch (JwtException | IllegalArgumentException ignored) {
-            // malformed/expired token → leave unauthenticated
+            // malformed / expired / bad signature → stay unauthenticated
         }
 
         chain.doFilter(req, res);

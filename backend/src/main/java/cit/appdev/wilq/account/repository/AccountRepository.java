@@ -1,4 +1,4 @@
-package cit.appdev.wilq.account;
+package cit.appdev.wilq.account.repository;
 
 import java.util.Optional;
 import java.util.UUID;
