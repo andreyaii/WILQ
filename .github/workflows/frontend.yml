@@ -42,4 +42,5 @@ jobs:
           version: latest
           
       - name: Run Biome
-        run: biome ci ./frontend
+        working-directory: ./frontend
+        run: biome ci .
