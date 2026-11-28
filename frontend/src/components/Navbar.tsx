@@ -12,7 +12,11 @@ export type Route =
     | "/student/bookings"
     | "/student/bookings/:bookingId"
     | "/student/profile"
-    | "/student/support";
+    | "/student/support"
+    | "/nas/dashboard"
+    | "/nas/bookings"
+    | "/nas/queue"
+    | "/nas/profile";
 
 type NavigationProps = {
     route: Route | string;
@@ -135,6 +139,179 @@ export function StudentSidebar({
                 </div>
             </aside>
         </>
+    );
+}
+
+const nasNavItems: { label: string; path: Route; icon: IconName }[] = [
+    { label: "Dashboard", path: "/nas/dashboard", icon: "grid" },
+    { label: "Submitted Bookings", path: "/nas/bookings", icon: "file" },
+    { label: "Consultation Queue", path: "/nas/queue", icon: "users" },
+    { label: "Profile", path: "/nas/profile", icon: "user" },
+];
+
+export function NasSidebar({
+    route,
+    navigate,
+    mobileOpen,
+    onClose,
+}: SidebarProps) {
+    const goTo = (path: Route) => {
+        navigate(path);
+        onClose();
+    };
+    return (
+        <>
+            {mobileOpen && (
+                <button
+                    className="scrim"
+                    type="button"
+                    aria-label="Close navigation"
+                    onClick={onClose}
+                />
+            )}
+            <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
+                <div className="side-top">
+                    <Brand dark />
+                    <button
+                        className="icon-button mobile-close"
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close menu"
+                    >
+                        <Icon name="close" />
+                    </button>
+                </div>
+                <nav aria-label="NAS moderator navigation">
+                    <span className="nav-label">Workspace</span>
+                    {nasNavItems.map((item) => (
+                        <button
+                            key={item.path}
+                            type="button"
+                            className={
+                                "nav-item " +
+                                (route === item.path ? "active" : "")
+                            }
+                            aria-current={
+                                route === item.path ? "page" : undefined
+                            }
+                            onClick={() => goTo(item.path)}
+                        >
+                            <Icon name={item.icon} />
+                            <span>{item.label}</span>
+                        </button>
+                    ))}
+                </nav>
+                <div className="side-help">
+                    <div className="help-icon">
+                        <Icon name="shield" size={18} />
+                    </div>
+                    <strong>Moderator tools</strong>
+                    <p>
+                        Review submissions, validate entries, and maintain the
+                        consultation queue.
+                    </p>
+                </div>
+                <div className="side-profile">
+                    <div className="avatar">NA</div>
+                    <div>
+                        <strong>NAS Moderator</strong>
+                        <span>Administrative workspace</span>
+                    </div>
+                    <button
+                        type="button"
+                        aria-label="Log out"
+                        title="Log out"
+                        onClick={() => goTo("/login")}
+                    >
+                        <Icon name="logout" size={18} />
+                    </button>
+                </div>
+            </aside>
+        </>
+    );
+}
+
+export function NasTopbar({ onOpen }: { onOpen: () => void }) {
+    const [notificationsOpen, setNotificationsOpen] = useState(false);
+    return (
+        <header className="topbar">
+            <button
+                className="icon-button menu-button"
+                type="button"
+                onClick={onOpen}
+                aria-label="Open menu"
+            >
+                <Icon name="menu" />
+            </button>
+            <div className="top-context">
+                <span>NAS Moderator Workspace</span>
+                <strong>Booking review and queue management</strong>
+            </div>
+            <div className="top-actions">
+                <div className="notification-wrapper">
+                    <button
+                        className={
+                            "notification " +
+                            (notificationsOpen ? "active" : "")
+                        }
+                        type="button"
+                        aria-label="View notifications"
+                        aria-expanded={notificationsOpen}
+                        onClick={() => setNotificationsOpen((value) => !value)}
+                    >
+                        <Icon name="bell" />
+                        <span className="notif-dot" />
+                    </button>
+                    {notificationsOpen && (
+                        <div
+                            className="notification-popup"
+                            role="dialog"
+                            aria-label="Notifications"
+                        >
+                            <div className="notification-header">
+                                <strong>Notifications</strong>
+                                <span className="notification-badge">
+                                    New activity
+                                </span>
+                            </div>
+                            <div className="notification-list">
+                                <div className="notification-item unread">
+                                    <div className="notification-item-dot" />
+                                    <div className="notification-item-content">
+                                        <div className="notification-item-header">
+                                            <strong>
+                                                New booking submissions
+                                            </strong>
+                                            <small>Today</small>
+                                        </div>
+                                        <p>
+                                            Student groups have submitted new
+                                            consultation requests.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="notification-footer">
+                                <button
+                                    type="button"
+                                    onClick={() => setNotificationsOpen(false)}
+                                >
+                                    Dismiss
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                <div className="top-divider" />
+                <div className="top-profile">
+                    <div className="avatar">NA</div>
+                    <div>
+                        <strong>NAS Moderator</strong>
+                        <span>Administrator</span>
+                    </div>
+                </div>
+            </div>
+        </header>
     );
 }
 

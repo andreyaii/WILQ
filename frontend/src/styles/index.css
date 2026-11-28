@@ -3325,6 +3325,24 @@ td.status-cell {
     transform: translateY(1px);
 }
 
+.danger-zone-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.danger-zone-actions .danger-zone-btn {
+    flex: 1 1 120px;
+}
+
+.delete-account-btn {
+    background: #881337;
+}
+
+.delete-account-btn:hover {
+    background: #4c0519;
+}
+
 /* Centered Password Reset Modal & Backdrop with Blur */
 .modal-backdrop {
     position: fixed;
@@ -3606,7 +3624,6 @@ td.status-cell {
 .landing-back-link:hover {
     text-decoration: underline;
 }
-
 @media (max-width: 1100px) {
     .dashboard-grid {
         grid-template-columns: 1fr;
@@ -3676,5 +3693,676 @@ td.status-cell {
     }
     .dashboard-page .page-header {
         gap: 14px;
+    }
+}
+
+.nas-mock-note {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: -2px 0 16px;
+    color: var(--muted);
+    font-size: 10px;
+}
+.nas-dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+    gap: 18px;
+    align-items: start;
+}
+.nas-panel {
+    min-height: 300px;
+    padding: 20px;
+}
+.nas-recent-list {
+    border-top: 1px solid var(--line);
+}
+.nas-recent-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-height: 66px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+.nas-recent-row:hover {
+    background: #faf9fb;
+}
+.nas-recent-main strong,
+.nas-recent-main span,
+.nas-recent-meta span {
+    display: block;
+}
+.nas-recent-main strong {
+    font-size: 12px;
+}
+.nas-recent-main span {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 10px;
+}
+.nas-recent-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+.nas-recent-meta > span {
+    color: var(--muted);
+    font-size: 9px;
+}
+.nas-status-pending {
+    color: var(--amber);
+    background: var(--amber-soft);
+}
+.nas-status-valid {
+    color: var(--green);
+    background: var(--green-soft);
+}
+.nas-status-invalid {
+    color: var(--red);
+    background: var(--red-soft);
+}
+.nas-view-toggle {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #f7f6f8;
+}
+.nas-view-toggle button {
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nas-view-toggle button.active {
+    background: #fff;
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(45, 42, 53, 0.1);
+}
+.nas-queue-preview {
+    display: flex;
+    flex-direction: column;
+}
+.nas-queue-preview-row {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 58px;
+    border-bottom: 1px solid var(--line);
+}
+.nas-position {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f0edf1;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 800;
+}
+.nas-position.first {
+    background: #f2e4a8;
+    color: #65551d;
+}
+.nas-queue-preview-row strong,
+.nas-queue-preview-row div > span {
+    display: block;
+}
+.nas-queue-preview-row strong {
+    font-size: 11px;
+}
+.nas-queue-preview-row div > span {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 9px;
+}
+.nas-queue-state {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    border-radius: 999px;
+    padding: 5px 9px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+.state-next {
+    color: #5d4700;
+    background: #f1d77a;
+    border: 1px solid #d6b84e;
+}
+.state-waiting {
+    color: #514958;
+    background: #e3dee7;
+    border: 1px solid #c8c0ce;
+}
+.state-in-progress {
+    color: #174a91;
+    background: #cfe0fb;
+    border: 1px solid #9dbbe9;
+}
+.nas-review-modal {
+    width: min(620px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(35, 27, 42, 0.24);
+}
+.nas-review-topbar {
+    display: flex;
+    justify-content: space-between;
+    height: 48px;
+    align-items: center;
+    padding: 0 16px 0 22px;
+    border-bottom: 1px solid var(--line);
+}
+.nas-review-topbar h2 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--text);
+}
+.nas-review-body {
+    padding: 18px 22px 4px;
+}
+.nas-review-status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+}
+.nas-review-status > span {
+    color: var(--muted);
+    font-size: 10px;
+}
+.nas-valid-success {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 12px 0 0;
+    border: 1px solid #bce3c5;
+    border-radius: 8px;
+    padding: 9px 11px;
+    background: #edf8ef;
+    color: #28743c;
+    font-size: 10px;
+    font-weight: 700;
+}
+.nas-detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 16px 0;
+}
+.nas-detail-grid div span,
+.nas-detail-grid div strong {
+    display: block;
+}
+.nas-detail-grid div span {
+    color: var(--muted);
+    font-size: 9px;
+    margin-bottom: 4px;
+}
+.nas-detail-grid div strong {
+    font-size: 11px;
+    line-height: 1.45;
+}
+.nas-review-note {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #faf9fb;
+    padding: 12px 14px;
+}
+.nas-review-note span {
+    color: var(--muted);
+    font-size: 9px;
+}
+.nas-review-note p {
+    margin: 5px 0 0;
+    font-size: 11px;
+    line-height: 1.55;
+}
+.nas-review-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 22px 20px;
+}
+.nas-review-action-group {
+    display: flex;
+    gap: 8px;
+}
+.nas-review-action {
+    height: 36px;
+    min-width: 112px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nas-review-invalid {
+    border: 1px solid #e4dfe5;
+    background: #fff;
+    color: #881337;
+}
+.nas-review-valid {
+    border: 1px solid #cfd5d1;
+    background: #fff;
+    color: #28743c;
+}
+.nas-review-valid.success {
+    border-color: #8bc99a;
+    background: #edf8ef;
+    box-shadow: 0 0 0 3px rgba(75, 166, 96, 0.08);
+}
+.nas-review-delete {
+    border: 0;
+    background: #881337;
+    color: #fff;
+}
+.nas-confirm-delete {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.nas-confirm-delete strong {
+    color: #881337;
+    font-size: 12px;
+}
+.nas-confirm-delete p {
+    margin: 3px 0 0;
+    max-width: 360px;
+    color: var(--muted);
+    font-size: 9px;
+}
+.nas-confirm-delete > div:last-child {
+    display: flex;
+    gap: 8px;
+}
+.nas-queue-panel {
+    overflow: hidden;
+}
+.nas-queue-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--line);
+}
+.nas-queue-heading > div:first-child span,
+.nas-queue-heading > div:first-child strong {
+    display: block;
+}
+.nas-queue-heading > div:first-child span {
+    font-size: 12px;
+    font-weight: 700;
+}
+.nas-queue-heading > div:first-child strong {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 9px;
+}
+.nas-queue-legend {
+    display: flex;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 9px;
+}
+.nas-queue-legend span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.nas-queue-legend i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+.legend-next {
+    background: #d7b84b;
+}
+.legend-waiting {
+    background: #aaa3ad;
+}
+.legend-progress {
+    background: #5f8fd3;
+}
+.nas-table-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.icon-action {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+}
+.icon-action:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+.nas-queue-panel tbody tr[draggable="true"] {
+    cursor: grab;
+}
+.nas-queue-panel tbody tr[draggable="true"]:active {
+    cursor: grabbing;
+}
+.nas-queue-panel tbody tr.nas-queue-moving {
+    background: #fffaf0;
+    box-shadow: inset 3px 0 #d7b84b;
+}
+.nas-queue-panel tbody tr.nas-queue-moving td {
+    opacity: 0.72;
+}
+.nas-queue-panel tbody tr.nas-queue-shifted {
+    background: #fffaf0;
+}
+.nas-week-calendar {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+.nas-calendar-controls {
+    min-height: 48px;
+    display: grid;
+    grid-template-columns: 72px 1fr 72px;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+}
+.nas-calendar-controls > div {
+    display: flex;
+    gap: 5px;
+}
+.nas-calendar-controls > div button,
+.nas-today-button {
+    height: 30px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+}
+.nas-calendar-controls > div button {
+    width: 30px;
+    font-size: 17px;
+}
+.nas-today-button {
+    width: 72px;
+    font-size: 9px;
+}
+.nas-calendar-controls > strong {
+    text-align: center;
+    font-size: 11px;
+}
+.nas-calendar-scroll {
+    overflow-x: auto;
+}
+.nas-week-grid {
+    min-width: 760px;
+    display: grid;
+    grid-template-columns: 64px repeat(7, minmax(96px, 1fr));
+    grid-template-rows: 48px 580px;
+}
+.nas-calendar-header {
+    height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: #fbfafc;
+}
+.nas-calendar-header strong {
+    font-size: 10px;
+}
+.nas-calendar-header span {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 8px;
+}
+.nas-calendar-header.today {
+    box-shadow: inset 0 3px #d7b84b;
+    background: #fffaf0;
+}
+.nas-time-header {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 700;
+}
+.nas-calendar-times {
+    grid-column: 1;
+    border-right: 1px solid var(--line);
+}
+.nas-calendar-times div {
+    height: 58px;
+    box-sizing: border-box;
+    padding: 7px 8px 0 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 8px;
+    text-align: right;
+}
+.nas-calendar-day-column {
+    position: relative;
+    grid-row: 2;
+    border-right: 1px solid var(--line);
+    background: #fff;
+}
+.nas-calendar-day-column.today {
+    background: #fffdf7;
+}
+.nas-calendar-hour {
+    height: 58px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--line);
+}
+.nas-calendar-booking {
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    z-index: 2;
+    overflow: hidden;
+    border: 1px solid #e7dfbd;
+    border-left: 3px solid #d7b84b;
+    border-radius: 7px;
+    background: #fffaf0;
+    padding: 5px 6px;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+    box-shadow: 0 2px 5px rgba(67, 60, 73, 0.06);
+}
+.nas-calendar-booking strong,
+.nas-calendar-booking span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.nas-calendar-booking strong {
+    font-size: 9px;
+}
+.nas-calendar-booking span {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 8px;
+}
+.nas-calendar-booking:hover {
+    border-color: #cfae3a;
+    background: #fff5d9;
+}
+.nas-review-invalid.selected {
+    border-color: #e99aa5;
+    background: #fff0f2;
+    color: #a62339;
+    box-shadow: 0 0 0 3px rgba(190, 35, 57, 0.1);
+}
+.nas-bookings-panel tbody tr.nas-booking-highlight td {
+    animation: nasBookingRowHighlight 900ms ease-out both;
+}
+@keyframes nasBookingRowHighlight {
+    0%,
+    18% {
+        background: #fff0b8;
+    }
+    55% {
+        background: #fff8df;
+    }
+    100% {
+        background: transparent;
+    }
+}
+.nas-status-cancelled {
+    color: #6c6570;
+    background: #f0edf1;
+}
+.nas-status-completed {
+    color: var(--blue);
+    background: var(--blue-soft);
+}
+.nas-calendar-booking .nas-calendar-booked-label {
+    width: fit-content;
+    margin: 0 0 3px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    background: #f2e4a8;
+    color: #65551d;
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+.nas-calendar-booking-valid {
+    border-color: #c9e2cd;
+    border-left-color: #58a86a;
+    background: #f2faf3;
+}
+.nas-calendar-booking-valid .nas-calendar-booked-label {
+    background: #dff0e2;
+    color: #28743c;
+}
+.nas-calendar-booking-invalid {
+    border-color: #efc9cd;
+    border-left-color: #d56470;
+    background: #fff5f5;
+}
+.nas-calendar-booking-invalid .nas-calendar-booked-label {
+    background: #fbe2e4;
+    color: #a62339;
+}
+.nas-week-grid {
+    grid-template-columns: 76px repeat(7, minmax(96px, 1fr));
+    grid-template-rows: 48px 580px;
+    align-items: stretch;
+}
+.nas-calendar-header.nas-time-header {
+    align-items: flex-start;
+    padding-left: 12px;
+    box-sizing: border-box;
+}
+.nas-calendar-times {
+    grid-row: 2;
+    grid-column: 1;
+    display: grid;
+    grid-template-rows: repeat(10, 58px);
+    height: 580px;
+    box-sizing: border-box;
+}
+.nas-calendar-times div {
+    height: auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    padding: 0 4px 0 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 9px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.nas-calendar-day-column {
+    grid-row: 2;
+}
+.nas-calendar-day-column .nas-calendar-hour {
+    height: 58px;
+}
+.nas-queue-panel tbody tr.nas-queue-shifted {
+    background: #fffaf0;
+}
+@media (max-width: 860px) {
+    .nas-dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 600px) {
+    .nas-recent-row {
+        grid-template-columns: 1fr;
+        padding: 10px 0;
+    }
+    .nas-recent-meta {
+        align-items: flex-start;
+    }
+    .nas-detail-grid {
+        grid-template-columns: 1fr;
+    }
+    .nas-review-actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+    .nas-review-actions > .nas-review-action-group {
+        width: 100%;
+    }
+    .nas-review-action,
+    .nas-review-action-group .nas-review-action {
+        flex: 1;
+        min-width: 0;
+    }
+    .nas-confirm-delete {
+        align-items: stretch;
+        flex-direction: column;
+    }
+    .nas-confirm-delete > div:last-child {
+        justify-content: flex-end;
+    }
+    .nas-queue-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .nas-view-toggle {
+        margin-top: 8px;
     }
 }

@@ -1,0 +1,429 @@
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { Icon } from "../../components/Icon.tsx";
+import { useNasData } from "../../context/NasDataContext.tsx";
+import {
+    formatNasDate,
+    formatNasTime,
+    NasStatusBadge,
+} from "./NasComponents.tsx";
+
+export default function NasDashboard() {
+    const navigate = useNavigate();
+    const { bookings } = useNasData();
+    const [submissionView, setSubmissionView] = useState<"list" | "calendar">(
+        "calendar",
+    );
+    const [weekOffset, setWeekOffset] = useState(0);
+    const pending = bookings.filter(
+        (booking) => booking.status === "Pending",
+    ).length;
+    const valid = bookings.filter(
+        (booking) => booking.status === "Valid",
+    ).length;
+    const invalid = bookings.filter(
+        (booking) => booking.status === "Invalid",
+    ).length;
+    const recent = [...bookings]
+        .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+        .slice(0, 8);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const start = new Date(today);
+    start.setDate(
+        today.getDate() - ((today.getDay() + 6) % 7) + weekOffset * 7,
+    );
+    const weekDays = Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(start);
+        day.setDate(start.getDate() + index);
+        return day;
+    });
+    const end = weekDays[6];
+    const dateKey = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const todayKey = dateKey(today);
+    const weekLabel = `${start.toLocaleDateString("en-PH", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}`;
+    const hours = Array.from({ length: 10 }, (_, index) => index + 8);
+    const hourHeight = 58;
+
+    return (
+        <main className="student-page">
+            <div className="page-header">
+                <div>
+                    <span className="eyebrow">NAS operations</span>
+                    <h1>Moderator dashboard</h1>
+                    <p>
+                        Review submitted consultations and keep the centralized
+                        queue organized.
+                    </p>
+                </div>
+                <button
+                    className="primary-button"
+                    type="button"
+                    onClick={() => navigate("/nas/bookings")}
+                >
+                    <Icon name="file" size={17} />
+                    View submitted bookings
+                </button>
+            </div>
+            <div className="nas-mock-note">
+                <Icon name="info" size={15} />
+                Student bookings and moderator updates are shared in this
+                browser’s local storage; they are not saved to the database.
+            </div>
+            <section className="stats-grid" aria-label="NAS booking summary">
+                {[
+                    {
+                        label: "Total submitted",
+                        value: bookings.length,
+                        note: "All mock submissions",
+                        icon: "file" as const,
+                        tone: "blue",
+                    },
+                    {
+                        label: "Pending",
+                        value: pending,
+                        note: "Awaiting moderator review",
+                        icon: "clock" as const,
+                        tone: "amber",
+                    },
+                    {
+                        label: "Valid",
+                        value: valid,
+                        note: "Approved for the queue",
+                        icon: "check" as const,
+                        tone: "green",
+                    },
+                    {
+                        label: "Invalid / flagged",
+                        value: invalid,
+                        note: "Requires removal",
+                        icon: "info" as const,
+                        tone: "violet",
+                    },
+                ].map((stat) => (
+                    <article className="stat-card" key={stat.label}>
+                        <div className={"stat-icon " + stat.tone}>
+                            <Icon name={stat.icon} />
+                        </div>
+                        <div>
+                            <span>{stat.label}</span>
+                            <strong>
+                                {String(stat.value).padStart(2, "0")}
+                            </strong>
+                            <small>{stat.note}</small>
+                        </div>
+                    </article>
+                ))}
+            </section>
+            <section className="nas-dashboard-grid">
+                <article className="panel nas-panel">
+                    <div className="panel-heading">
+                        <div>
+                            <span className="eyebrow">Latest submissions</span>
+                            <h2>Recent bookings</h2>
+                        </div>
+                        <div
+                            className="nas-view-toggle"
+                            role="group"
+                            aria-label="Recent bookings view"
+                        >
+                            <button
+                                type="button"
+                                className={
+                                    submissionView === "calendar"
+                                        ? "active"
+                                        : ""
+                                }
+                                aria-pressed={submissionView === "calendar"}
+                                onClick={() => setSubmissionView("calendar")}
+                            >
+                                Calendar
+                            </button>
+                            <button
+                                type="button"
+                                className={
+                                    submissionView === "list" ? "active" : ""
+                                }
+                                aria-pressed={submissionView === "list"}
+                                onClick={() => setSubmissionView("list")}
+                            >
+                                List
+                            </button>
+                        </div>
+                    </div>
+                    {submissionView === "list" ? (
+                        <div className="nas-recent-list">
+                            {recent.length ? (
+                                recent.map((booking) => (
+                                    <button
+                                        type="button"
+                                        className="nas-recent-row"
+                                        key={booking.reference}
+                                        onClick={() =>
+                                            navigate("/nas/bookings")
+                                        }
+                                    >
+                                        <div className="nas-recent-main">
+                                            <strong>{booking.groupName}</strong>
+                                            <span>{booking.purpose}</span>
+                                        </div>
+                                        <div className="nas-recent-meta">
+                                            <span>
+                                                {formatNasDate(booking.date)} ·{" "}
+                                                {formatNasTime(
+                                                    booking.startTime,
+                                                )}
+                                            </span>
+                                            <NasStatusBadge
+                                                status={booking.status}
+                                            />
+                                        </div>
+                                    </button>
+                                ))
+                            ) : (
+                                <div className="empty-state compact-empty">
+                                    <h3>No student submissions yet</h3>
+                                    <p>
+                                        New bookings will appear here once a
+                                        student submits one.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="nas-week-calendar">
+                            <div className="nas-calendar-controls">
+                                <div>
+                                    <button
+                                        type="button"
+                                        aria-label="Previous week"
+                                        onClick={() =>
+                                            setWeekOffset((value) => value - 1)
+                                        }
+                                    >
+                                        ‹
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Next week"
+                                        onClick={() =>
+                                            setWeekOffset((value) => value + 1)
+                                        }
+                                    >
+                                        ›
+                                    </button>
+                                </div>
+                                <strong>{weekLabel}</strong>
+                                <button
+                                    type="button"
+                                    className="nas-today-button"
+                                    onClick={() => setWeekOffset(0)}
+                                >
+                                    Today
+                                </button>
+                            </div>
+                            <div className="nas-calendar-scroll">
+                                <div className="nas-week-grid">
+                                    <div className="nas-calendar-header nas-time-header">
+                                        Time
+                                    </div>
+                                    {weekDays.map((day) => {
+                                        const key = dateKey(day);
+                                        return (
+                                            <div
+                                                className={
+                                                    "nas-calendar-header " +
+                                                    (key === todayKey
+                                                        ? "today"
+                                                        : "")
+                                                }
+                                                key={key}
+                                            >
+                                                <strong>
+                                                    {day.toLocaleDateString(
+                                                        "en-PH",
+                                                        { weekday: "short" },
+                                                    )}
+                                                </strong>
+                                                <span>
+                                                    {day.toLocaleDateString(
+                                                        "en-PH",
+                                                        {
+                                                            month: "short",
+                                                            day: "numeric",
+                                                        },
+                                                    )}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                    <div className="nas-calendar-times">
+                                        {hours.map((hour) => (
+                                            <div key={hour}>
+                                                {new Date(
+                                                    2026,
+                                                    0,
+                                                    1,
+                                                    hour,
+                                                ).toLocaleTimeString("en-PH", {
+                                                    hour: "numeric",
+                                                    minute: "2-digit",
+                                                })}
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {weekDays.map((day) => {
+                                        const key = dateKey(day);
+                                        const dayBookings = recent.filter(
+                                            (booking) => booking.date === key,
+                                        );
+                                        return (
+                                            <div
+                                                className={
+                                                    "nas-calendar-day-column " +
+                                                    (key === todayKey
+                                                        ? "today"
+                                                        : "")
+                                                }
+                                                key={key}
+                                            >
+                                                {hours.map((hour) => (
+                                                    <div
+                                                        className="nas-calendar-hour"
+                                                        key={hour}
+                                                    />
+                                                ))}
+                                                {dayBookings.map((booking) => {
+                                                    const [hour, minute] =
+                                                        booking.startTime
+                                                            .split(":")
+                                                            .map(Number);
+                                                    const [endHour, endMinute] =
+                                                        booking.endTime
+                                                            .split(":")
+                                                            .map(Number);
+                                                    const top =
+                                                        (hour -
+                                                            8 +
+                                                            minute / 60) *
+                                                            hourHeight +
+                                                        4;
+                                                    const duration = Math.max(
+                                                        0.5,
+                                                        (endHour * 60 +
+                                                            endMinute -
+                                                            (hour * 60 +
+                                                                minute)) /
+                                                            60,
+                                                    );
+                                                    return (
+                                                        <button
+                                                            type="button"
+                                                            className={
+                                                                "nas-calendar-booking nas-calendar-booking-" +
+                                                                booking.status.toLowerCase()
+                                                            }
+                                                            style={{
+                                                                top: `${top}px`,
+                                                                height: `${Math.max(42, duration * hourHeight - 8)}px`,
+                                                            }}
+                                                            key={
+                                                                booking.reference
+                                                            }
+                                                            onClick={() =>
+                                                                navigate(
+                                                                    `/nas/bookings?highlight=${encodeURIComponent(booking.reference)}`,
+                                                                )
+                                                            }
+                                                        >
+                                                            <span className="nas-calendar-booked-label">
+                                                                BOOKED
+                                                            </span>
+                                                            <strong>
+                                                                {
+                                                                    booking.groupName
+                                                                }
+                                                            </strong>
+                                                            <span>
+                                                                {formatNasTime(
+                                                                    booking.startTime,
+                                                                )}
+                                                                –
+                                                                {formatNasTime(
+                                                                    booking.endTime,
+                                                                )}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </article>
+                <article className="panel nas-panel">
+                    <div className="panel-heading">
+                        <div>
+                            <span className="eyebrow">Queue preview</span>
+                            <h2>Current order</h2>
+                        </div>
+                        <button
+                            className="text-button"
+                            type="button"
+                            onClick={() => navigate("/nas/queue")}
+                        >
+                            Manage queue
+                        </button>
+                    </div>
+                    <div className="nas-queue-preview">
+                        {bookings
+                            .filter(
+                                (booking) =>
+                                    booking.status === "Pending" ||
+                                    booking.status === "Valid",
+                            )
+                            .sort(
+                                (left, right) =>
+                                    left.queueOrder - right.queueOrder,
+                            )
+                            .slice(0, 4)
+                            .map((booking, index) => (
+                                <div
+                                    className="nas-queue-preview-row"
+                                    key={booking.reference}
+                                >
+                                    <span
+                                        className={
+                                            "nas-position " +
+                                            (index === 0 ? "first" : "")
+                                        }
+                                    >
+                                        {index + 1}
+                                    </span>
+                                    <div>
+                                        <strong>{booking.groupName}</strong>
+                                        <span>{booking.reference}</span>
+                                    </div>
+                                    <span
+                                        className={
+                                            "nas-queue-state state-" +
+                                            booking.queueStatus
+                                                .toLowerCase()
+                                                .replace(" ", "-")
+                                        }
+                                    >
+                                        {booking.queueStatus}
+                                    </span>
+                                </div>
+                            ))}
+                    </div>
+                </article>
+            </section>
+        </main>
+    );
+}

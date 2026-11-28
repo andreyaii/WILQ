@@ -1,0 +1,355 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import { Icon } from "../../components/Icon.tsx";
+import {
+    type NasBookingStatus,
+    useNasData,
+} from "../../context/NasDataContext.tsx";
+import {
+    BookingReviewModal,
+    formatNasDate,
+    formatNasTime,
+    NasStatusBadge,
+} from "./NasComponents.tsx";
+
+type FilterStatus = "All" | NasBookingStatus;
+const PAGE_SIZE = 10;
+
+export default function SubmittedBookings() {
+    const { bookings } = useNasData();
+    const [searchParams] = useSearchParams();
+    const [filter, setFilter] = useState<FilterStatus>("All");
+    const [query, setQuery] = useState("");
+    const [page, setPage] = useState(1);
+    const [reviewReference, setReviewReference] = useState<string | null>(null);
+    const [highlightedReference, setHighlightedReference] = useState<
+        string | null
+    >(null);
+    const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
+    const handledHighlight = useRef<string | null>(null);
+    const highlightReference = searchParams.get("highlight");
+
+    const filtered = useMemo(() => {
+        const normalized = query.trim().toLowerCase();
+        return [...bookings]
+            .filter((booking) => filter === "All" || booking.status === filter)
+            .filter(
+                (booking) =>
+                    !normalized ||
+                    [
+                        booking.reference,
+                        booking.groupName,
+                        booking.representative,
+                        booking.purpose,
+                    ].some((value) => value.toLowerCase().includes(normalized)),
+            )
+            .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+    }, [bookings, filter, query]);
+
+    useEffect(() => setPage(1), [filter, query]);
+    useEffect(() => {
+        if (
+            !highlightReference ||
+            handledHighlight.current === highlightReference
+        )
+            return;
+        const index = filtered.findIndex(
+            (booking) => booking.reference === highlightReference,
+        );
+        if (index < 0) return;
+
+        const targetPage = Math.floor(index / PAGE_SIZE) + 1;
+        if (page !== targetPage) {
+            setPage(targetPage);
+            return;
+        }
+
+        handledHighlight.current = highlightReference;
+        setHighlightedReference(highlightReference);
+        const scrollTimer = window.setTimeout(() => {
+            rowRefs.current
+                .get(highlightReference)
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+        const highlightTimer = window.setTimeout(
+            () => setHighlightedReference(null),
+            2600,
+        );
+        return () => {
+            window.clearTimeout(scrollTimer);
+            window.clearTimeout(highlightTimer);
+        };
+    }, [highlightReference, filtered, page]);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const start = (page - 1) * PAGE_SIZE;
+    const displayed = filtered.slice(start, start + PAGE_SIZE);
+    const reviewBooking =
+        bookings.find((booking) => booking.reference === reviewReference) ??
+        null;
+
+    const filters: FilterStatus[] = [
+        "All",
+        "Pending",
+        "Valid",
+        "Invalid",
+        "Cancelled",
+        "Completed",
+    ];
+    const countFor = (value: FilterStatus) =>
+        value === "All"
+            ? bookings.length
+            : bookings.filter((booking) => booking.status === value).length;
+
+    return (
+        <main className="student-page">
+            <div className="page-header">
+                <div>
+                    <span className="eyebrow">Booking management</span>
+                    <h1>Submitted bookings</h1>
+                    <p>
+                        Review student group requests and validate submissions
+                        before they enter the queue.
+                    </p>
+                </div>
+            </div>
+            <section className="panel booking-list-panel nas-bookings-panel">
+                <div className="table-toolbar">
+                    <div
+                        className="tabs"
+                        role="tablist"
+                        aria-label="Filter submissions"
+                    >
+                        {filters.map((value) => (
+                            <button
+                                key={value}
+                                type="button"
+                                role="tab"
+                                aria-selected={filter === value}
+                                className={filter === value ? "active" : ""}
+                                onClick={() => setFilter(value)}
+                            >
+                                {value}
+                                <span>{countFor(value)}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <label className="search-box">
+                        <Icon name="search" size={15} />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Search submissions"
+                            aria-label="Search submitted bookings"
+                        />
+                    </label>
+                </div>
+
+                {displayed.length > 0 ? (
+                    <>
+                        <div className="table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Booking reference</th>
+                                        <th>Student group</th>
+                                        <th>Purpose</th>
+                                        <th>Requested date</th>
+                                        <th>Requested time</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {displayed.map((booking) => (
+                                        <tr
+                                            key={booking.reference}
+                                            ref={(row) => {
+                                                if (row)
+                                                    rowRefs.current.set(
+                                                        booking.reference,
+                                                        row,
+                                                    );
+                                                else
+                                                    rowRefs.current.delete(
+                                                        booking.reference,
+                                                    );
+                                            }}
+                                            className={
+                                                highlightedReference ===
+                                                booking.reference
+                                                    ? "nas-booking-highlight"
+                                                    : ""
+                                            }
+                                        >
+                                            <td>
+                                                <strong>
+                                                    {booking.reference}
+                                                </strong>
+                                                <span>
+                                                    Submitted{" "}
+                                                    {new Date(
+                                                        booking.submittedAt,
+                                                    ).toLocaleDateString(
+                                                        "en-PH",
+                                                        {
+                                                            month: "short",
+                                                            day: "numeric",
+                                                        },
+                                                    )}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <strong>
+                                                    {booking.groupName}
+                                                </strong>
+                                                <span>
+                                                    {booking.program} ·{" "}
+                                                    {booking.section}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <strong>
+                                                    {booking.purpose}
+                                                </strong>
+                                                <span>
+                                                    {booking.representative}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <strong>
+                                                    {formatNasDate(
+                                                        booking.date,
+                                                    )}
+                                                </strong>
+                                                <span>{booking.location}</span>
+                                            </td>
+                                            <td>
+                                                <strong>
+                                                    {formatNasTime(
+                                                        booking.startTime,
+                                                    )}
+                                                </strong>
+                                                <span>
+                                                    to{" "}
+                                                    {formatNasTime(
+                                                        booking.endTime,
+                                                    )}
+                                                </span>
+                                            </td>
+                                            <td className="status-cell">
+                                                <NasStatusBadge
+                                                    status={booking.status}
+                                                />
+                                            </td>
+                                            <td>
+                                                <button
+                                                    className="view-button"
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setReviewReference(
+                                                            booking.reference,
+                                                        )
+                                                    }
+                                                >
+                                                    Review{" "}
+                                                    <Icon
+                                                        name="arrow"
+                                                        size={14}
+                                                    />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="table-footer">
+                            <span>
+                                Showing {start + 1}–
+                                {Math.min(start + PAGE_SIZE, filtered.length)}{" "}
+                                of {filtered.length} bookings
+                            </span>
+                            <div className="pagination-controls">
+                                <button
+                                    type="button"
+                                    aria-label="Previous page"
+                                    disabled={page === 1}
+                                    onClick={() =>
+                                        setPage((value) =>
+                                            Math.max(1, value - 1),
+                                        )
+                                    }
+                                >
+                                    ‹
+                                </button>
+                                {Array.from(
+                                    { length: totalPages },
+                                    (_, index) => index + 1,
+                                ).map((value) => (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        className={
+                                            page === value ? "active" : ""
+                                        }
+                                        onClick={() => setPage(value)}
+                                    >
+                                        {value}
+                                    </button>
+                                ))}
+                                <button
+                                    type="button"
+                                    aria-label="Next page"
+                                    disabled={page === totalPages}
+                                    onClick={() =>
+                                        setPage((value) =>
+                                            Math.min(totalPages, value + 1),
+                                        )
+                                    }
+                                >
+                                    ›
+                                </button>
+                            </div>
+                        </div>
+                    </>
+                ) : (
+                    <div className="empty-state panel-empty">
+                        <div className="empty-state-icon">
+                            <Icon name="search" size={23} />
+                        </div>
+                        <h2>
+                            {bookings.length === 0
+                                ? "No student bookings yet"
+                                : "No matching bookings"}
+                        </h2>
+                        <p>
+                            {bookings.length === 0
+                                ? "When a student submits a consultation booking, it will appear here automatically."
+                                : "Try another status filter or search term."}
+                        </p>
+                        {bookings.length > 0 && (
+                            <button
+                                className="secondary-button"
+                                type="button"
+                                onClick={() => {
+                                    setQuery("");
+                                    setFilter("All");
+                                }}
+                            >
+                                Clear filters
+                            </button>
+                        )}
+                    </div>
+                )}
+            </section>
+
+            {reviewBooking && (
+                <BookingReviewModal
+                    booking={reviewBooking}
+                    onClose={() => setReviewReference(null)}
+                />
+            )}
+        </main>
+    );
+}

@@ -39,6 +39,13 @@ export type Booking = {
     status: BookingStatus;
     createdAt: string;
     updatedAt: string;
+    groupName?: string;
+    groupCode?: string;
+    program?: string;
+    section?: string;
+    representative?: string;
+    email?: string;
+    queueOrder?: number;
 };
 
 export type StudentProfile = {
@@ -87,6 +94,9 @@ type StudentDataValue = WorkspaceState & {
     getRemainingSeats: (slot: ConsultationSlot) => number;
     createBooking: (slotId: string, purpose: string, notes: string) => Booking;
     cancelBooking: (reference: string) => void;
+    updateBookingStatus: (reference: string, status: BookingStatus) => void;
+    deleteBooking: (reference: string) => void;
+    reorderBookings: (sourceReference: string, targetReference: string) => void;
     updateProfile: (updates: Partial<StudentProfile>) => void;
     currentUser: UserAccount | null;
     isAuthenticated: boolean;
@@ -483,6 +493,18 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                 status: "Pending",
                 createdAt: timestamp,
                 updatedAt: timestamp,
+                groupName: state.profile.groupName,
+                groupCode: state.profile.groupCode,
+                program: state.profile.program,
+                section: state.profile.section,
+                representative: state.profile.representative,
+                email: state.profile.email,
+                queueOrder:
+                    state.bookings.reduce(
+                        (highest, current) =>
+                            Math.max(highest, current.queueOrder ?? -1),
+                        -1,
+                    ) + 1,
             };
 
             setState((current) => ({
@@ -510,6 +532,80 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                         : item,
                 ),
             }));
+        };
+
+        const updateBookingStatus = (
+            reference: string,
+            status: BookingStatus,
+        ) => {
+            const timestamp = new Date().toISOString();
+            setState((current) => ({
+                ...current,
+                bookings: current.bookings.map((booking) =>
+                    booking.reference === reference
+                        ? { ...booking, status, updatedAt: timestamp }
+                        : booking,
+                ),
+            }));
+        };
+
+        const deleteBooking = (reference: string) => {
+            setState((current) => ({
+                ...current,
+                bookings: current.bookings.filter(
+                    (booking) => booking.reference !== reference,
+                ),
+            }));
+        };
+
+        const reorderBookings = (
+            sourceReference: string,
+            targetReference: string,
+        ) => {
+            setState((current) => {
+                const queue = current.bookings
+                    .filter(
+                        (booking) =>
+                            booking.status === "Pending" ||
+                            booking.status === "Approved",
+                    )
+                    .sort(
+                        (left, right) =>
+                            (left.queueOrder ?? Number.MAX_SAFE_INTEGER) -
+                                (right.queueOrder ?? Number.MAX_SAFE_INTEGER) ||
+                            left.createdAt.localeCompare(right.createdAt),
+                    );
+                const sourceIndex = queue.findIndex(
+                    (booking) => booking.reference === sourceReference,
+                );
+                const targetIndex = queue.findIndex(
+                    (booking) => booking.reference === targetReference,
+                );
+                if (
+                    sourceIndex < 0 ||
+                    targetIndex < 0 ||
+                    sourceIndex === targetIndex
+                ) {
+                    return current;
+                }
+
+                const [moved] = queue.splice(sourceIndex, 1);
+                queue.splice(targetIndex, 0, moved);
+                const orderByReference = new Map(
+                    queue.map((booking, index) => [booking.reference, index]),
+                );
+                return {
+                    ...current,
+                    bookings: current.bookings.map((booking) => {
+                        const queueOrder = orderByReference.get(
+                            booking.reference,
+                        );
+                        return queueOrder === undefined
+                            ? booking
+                            : { ...booking, queueOrder };
+                    }),
+                };
+            });
         };
 
         const updateProfile = (updates: Partial<StudentProfile>) => {
@@ -741,6 +837,9 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             getRemainingSeats,
             createBooking,
             cancelBooking,
+            updateBookingStatus,
+            deleteBooking,
+            reorderBookings,
             updateProfile,
             currentUser,
             isAuthenticated: Boolean(currentUser),

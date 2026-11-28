@@ -2,14 +2,21 @@ import { useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
 import {
     type Route as AppRoute,
+    NasSidebar,
+    NasTopbar,
     StudentSidebar,
     StudentTopbar,
 } from "../components/Navbar";
+import { NasDataProvider } from "../context/NasDataContext";
 import { StudentDataProvider } from "../context/StudentDataContext";
 import Bookings from "../pages/common/Bookings";
 import Dashboard from "../pages/common/Dashboard";
 import Landing from "../pages/common/Landing";
 import Profile from "../pages/common/Profile";
+import NasDashboard from "../pages/nas/Dashboard";
+import NasProfile from "../pages/nas/Profile";
+import QueueManagement from "../pages/nas/QueueManagement";
+import SubmittedBookings from "../pages/nas/SubmittedBookings";
 import BookingConfirmation from "../pages/studentgroup/BookingConfirmation";
 import BookingDetails from "../pages/studentgroup/BookingDetails";
 import Slots from "../pages/studentgroup/Slots";
@@ -21,6 +28,7 @@ export default function Routing() {
     const location = useLocation();
     const [mobileOpen, setMobileOpen] = useState(false);
     const isStudentPage = location.pathname.startsWith("/student");
+    const isNasPage = location.pathname.startsWith("/nas");
 
     const handleNavigate = (path: AppRoute) => {
         navigate(path);
@@ -29,7 +37,45 @@ export default function Routing() {
     return (
         <StudentDataProvider>
             <ScrollToTop />
-            {isStudentPage ? (
+            {isNasPage ? (
+                <NasDataProvider>
+                    <div className="student-layout">
+                        <NasSidebar
+                            route={location.pathname}
+                            navigate={handleNavigate}
+                            mobileOpen={mobileOpen}
+                            onClose={() => setMobileOpen(false)}
+                        />
+                        <div className="student-main">
+                            <NasTopbar onOpen={() => setMobileOpen(true)} />
+                            <div className="student-content">
+                                <Routes>
+                                    <Route
+                                        path="/nas/dashboard"
+                                        element={<NasDashboard />}
+                                    />
+                                    <Route
+                                        path="/nas/bookings"
+                                        element={<SubmittedBookings />}
+                                    />
+                                    <Route
+                                        path="/nas/queue"
+                                        element={<QueueManagement />}
+                                    />
+                                    <Route
+                                        path="/nas/profile"
+                                        element={<NasProfile />}
+                                    />
+                                    <Route
+                                        path="*"
+                                        element={<NasDashboard />}
+                                    />
+                                </Routes>
+                            </div>
+                        </div>
+                    </div>
+                </NasDataProvider>
+            ) : isStudentPage ? (
                 <div className="student-layout">
                     <StudentSidebar
                         route={location.pathname}
