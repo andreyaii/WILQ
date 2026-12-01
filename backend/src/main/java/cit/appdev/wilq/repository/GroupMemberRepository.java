@@ -1,5 +1,5 @@
 
-package cit.appdev.wilq.studentgroup;
+package cit.appdev.wilq.repository;
 
 import java.util.List;
 import java.util.Optional;
@@ -7,7 +7,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-import cit.appdev.wilq.studentgroup.entity.GroupMember;
+import cit.appdev.wilq.entity.GroupMember;
 
 @Repository
 public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> {

@@ -1,11 +1,11 @@
-package cit.appdev.wilq.shared.security;
+package cit.appdev.wilq.security;
 
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import cit.appdev.wilq.account.entity.Account;
-import cit.appdev.wilq.account.repository.AccountRepository;
+import cit.appdev.wilq.entity.Account;
+import cit.appdev.wilq.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
 
 @Service

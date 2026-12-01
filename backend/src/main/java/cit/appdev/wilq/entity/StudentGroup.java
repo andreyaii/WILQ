@@ -1,5 +1,7 @@
 
-package cit.appdev.wilq.studentgroup.entity;
+package cit.appdev.wilq.entity;
+
+import cit.appdev.wilq.entity.Account;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,39 +10,34 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "tbl_group_member")
+@Table(name = "tbl_student_group")
 @Getter
+@lombok.Setter
 @NoArgsConstructor
-public class GroupMember {
+public class StudentGroup {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(
-            name = "group_id",
-            referencedColumnName = "id",
-            nullable = false
-    )
-    private StudentGroup studentGroup;
-
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
-            name = "student_number",
-            referencedColumnName = "student_number",
+            name = "account_id",
+            referencedColumnName = "id",
             nullable = false,
             unique = true
     )
-    private Student student;
+    private Account account;
 
-    @Column(name = "is_leader", nullable = false)
-    private boolean isLeader;
+    @Column(name = "group_name", nullable = false)
+    private String groupName;
+
+    @Column(name = "project_type", nullable = false)
+    private String projectType;
 }

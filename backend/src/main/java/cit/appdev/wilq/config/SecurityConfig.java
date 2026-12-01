@@ -1,4 +1,4 @@
-package cit.appdev.wilq.shared.config;
+package cit.appdev.wilq.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,8 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import cit.appdev.wilq.account.entity.RoleName;
-import cit.appdev.wilq.shared.security.JwtAuthenticationFilter;
+import cit.appdev.wilq.entity.RoleName;
+import cit.appdev.wilq.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 
 @Configuration
@@ -27,6 +27,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                .cors(org.springframework.security.config.Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/auth/**", "/api/public/**",
@@ -35,6 +36,9 @@ public class SecurityConfig {
                         .permitAll()
 
                         .requestMatchers("/api/admin/**").hasRole(RoleName.ADMIN.name())
+                        .requestMatchers("/api/nas/**").hasRole(RoleName.NAS.name())
+                        .requestMatchers("/api/instructor/**").hasRole(RoleName.INSTRUCTOR.name())
+                        .requestMatchers("/api/student/**").hasRole(RoleName.STUDENT_GROUP.name())
 
                         .requestMatchers("/api/users/**").authenticated()
                         .anyRequest().authenticated())

@@ -1,4 +1,4 @@
-package cit.appdev.wilq.shared.security;
+package cit.appdev.wilq.security;
 
 import java.io.IOException;
 import java.util.Date;
@@ -12,7 +12,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import cit.appdev.wilq.account.entity.RoleName;
+import cit.appdev.wilq.entity.RoleName;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

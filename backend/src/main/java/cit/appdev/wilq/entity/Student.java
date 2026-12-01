@@ -1,5 +1,5 @@
 
-package cit.appdev.wilq.studentgroup.entity;
+package cit.appdev.wilq.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "tbl_student")
 @Getter
+@lombok.Setter
 @NoArgsConstructor
 public class Student {
 

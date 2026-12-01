@@ -1,4 +1,4 @@
-package cit.appdev.wilq.shared.security;
+package cit.appdev.wilq.security;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
@@ -10,7 +10,7 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import cit.appdev.wilq.account.entity.Account;
+import cit.appdev.wilq.entity.Account;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;

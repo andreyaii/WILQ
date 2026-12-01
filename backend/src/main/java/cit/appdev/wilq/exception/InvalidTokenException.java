@@ -1,4 +1,4 @@
-package cit.appdev.wilq.shared.exception;
+package cit.appdev.wilq.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
