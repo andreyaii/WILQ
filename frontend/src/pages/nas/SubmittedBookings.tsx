@@ -16,11 +16,14 @@ type FilterStatus = "All" | NasBookingStatus;
 const PAGE_SIZE = 10;
 
 export default function SubmittedBookings() {
-    const { bookings } = useNasData();
+    const { bookings, deleteBookings } = useNasData();
     const [searchParams] = useSearchParams();
     const [filter, setFilter] = useState<FilterStatus>("All");
     const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
+    const [selectedReferences, setSelectedReferences] = useState<Set<string>>(
+        new Set(),
+    );
     const [reviewReference, setReviewReference] = useState<string | null>(null);
     const [highlightedReference, setHighlightedReference] = useState<
         string | null
@@ -87,6 +90,50 @@ export default function SubmittedBookings() {
     const reviewBooking =
         bookings.find((booking) => booking.reference === reviewReference) ??
         null;
+    const deletableInvalidReferences = bookings
+        .filter(
+            (booking) =>
+                booking.status === "Invalid" &&
+                booking.sessionStatus === "Not Started",
+        )
+        .map((booking) => booking.reference);
+    const deletableInvalidSet = new Set(deletableInvalidReferences);
+    const selectedInvalidReferences = [...selectedReferences].filter((reference) =>
+        deletableInvalidSet.has(reference),
+    );
+    const allInvalidSelected =
+        deletableInvalidReferences.length > 0 &&
+        deletableInvalidReferences.every((reference) =>
+            selectedReferences.has(reference),
+        );
+
+    const toggleSelectAllInvalid = (checked: boolean) => {
+        setSelectedReferences(
+            checked ? new Set(deletableInvalidReferences) : new Set(),
+        );
+    };
+
+    const toggleBookingSelection = (reference: string, checked: boolean) => {
+        setSelectedReferences((current) => {
+            const next = new Set(current);
+            if (checked) next.add(reference);
+            else next.delete(reference);
+            return next;
+        });
+    };
+
+    const deleteSelectedInvalid = () => {
+        if (selectedInvalidReferences.length === 0) return;
+        if (
+            !window.confirm(
+                `Delete ${selectedInvalidReferences.length} selected invalid booking${selectedInvalidReferences.length === 1 ? "" : "s"}? This cannot be undone.`,
+            )
+        ) {
+            return;
+        }
+        deleteBookings(selectedInvalidReferences);
+        setSelectedReferences(new Set());
+    };
 
     const filters: FilterStatus[] = [
         "All",
@@ -113,6 +160,38 @@ export default function SubmittedBookings() {
                     </p>
                 </div>
             </div>
+            <section
+                className="panel nas-bulk-panel"
+                aria-label="Invalid booking bulk actions"
+            >
+                <div className="nas-bulk-toolbar">
+                    <label className="nas-select-all">
+                        <input
+                            type="checkbox"
+                            checked={allInvalidSelected}
+                            disabled={deletableInvalidReferences.length === 0}
+                            onChange={(event) =>
+                                toggleSelectAllInvalid(event.target.checked)
+                            }
+                        />
+                        Select all invalid bookings (
+                        {deletableInvalidReferences.length})
+                    </label>
+                    <div>
+                        <span>
+                            {selectedInvalidReferences.length} selected
+                        </span>
+                        <button
+                            type="button"
+                            className="nas-bulk-delete"
+                            disabled={selectedInvalidReferences.length === 0}
+                            onClick={deleteSelectedInvalid}
+                        >
+                            Delete selected invalid
+                        </button>
+                    </div>
+                </div>
+            </section>
             <section className="panel booking-list-panel nas-bookings-panel">
                 <div className="table-toolbar">
                     <div
@@ -145,13 +224,13 @@ export default function SubmittedBookings() {
                         />
                     </label>
                 </div>
-
                 {displayed.length > 0 ? (
                     <>
                         <div className="table-scroll">
                             <table>
                                 <thead>
                                     <tr>
+                                        <th aria-label="Select booking" />
                                         <th>Booking reference</th>
                                         <th>Student group</th>
                                         <th>Purpose</th>
@@ -184,6 +263,30 @@ export default function SubmittedBookings() {
                                             }
                                         >
                                             <td>
+                                                {booking.status ===
+                                                    "Invalid" && (
+                                                    <input
+                                                        type="checkbox"
+                                                        aria-label={`Select invalid booking ${booking.reference}`}
+                                                        checked={selectedReferences.has(
+                                                            booking.reference,
+                                                        )}
+                                                        disabled={
+                                                            !deletableInvalidSet.has(
+                                                                booking.reference,
+                                                            )
+                                                        }
+                                                        onChange={(event) =>
+                                                            toggleBookingSelection(
+                                                                booking.reference,
+                                                                event.target
+                                                                    .checked,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            </td>
+                                            <td>
                                                 <strong>
                                                     {booking.reference}
                                                 </strong>
@@ -214,6 +317,7 @@ export default function SubmittedBookings() {
                                                     {booking.purpose}
                                                 </strong>
                                                 <span>
+                                                    Group leader:{" "}
                                                     {booking.representative}
                                                 </span>
                                             </td>

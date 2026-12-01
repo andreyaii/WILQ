@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import { type NasBooking, useNasData } from "../../context/NasDataContext.tsx";
 import {
@@ -14,12 +14,17 @@ export default function QueueManagement() {
     const [movingReference, setMovingReference] = useState<string | null>(null);
     const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
     const previousPositions = useRef<Map<string, number> | null>(null);
-    const queue = bookings
-        .filter(
-            (booking) =>
-                booking.status === "Pending" || booking.status === "Valid",
-        )
-        .sort((left, right) => left.queueOrder - right.queueOrder);
+    const queue = useMemo(
+        () =>
+            bookings
+                .filter(
+                    (booking) =>
+                        booking.status === "Pending" ||
+                        booking.status === "Valid",
+                )
+                .sort((left, right) => left.queueOrder - right.queueOrder),
+        [bookings],
+    );
     const reviewBooking =
         bookings.find((booking) => booking.reference === reviewReference) ??
         null;
@@ -49,17 +54,20 @@ export default function QueueManagement() {
         const animationFrame = window.requestAnimationFrame(() => {
             for (const row of movedRows) {
                 row.style.transition =
-                    "transform 420ms cubic-bezier(0.2, 0.75, 0.25, 1)";
+                    "transform 720ms cubic-bezier(0.22, 0.61, 0.36, 1)";
                 row.style.transform = "";
             }
         });
-        const timeout = window.setTimeout(() => setMovingReference(null), 450);
+        const timeout = window.setTimeout(
+            () => setMovingReference(null),
+            750,
+        );
 
         return () => {
             window.cancelAnimationFrame(animationFrame);
             window.clearTimeout(timeout);
         };
-    }, []);
+    }, [queue]);
 
     const reorder = (sourceReference: string, targetReference: string) => {
         if (sourceReference === targetReference) return;

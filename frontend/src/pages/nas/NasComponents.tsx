@@ -1,4 +1,4 @@
-import { type SubmitEvent, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import {
     type NasBooking,
@@ -36,24 +36,15 @@ export function BookingReviewModal({
     booking: NasBooking;
     onClose: () => void;
 }) {
-    const { setBookingStatus, deleteBooking } = useNasData();
-    const [confirmDelete, setConfirmDelete] = useState(false);
+    const { setBookingStatus } = useNasData();
 
     useEffect(() => {
         const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape")
-                confirmDelete ? setConfirmDelete(false) : onClose();
+            if (event.key === "Escape") onClose();
         };
         window.addEventListener("keydown", closeOnEscape);
         return () => window.removeEventListener("keydown", closeOnEscape);
-    }, [confirmDelete, onClose]);
-
-    const confirm = (event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        deleteBooking(booking.reference);
-        setConfirmDelete(false);
-        onClose();
-    };
+    }, [onClose]);
 
     return (
         <div
@@ -99,7 +90,7 @@ export function BookingReviewModal({
                             <strong>{booking.groupName}</strong>
                         </div>
                         <div>
-                            <span>Representative</span>
+                            <span>Group leader</span>
                             <strong>{booking.representative}</strong>
                         </div>
                         <div>
@@ -142,33 +133,10 @@ export function BookingReviewModal({
                     </div>
                 </div>
                 <div className="nas-review-actions">
-                    {confirmDelete ? (
-                        <form className="nas-confirm-delete" onSubmit={confirm}>
-                            <div>
-                                <strong>Delete invalid booking?</strong>
-                                <p>
-                                    This removes the submission from the
-                                    moderator workspace.
-                                </p>
-                            </div>
-                            <div>
-                                <button
-                                    type="button"
-                                    className="modal-cancel-btn"
-                                    onClick={() => setConfirmDelete(false)}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="nas-review-action nas-review-delete"
-                                >
-                                    Confirm delete
-                                </button>
-                            </div>
-                        </form>
-                    ) : (
-                        <>
+                    {["Pending", "Valid", "Invalid"].includes(
+                        booking.status,
+                    ) ? (
+                        <div className="nas-review-action-group">
                             <button
                                 type="button"
                                 aria-pressed={booking.status === "Invalid"}
@@ -187,33 +155,28 @@ export function BookingReviewModal({
                                 <Icon name="close" size={15} />
                                 Mark invalid
                             </button>
-                            <div className="nas-review-action-group">
-                                <button
-                                    type="button"
-                                    className={
-                                        booking.status === "Valid"
-                                            ? "nas-review-action nas-review-valid success"
-                                            : "nas-review-action nas-review-valid"
-                                    }
-                                    onClick={() =>
-                                        setBookingStatus(
-                                            booking.reference,
-                                            "Valid",
-                                        )
-                                    }
-                                >
-                                    <Icon name="check" size={15} />
-                                    Mark valid
-                                </button>
-                                <button
-                                    type="button"
-                                    className="nas-review-action nas-review-delete"
-                                    onClick={() => setConfirmDelete(true)}
-                                >
-                                    Delete invalid
-                                </button>
-                            </div>
-                        </>
+                            <button
+                                type="button"
+                                className={
+                                    booking.status === "Valid"
+                                        ? "nas-review-action nas-review-valid success"
+                                        : "nas-review-action nas-review-valid"
+                                }
+                                onClick={() =>
+                                    setBookingStatus(
+                                        booking.reference,
+                                        "Valid",
+                                    )
+                                }
+                            >
+                                <Icon name="check" size={15} />
+                                Mark valid
+                            </button>
+                        </div>
+                    ) : (
+                        <p className="nas-review-readonly-status">
+                            This booking is closed and cannot be reclassified.
+                        </p>
                     )}
                 </div>
             </div>

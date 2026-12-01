@@ -22,14 +22,14 @@ function StatusBadge({ status }: { status: BookingStatus }) {
 
 export default function Bookings() {
     const navigate = useNavigate();
-    const { bookings, getSlot } = useStudentData();
+    const { myBookings, getSlot, getBookingSchedule } = useStudentData();
     const [filter, setFilter] = useState<FilterStatus>("All");
     const [query, setQuery] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
 
     const filtered = useMemo(() => {
         const normalized = query.trim().toLowerCase();
-        return [...bookings]
+        return [...myBookings]
             .filter((booking) => {
                 const statusMatches =
                     filter === "All" ||
@@ -46,7 +46,7 @@ export default function Bookings() {
                 return statusMatches && textMatches;
             })
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    }, [bookings, filter, query, getSlot]);
+    }, [myBookings, filter, query, getSlot]);
 
     useEffect(() => {
         setCurrentPage(1);
@@ -63,14 +63,14 @@ export default function Bookings() {
 
     const countFor = (value: FilterStatus) =>
         value === "All"
-            ? bookings.length
+            ? myBookings.length
             : value === "Cancelled"
-              ? bookings.filter(
+            ? myBookings.filter(
                     (booking) =>
                         booking.status === "Cancelled" ||
                         booking.status === "Rejected",
                 ).length
-              : bookings.filter((booking) => booking.status === value).length;
+              : myBookings.filter((booking) => booking.status === value).length;
 
     const filters: FilterStatus[] = [
         "All",
@@ -153,6 +153,10 @@ export default function Bookings() {
                                 <tbody>
                                     {paginatedBookings.map((booking) => {
                                         const slot = getSlot(booking.slotId);
+                                        const schedule =
+                                            getBookingSchedule(
+                                                booking.reference,
+                                            );
                                         return (
                                             <tr key={booking.reference}>
                                                 <td>
@@ -186,7 +190,8 @@ export default function Bookings() {
                                                     <strong>
                                                         {slot
                                                             ? formatDate(
-                                                                  slot.date,
+                                                                  schedule?.date ??
+                                                                      slot.date,
                                                                   {
                                                                       year: undefined,
                                                                   },
@@ -196,12 +201,14 @@ export default function Bookings() {
                                                     <span>
                                                         {slot
                                                             ? formatTime(
-                                                                  slot.startTime,
+                                                                  schedule?.startTime ??
+                                                                      slot.startTime,
                                                               ) +
-                                                              " – " +
-                                                              formatTime(
-                                                                  slot.endTime,
-                                                              )
+                                                                  " – " +
+                                                                  formatTime(
+                                                                      schedule?.endTime ??
+                                                                          slot.endTime,
+                                                                  )
                                                             : "Check support details"}
                                                     </span>
                                                 </td>
@@ -301,21 +308,23 @@ export default function Bookings() {
                     <div className="empty-state panel-empty">
                         <div className="empty-state-icon">
                             <Icon
-                                name={bookings.length === 0 ? "file" : "search"}
+                                name={
+                                    myBookings.length === 0 ? "file" : "search"
+                                }
                                 size={23}
                             />
                         </div>
                         <h2>
-                            {bookings.length === 0
+                            {myBookings.length === 0
                                 ? "No bookings yet"
                                 : "No matching bookings"}
                         </h2>
                         <p>
-                            {bookings.length === 0
+                            {myBookings.length === 0
                                 ? "When you book a consultation, its reference, schedule, and status will appear here."
                                 : "Try another status filter or a different search term."}
                         </p>
-                        {bookings.length === 0 ? (
+                        {myBookings.length === 0 ? (
                             <button
                                 className="primary-button"
                                 type="button"

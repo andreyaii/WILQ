@@ -16,7 +16,10 @@ export type Route =
     | "/nas/dashboard"
     | "/nas/bookings"
     | "/nas/queue"
-    | "/nas/profile";
+    | "/nas/profile"
+    | "/instructor/dashboard"
+    | "/instructor/profile"
+    | "/instructor/session-management";
 
 type NavigationProps = {
     route: Route | string;
@@ -308,6 +311,126 @@ export function NasTopbar({ onOpen }: { onOpen: () => void }) {
                     <div>
                         <strong>NAS Moderator</strong>
                         <span>Administrator</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+    );
+}
+
+export function InstructorSidebar({
+    route,
+    navigate,
+    mobileOpen,
+    onClose,
+}: SidebarProps) {
+    const navItems: { label: string; path: Route; icon: IconName }[] = [
+        { label: "Dashboard", path: "/instructor/dashboard", icon: "grid" },
+        {
+            label: "Session Management",
+            path: "/instructor/session-management",
+            icon: "calendar",
+        },
+        { label: "Profile", path: "/instructor/profile", icon: "user" },
+    ];
+    const goTo = (path: Route) => {
+        navigate(path);
+        onClose();
+    };
+
+    return (
+        <>
+            {mobileOpen && (
+                <button
+                    className="scrim"
+                    type="button"
+                    aria-label="Close navigation"
+                    onClick={onClose}
+                />
+            )}
+            <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
+                <div className="side-top">
+                    <Brand dark />
+                    <button
+                        className="icon-button mobile-close"
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close menu"
+                    >
+                        <Icon name="close" />
+                    </button>
+                </div>
+                <nav aria-label="Instructor navigation">
+                    <span className="nav-label">Workspace</span>
+                    {navItems.map((item) => {
+                        const active = route === item.path;
+                        return (
+                            <button
+                                key={item.path}
+                                type="button"
+                                className={
+                                    "nav-item " + (active ? "active" : "")
+                                }
+                                aria-current={active ? "page" : undefined}
+                                onClick={() => goTo(item.path)}
+                            >
+                                <Icon name={item.icon} />
+                                <span>{item.label}</span>
+                            </button>
+                        );
+                    })}
+                </nav>
+                <div className="side-help">
+                    <div className="help-icon">
+                        <Icon name="clock" size={18} />
+                    </div>
+                    <strong>Session operations</strong>
+                    <p>
+                        Manage consultation availability, session controls,
+                        and queue schedules.
+                    </p>
+                </div>
+                <div className="side-profile">
+                    <div className="avatar">IN</div>
+                    <div>
+                        <strong>Instructor</strong>
+                        <span>Consultation facilitator</span>
+                    </div>
+                    <button
+                        type="button"
+                        aria-label="Return to sign in"
+                        title="Return to sign in"
+                        onClick={() => goTo("/login")}
+                    >
+                        <Icon name="logout" size={18} />
+                    </button>
+                </div>
+            </aside>
+        </>
+    );
+}
+
+export function InstructorTopbar({ onOpen }: { onOpen: () => void }) {
+    return (
+        <header className="topbar">
+            <button
+                className="icon-button menu-button"
+                type="button"
+                onClick={onOpen}
+                aria-label="Open menu"
+            >
+                <Icon name="menu" />
+            </button>
+            <div className="top-context">
+                <span>Instructor Workspace</span>
+                <strong>Consultation session management</strong>
+            </div>
+            <div className="top-actions">
+                <div className="top-profile">
+                    <div className="avatar">IN</div>
+                    <div>
+                        <strong>Instructor</strong>
+                        <span>Consultation facilitator</span>
                     </div>
                 </div>
             </div>

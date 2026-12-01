@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
 import {
     type Route as AppRoute,
+    InstructorSidebar,
+    InstructorTopbar,
     NasSidebar,
     NasTopbar,
     StudentSidebar,
@@ -21,12 +23,14 @@ import BookingConfirmation from "../pages/studentgroup/BookingConfirmation";
 import BookingDetails from "../pages/studentgroup/BookingDetails";
 import Slots from "../pages/studentgroup/Slots";
 import Support from "../pages/studentgroup/Support";
+import SessionManagement from "../pages/instructor/SessionManagement";
 import ScrollToTop from "./ScrollToTop";
 
 export default function Routing() {
     const navigate = useNavigate();
     const location = useLocation();
     const [mobileOpen, setMobileOpen] = useState(false);
+    const isInstructorPage = location.pathname.startsWith("/instructor");
     const isStudentPage = location.pathname.startsWith("/student");
     const isNasPage = location.pathname.startsWith("/nas");
 
@@ -37,7 +41,43 @@ export default function Routing() {
     return (
         <StudentDataProvider>
             <ScrollToTop />
-            {isNasPage ? (
+            {isInstructorPage ? (
+                <NasDataProvider>
+                    <div className="student-layout">
+                        <InstructorSidebar
+                            route={location.pathname}
+                            navigate={handleNavigate}
+                            mobileOpen={mobileOpen}
+                            onClose={() => setMobileOpen(false)}
+                        />
+                        <div className="student-main">
+                            <InstructorTopbar
+                                onOpen={() => setMobileOpen(true)}
+                            />
+                            <div className="student-content">
+                                <Routes>
+                                    <Route
+                                        path="/instructor/dashboard"
+                                        element={<NasDashboard mode="instructor" />}
+                                    />
+                                    <Route
+                                        path="/instructor/session-management"
+                                        element={<SessionManagement />}
+                                    />
+                                    <Route
+                                        path="/instructor/profile"
+                                        element={<NasProfile mode="instructor" />}
+                                    />
+                                    <Route
+                                        path="*"
+                                        element={<NasDashboard mode="instructor" />}
+                                    />
+                                </Routes>
+                            </div>
+                        </div>
+                    </div>
+                </NasDataProvider>
+            ) : isNasPage ? (
                 <NasDataProvider>
                     <div className="student-layout">
                         <NasSidebar

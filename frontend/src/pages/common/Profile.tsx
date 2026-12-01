@@ -4,8 +4,16 @@ import { Icon } from "../../components/Icon.tsx";
 import {
     getInitials,
     type StudentProfile,
+    type StudentMember,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
+
+type EditableStudentProfileField =
+    | "groupName"
+    | "program"
+    | "section"
+    | "representative"
+    | "email";
 
 export default function Profile() {
     const navigate = useNavigate();
@@ -14,6 +22,11 @@ export default function Profile() {
     const [draft, setDraft] = useState<StudentProfile>(profile);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState("");
+    const [isAddingMember, setIsAddingMember] = useState(false);
+    const [membersExpanded, setMembersExpanded] = useState(false);
+    const [memberStudentNumber, setMemberStudentNumber] = useState("");
+    const [memberFullName, setMemberFullName] = useState("");
+    const [memberError, setMemberError] = useState("");
 
     // Password reset modal state
     const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -40,10 +53,49 @@ export default function Profile() {
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [isResetModalOpen]);
 
-    const update = (field: keyof StudentProfile, value: string) => {
+    const update = (field: EditableStudentProfileField, value: string) => {
         setDraft((current) => ({ ...current, [field]: value }));
         setSaved(false);
         setError("");
+    };
+
+    const addMember = (event: SubmitEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const studentNumber = memberStudentNumber.trim();
+        const fullName = memberFullName.trim();
+        const members = profile.members ?? [];
+
+        if (members.length >= 4) {
+            setMemberError(
+                "The group can have up to five people, including the group leader.",
+            );
+            return;
+        }
+        if (!studentNumber || !fullName) {
+            setMemberError("Enter both the student number and full name.");
+            return;
+        }
+        if (
+            members.some(
+                (member) =>
+                    member.studentNumber.toLowerCase() ===
+                    studentNumber.toLowerCase(),
+            )
+        ) {
+            setMemberError(
+                "A group member with that student number already exists.",
+            );
+            return;
+        }
+
+        const newMember: StudentMember = { studentNumber, fullName };
+        updateProfile({ members: [...members, newMember] });
+        setMemberStudentNumber("");
+        setMemberFullName("");
+        setMemberError("");
+        setIsAddingMember(false);
+        setMembersExpanded(true);
+        setSaved(false);
     };
 
     const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -102,7 +154,7 @@ export default function Profile() {
                     <span className="eyebrow">Group information</span>
                     <h1>Profile</h1>
                     <p>
-                        Keep your group and representative details up to date
+                        Keep your group and group leader details up to date
                         for consultation follow-ups.
                     </p>
                 </div>
@@ -205,12 +257,12 @@ export default function Profile() {
                                     />
                                 </div>
                             </label>
-                            <label htmlFor="profile-representative">
-                                Group representative
+                            <label htmlFor="profile-group-leader">
+                                Group leader
                                 <div>
                                     <Icon name="user" size={16} />
                                     <input
-                                        id="profile-representative"
+                                        id="profile-group-leader"
                                         value={draft.representative}
                                         onChange={(event) =>
                                             update(
@@ -270,6 +322,149 @@ export default function Profile() {
                             </button>
                         </div>
                     </form>
+                    <section
+                        className="profile-members"
+                        aria-labelledby="profile-members-title"
+                    >
+                        <div className="profile-members-header">
+                            <div>
+                                <h3 id="profile-members-title">
+                                    Group members
+                                </h3>
+                                <p>
+                                    Group size: {1 + profile.members.length} / 5
+                                    (including the group leader)
+                                </p>
+                            </div>
+                            <button
+                                className={`profile-members-toggle${membersExpanded ? " is-expanded" : ""}`}
+                                type="button"
+                                aria-expanded={membersExpanded}
+                                aria-controls="profile-members-list"
+                                onClick={() =>
+                                    setMembersExpanded((expanded) => !expanded)
+                                }
+                            >
+                                <Icon name="chevron" size={14} />
+                                {membersExpanded ? "Hide members" : "Show members"}
+                            </button>
+                        </div>
+                        <div
+                            className="profile-members-list"
+                            id="profile-members-list"
+                            hidden={!membersExpanded}
+                        >
+                            {isAddingMember &&
+                                profile.members.length < 4 && (
+                                    <form
+                                        className="profile-member-form"
+                                        onSubmit={addMember}
+                                    >
+                                        <label htmlFor="member-student-number">
+                                            Student number
+                                            <input
+                                                id="member-student-number"
+                                                value={memberStudentNumber}
+                                                onChange={(event) =>
+                                                    setMemberStudentNumber(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                maxLength={40}
+                                                autoComplete="off"
+                                                required
+                                            />
+                                        </label>
+                                        <label htmlFor="member-full-name">
+                                            Full name
+                                            <input
+                                                id="member-full-name"
+                                                value={memberFullName}
+                                                onChange={(event) =>
+                                                    setMemberFullName(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                maxLength={100}
+                                                autoComplete="name"
+                                                required
+                                            />
+                                        </label>
+                                        {memberError && (
+                                            <div
+                                                className="form-error profile-member-error"
+                                                role="alert"
+                                            >
+                                                <Icon name="info" size={16} />
+                                                {memberError}
+                                            </div>
+                                        )}
+                                        <div className="profile-member-form-actions">
+                                            <button
+                                                className="secondary-button"
+                                                type="button"
+                                                onClick={() => {
+                                                    setIsAddingMember(false);
+                                                    setMemberError("");
+                                                }}
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                className="primary-button"
+                                                type="submit"
+                                            >
+                                                Add member
+                                            </button>
+                                        </div>
+                                    </form>
+                                )}
+                            <div className="profile-member-cards">
+                                {profile.members.length === 0 ? (
+                                    <p className="profile-members-empty">
+                                        No additional members added yet.
+                                    </p>
+                                ) : (
+                                    profile.members.map((member) => (
+                                        <article
+                                            className="profile-member-card"
+                                            key={member.studentNumber}
+                                        >
+                                            <div className="avatar">
+                                                {getInitials(member.fullName)}
+                                            </div>
+                                            <div>
+                                                <strong>
+                                                    {member.fullName}
+                                                </strong>
+                                                <span>
+                                                    {member.studentNumber}
+                                                </span>
+                                            </div>
+                                        </article>
+                                    ))
+                                )}
+                            </div>
+                            <div className="profile-members-list-actions">
+                                <button
+                                    className="secondary-button"
+                                    type="button"
+                                    onClick={() => {
+                                        setIsAddingMember((current) => !current);
+                                        setMemberError("");
+                                    }}
+                                    disabled={profile.members.length >= 4}
+                                    title={
+                                        profile.members.length >= 4
+                                            ? "The group has reached its five-person limit."
+                                            : undefined
+                                    }
+                                >
+                                    + Add Member
+                                </button>
+                            </div>
+                        </div>
+                    </section>
                 </section>
 
                 <aside>
