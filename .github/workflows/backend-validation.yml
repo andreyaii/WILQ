@@ -1,0 +1,42 @@
+name: WILQ backend validation
+on:
+  push:
+    branches: [wilq-backend-validation, Tangpos_Backend-StudentGroup]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '27-ea'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Start isolated MySQL and generate ephemeral credentials
+        run: |
+          DB_PASSWORD=$(openssl rand -hex 24)
+          JWT_SECRET=$(openssl rand -hex 48)
+          echo "::add-mask::$DB_PASSWORD"
+          echo "::add-mask::$JWT_SECRET"
+          docker run -d --name wilq-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD="$DB_PASSWORD" -e MYSQL_DATABASE=wilq mysql:8.4
+          for i in $(seq 1 60); do
+            if docker exec wilq-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
+            sleep 2
+          done
+          docker exec wilq-mysql mysql -uroot -p"$DB_PASSWORD" -e "SELECT 1"
+          echo "WILQ_DB_USER=root" >> "$GITHUB_ENV"
+          echo "WILQ_DB_PASSWORD=$DB_PASSWORD" >> "$GITHUB_ENV"
+          echo "WILQ_JWT_SECRET=$JWT_SECRET" >> "$GITHUB_ENV"
+          echo "WILQ_DDL_AUTO=create-drop" >> "$GITHUB_ENV"
+      - name: Compile and test
+        working-directory: backend
+        run: bash gradlew clean build --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results
+          path: backend/build/reports/tests/
