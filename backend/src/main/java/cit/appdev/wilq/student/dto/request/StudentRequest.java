@@ -1,0 +1,10 @@
+package cit.appdev.wilq.student.dto.request;
+import jakarta.validation.constraints.*;
+import lombok.Getter;
+@Getter
+public class StudentRequest {
+    @NotBlank @Size(max=50) private String studentNumber;
+    @NotBlank @Size(max=100) private String firstName;
+    @NotBlank @Size(max=100) private String lastName;
+    @NotBlank @Email @Size(max=255) private String email;
+}
