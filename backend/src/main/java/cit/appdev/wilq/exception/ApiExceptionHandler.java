@@ -1,0 +1,25 @@
+package cit.appdev.wilq.exception;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import java.util.Map;
+@RestControllerAdvice
+public class ApiExceptionHandler {
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String,String>> status(ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode()).body(Map.of("message",e.getReason()==null?"Request failed":e.getReason()));
+    }
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String,String>> invalid(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(Map.of("message",e.getMessage()==null?"Invalid request":e.getMessage()));
+    }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String,String>> validation(MethodArgumentNotValidException e) {
+        return ResponseEntity.badRequest().body(Map.of("message","Invalid request: "+e.getBindingResult().getFieldErrors().stream().map(f->f.getField()).distinct().toList()));
+    }
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String,String>> conflict() {
+        return ResponseEntity.status(409).body(Map.of("message","Record conflicts with an existing record"));
+    }
+}

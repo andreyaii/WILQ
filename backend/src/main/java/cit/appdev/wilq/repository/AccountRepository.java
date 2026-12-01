@@ -10,6 +10,9 @@ import cit.appdev.wilq.entity.Account;
 
 @Repository
 public interface AccountRepository extends JpaRepository<Account, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select a from Account a where a.id=:id")
+    Optional<Account> lockById(@org.springframework.data.repository.query.Param("id") UUID id);
     // Login lookup by username
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "role")
     Optional<Account> findByUsername(String username);

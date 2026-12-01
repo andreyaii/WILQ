@@ -8,10 +8,13 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RoleInitializer {
     @Bean
-    ApplicationRunner initializeRoles(RoleRepository roles) {
+    ApplicationRunner initializeRoles(RoleRepository roles, cit.appdev.wilq.repository.BookingStatusRepository statuses) {
         return args -> {
             for (RoleName name : RoleName.values()) {
                 if (roles.findByRoleName(name).isEmpty()) roles.save(Role.builder().roleName(name).build());
+            }
+            for(String name : java.util.List.of("Approved","Ongoing","Paused","Completed","Removed","Cancelled")) {
+                if(statuses.findByStatusName(name).isEmpty()) { var status=new cit.appdev.wilq.entity.BookingStatus();status.setStatusName(name);statuses.save(status); }
             }
         };
     }
