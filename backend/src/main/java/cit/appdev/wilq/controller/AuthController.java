@@ -1,4 +1,4 @@
-package cit.appdev.wilq.auth.controller;
+package cit.appdev.wilq.controller;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -10,11 +10,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import cit.appdev.wilq.auth.dto.request.LoginRequest;
-import cit.appdev.wilq.auth.dto.request.RefreshRequest;
-import cit.appdev.wilq.auth.dto.request.RegisterRequest;
-import cit.appdev.wilq.auth.dto.response.AuthResponse;
-import cit.appdev.wilq.auth.service.AuthService;
+import cit.appdev.wilq.dto.request.LoginRequest;
+import cit.appdev.wilq.dto.request.RefreshRequest;
+import cit.appdev.wilq.dto.request.RegisterRequest;
+import cit.appdev.wilq.dto.response.AuthResponse;
+import cit.appdev.wilq.service.AuthService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
@@ -27,12 +27,13 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@RequestBody RegisterRequest req) {
-        return authService.register(req);
+    public AuthResponse register(@jakarta.validation.Valid @RequestBody RegisterRequest req) {
+        AuthResponse tokens = authService.register(req);
+        return tokens;
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@RequestBody LoginRequest req, HttpServletResponse response) {
+    public AuthResponse login(@jakarta.validation.Valid @RequestBody LoginRequest req, HttpServletResponse response) {
         AuthResponse tokens = authService.login(req);
 
         ResponseCookie cookie = ResponseCookie.from("refreshToken", tokens.refreshToken())

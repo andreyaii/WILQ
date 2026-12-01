@@ -1,4 +1,4 @@
-package cit.appdev.wilq.account.entity;
+package cit.appdev.wilq.entity;
 
 import java.util.Collection;
 import java.util.List;

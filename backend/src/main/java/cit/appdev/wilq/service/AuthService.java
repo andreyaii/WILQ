@@ -1,4 +1,4 @@
-package cit.appdev.wilq.auth.service;
+package cit.appdev.wilq.service;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -6,17 +6,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import cit.appdev.wilq.account.entity.Account;
-import cit.appdev.wilq.account.entity.Role;
-import cit.appdev.wilq.account.entity.RoleName;
-import cit.appdev.wilq.account.repository.AccountRepository;
-import cit.appdev.wilq.account.repository.RoleRepository;
-import cit.appdev.wilq.auth.dto.request.LoginRequest;
-import cit.appdev.wilq.auth.dto.request.RefreshRequest;
-import cit.appdev.wilq.auth.dto.request.RegisterRequest;
-import cit.appdev.wilq.auth.dto.response.AuthResponse;
-import cit.appdev.wilq.auth.service.RefreshTokenService.Rotation;
-import cit.appdev.wilq.shared.security.JwtService;
+import cit.appdev.wilq.entity.Account;
+import cit.appdev.wilq.entity.Role;
+import cit.appdev.wilq.entity.RoleName;
+import cit.appdev.wilq.repository.AccountRepository;
+import cit.appdev.wilq.repository.RoleRepository;
+import cit.appdev.wilq.dto.request.LoginRequest;
+import cit.appdev.wilq.dto.request.RefreshRequest;
+import cit.appdev.wilq.dto.request.RegisterRequest;
+import cit.appdev.wilq.dto.response.AuthResponse;
+import cit.appdev.wilq.service.RefreshTokenService.Rotation;
+import cit.appdev.wilq.security.JwtService;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -47,6 +47,7 @@ public class AuthService {
         return issueTokens(account);
     }
 
+    @Transactional
     public AuthResponse login(LoginRequest req) {
         authManager.authenticate(
                 new UsernamePasswordAuthenticationToken(req.username(), req.password()));
@@ -54,6 +55,7 @@ public class AuthService {
         return issueTokens(account);
     }
 
+    @Transactional(noRollbackFor = cit.appdev.wilq.exception.InvalidTokenException.class)
     public AuthResponse refresh(RefreshRequest req) {
         Rotation rotation = refreshTokens.rotate(req.refreshToken());
         return new AuthResponse(

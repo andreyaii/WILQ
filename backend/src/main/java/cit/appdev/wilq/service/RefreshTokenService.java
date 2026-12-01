@@ -1,4 +1,4 @@
-package cit.appdev.wilq.auth.service;
+package cit.appdev.wilq.service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -13,10 +13,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import cit.appdev.wilq.account.entity.Account;
-import cit.appdev.wilq.auth.repository.RefreshTokenRepository;
+import cit.appdev.wilq.entity.Account;
+import cit.appdev.wilq.repository.RefreshTokenRepository;
 import cit.appdev.wilq.entity.RefreshToken;
-import cit.appdev.wilq.shared.exception.InvalidTokenException;
+import cit.appdev.wilq.exception.InvalidTokenException;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -45,7 +45,7 @@ public class RefreshTokenService {
         return plaintext;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = InvalidTokenException.class)
     public Rotation rotate(String presented) {
         RefreshToken current = repo.findByTokenHash(sha256Hex(presented))
                 .orElseThrow(() -> new InvalidTokenException("invalid refresh token"));

@@ -1,4 +1,4 @@
-package cit.appdev.wilq.account.entity;
+package cit.appdev.wilq.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

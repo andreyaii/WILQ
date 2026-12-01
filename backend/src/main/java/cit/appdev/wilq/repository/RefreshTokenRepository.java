@@ -1,4 +1,4 @@
-package cit.appdev.wilq.auth.repository;
+package cit.appdev.wilq.repository;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -16,6 +16,7 @@ import cit.appdev.wilq.entity.RefreshToken;
 @Repository
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = { "account", "account.role" })
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 

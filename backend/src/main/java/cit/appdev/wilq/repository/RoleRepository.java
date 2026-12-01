@@ -1,11 +1,11 @@
-package cit.appdev.wilq.account.repository;
+package cit.appdev.wilq.repository;
 
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import cit.appdev.wilq.account.entity.Role;
-import cit.appdev.wilq.account.entity.RoleName;
+import cit.appdev.wilq.entity.Role;
+import cit.appdev.wilq.entity.RoleName;
 
 public interface RoleRepository extends JpaRepository<Role, Long> {
 
