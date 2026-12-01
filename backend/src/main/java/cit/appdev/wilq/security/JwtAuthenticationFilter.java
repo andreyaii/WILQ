@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final cit.appdev.wilq.account.repository.AccountRepository accountRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest req,
@@ -55,7 +56,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             boolean expired = expiration.before(new Date());
 
             if (!expired
-                    && role != null
+                    && accountRepository.findWithRoleById(accountId).map(account -> account.getRole().getRoleName() == roleName).orElse(false)
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
 
                 AuthenticatedAccount principal = new AuthenticatedAccount(accountId, roleName);

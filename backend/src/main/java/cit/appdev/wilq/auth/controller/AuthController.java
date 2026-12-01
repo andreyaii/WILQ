@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import cit.appdev.wilq.auth.dto.request.LoginRequest;
 import cit.appdev.wilq.auth.dto.request.RefreshRequest;
-import cit.appdev.wilq.auth.dto.request.RegisterRequest;
 import cit.appdev.wilq.auth.dto.response.AuthResponse;
 import cit.appdev.wilq.auth.service.AuthService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,15 +25,6 @@ public class AuthController {
     private final AuthService authService;
     @org.springframework.beans.factory.annotation.Value("${app.cookie.secure}")
     private boolean secureCookie;
-
-    @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@jakarta.validation.Valid @RequestBody RegisterRequest req, HttpServletResponse response) {
-        AuthResponse tokens = authService.register(req);
-        ResponseCookie cookie = ResponseCookie.from("refreshToken",tokens.refreshToken()).httpOnly(true).secure(secureCookie).sameSite("Strict").path("/api/auth").maxAge(7*24*60*60).build();
-        response.addHeader(HttpHeaders.SET_COOKIE,cookie.toString());
-        return new AuthResponse(tokens.accessToken(),null);
-    }
 
     @PostMapping("/login")
     public AuthResponse login(@jakarta.validation.Valid @RequestBody LoginRequest req, HttpServletResponse response) {

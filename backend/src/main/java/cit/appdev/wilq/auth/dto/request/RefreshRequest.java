@@ -1,4 +1,10 @@
 package cit.appdev.wilq.auth.dto.request;
 
-public record RefreshRequest(String refreshToken) {
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+@Getter
+@AllArgsConstructor
+public class RefreshRequest {
+    private final String refreshToken;
 }

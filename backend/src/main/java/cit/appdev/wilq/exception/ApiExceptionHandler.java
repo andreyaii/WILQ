@@ -6,6 +6,10 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import java.util.Map;
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<Map<String,String>> authentication() {
+        return ResponseEntity.status(401).body(Map.of("message","Invalid credentials"));
+    }
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String,String>> status(ResponseStatusException e) {
         return ResponseEntity.status(e.getStatusCode()).body(Map.of("message",e.getReason()==null?"Request failed":e.getReason()));

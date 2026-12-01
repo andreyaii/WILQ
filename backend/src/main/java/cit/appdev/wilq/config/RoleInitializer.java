@@ -1,25 +1,56 @@
 package cit.appdev.wilq.config;
-import cit.appdev.wilq.account.entity.Role;
-import cit.appdev.wilq.account.entity.RoleName;
-import cit.appdev.wilq.account.repository.RoleRepository;
+
+import java.nio.file.Path;
+import java.util.List;
+
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import cit.appdev.wilq.account.entity.Role;
+import cit.appdev.wilq.account.entity.RoleName;
+import cit.appdev.wilq.account.repository.RoleRepository;
+import cit.appdev.wilq.account.service.AccountProvisioningService;
+import cit.appdev.wilq.booking.entity.BookingStatus;
+import cit.appdev.wilq.booking.repository.BookingStatusRepository;
+
 @Configuration
 public class RoleInitializer {
+
     @Bean
-    ApplicationRunner initializeRoles(RoleRepository roles, cit.appdev.wilq.booking.repository.BookingStatusRepository statuses, cit.appdev.wilq.account.repository.AccountRepository accounts, org.springframework.security.crypto.password.PasswordEncoder encoder, org.springframework.core.env.Environment environment) {
+    ApplicationRunner initializeRoles(RoleRepository roleRepository, BookingStatusRepository bookingStatusRepository,
+            AccountProvisioningService accountProvisioningService, JdbcTemplate jdbcTemplate, Environment environment) {
         return args -> {
-            for (RoleName name : RoleName.values()) {
-                if (roles.findByRoleName(name).isEmpty()) roles.save(Role.builder().roleName(name).build());
+            Integer unsupportedAccounts = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM tbl_account a JOIN tbl_role r ON a.role_id = r.id "
+                            + "WHERE r.role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')",
+                    Integer.class);
+
+            if (unsupportedAccounts != null && unsupportedAccounts > 0) {
+                throw new IllegalStateException("Unsupported legacy account roles must be resolved before startup");
             }
-            String username=environment.getProperty("WILQ_ADMIN_USERNAME");
-            String password=environment.getProperty("WILQ_ADMIN_PASSWORD");
-            if(username!=null&&!username.isBlank()&&password!=null&&password.length()>=12&&accounts.findByUsername(username).isEmpty()){
-                accounts.save(cit.appdev.wilq.account.entity.Account.builder().username(username).password(encoder.encode(password)).role(roles.findByRoleName(RoleName.ADMIN).orElseThrow()).build());
+
+            jdbcTemplate.update("DELETE FROM tbl_role WHERE role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')");
+
+            for (RoleName roleName : RoleName.values()) {
+                if (roleRepository.findByRoleName(roleName).isEmpty()) {
+                    roleRepository.save(Role.builder().roleName(roleName).build());
+                }
             }
-            for(String name : java.util.List.of("Approved","Ongoing","Paused","Completed","Removed","Cancelled")) {
-                if(statuses.findByStatusName(name).isEmpty()) { var status=new cit.appdev.wilq.booking.entity.BookingStatus();status.setStatusName(name);statuses.save(status); }
+
+            for (String statusName : List.of("Approved", "Ongoing", "Paused", "Completed", "Removed", "Cancelled")) {
+                if (bookingStatusRepository.findByStatusName(statusName).isEmpty()) {
+                    BookingStatus bookingStatus = new BookingStatus();
+                    bookingStatus.setStatusName(statusName);
+                    bookingStatusRepository.save(bookingStatus);
+                }
+            }
+
+            String accountsFile = environment.getProperty("WILQ_ACCOUNTS_FILE");
+            if (accountsFile != null && !accountsFile.isBlank()) {
+                accountProvisioningService.importAccounts(Path.of(accountsFile));
             }
         };
     }

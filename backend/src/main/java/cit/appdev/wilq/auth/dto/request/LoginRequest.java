@@ -1,4 +1,12 @@
 package cit.appdev.wilq.auth.dto.request;
 
-public record LoginRequest(@jakarta.validation.constraints.NotBlank String username, @jakarta.validation.constraints.NotBlank String password) {
+import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+
+@Getter
+public class LoginRequest {
+    @NotBlank
+    private String username;
+    @NotBlank
+    private String password;
 }

@@ -30,18 +30,18 @@ public class SecurityConfig {
                 .cors(org.springframework.security.config.Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/api/auth/**", "/api/public/**",
+                                "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
                                 "/swagger-ui/**", "/swagger-ui.html",
-                                "/api/v3/api-docs/**")
+                                "/api/v3/api-docs/**", "/v3/api-docs/**")
                         .permitAll()
 
-                        .requestMatchers("/api/admin/**").hasRole(RoleName.ADMIN.name())
                         .requestMatchers("/api/nas/**").hasRole(RoleName.NAS.name())
                         .requestMatchers("/api/instructor/**").hasRole(RoleName.INSTRUCTOR.name())
                         .requestMatchers("/api/student/**").hasRole(RoleName.STUDENT_GROUP.name())
 
                         .requestMatchers("/api/users/**").authenticated()
-                        .anyRequest().authenticated())
+                        .anyRequest().denyAll())
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> response.sendError(401)))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

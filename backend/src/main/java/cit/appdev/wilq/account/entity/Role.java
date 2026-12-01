@@ -26,6 +26,7 @@ public class Role {
     private Long id;
 
     @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
     @Column(name = "role_name", nullable = false, unique = true)
     private RoleName roleName;
 }
