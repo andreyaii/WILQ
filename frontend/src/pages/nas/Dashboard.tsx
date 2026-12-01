@@ -1,20 +1,129 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
-import { useNasData } from "../../context/NasDataContext.tsx";
+import { type NasBooking, useNasData } from "../../context/NasDataContext.tsx";
 import {
     formatNasDate,
     formatNasTime,
     NasStatusBadge,
 } from "./NasComponents.tsx";
 
-export default function NasDashboard() {
+function InstructorBookingDetails({
+    booking,
+    onClose,
+}: {
+    booking: NasBooking;
+    onClose: () => void;
+}) {
+    useEffect(() => {
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", closeOnEscape);
+        return () => window.removeEventListener("keydown", closeOnEscape);
+    }, [onClose]);
+
+    return (
+        <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="instructor-booking-details-title"
+            onClick={onClose}
+        >
+            <div
+                className="nas-review-modal"
+                onClick={(event) => event.stopPropagation()}
+            >
+                <div className="nas-review-topbar instructor-booking-details-topbar">
+                    <h2 id="instructor-booking-details-title">
+                        Booking details
+                    </h2>
+                </div>
+                <div className="nas-review-body">
+                    <div className="nas-review-status">
+                        <span>Booking status</span>
+                        <NasStatusBadge status={booking.status} />
+                    </div>
+                    <div className="nas-detail-grid">
+                        <div>
+                            <span>Booking reference</span>
+                            <strong>{booking.reference}</strong>
+                        </div>
+                        <div>
+                            <span>Student group</span>
+                            <strong>{booking.groupName}</strong>
+                        </div>
+                        <div>
+                            <span>Group leader</span>
+                            <strong>{booking.representative}</strong>
+                        </div>
+                        <div>
+                            <span>Program &amp; section</span>
+                            <strong>
+                                {booking.program} · {booking.section}
+                            </strong>
+                        </div>
+                        <div>
+                            <span>Purpose</span>
+                            <strong>{booking.purpose}</strong>
+                        </div>
+                        <div>
+                            <span>Submitted</span>
+                            <strong>
+                                {new Date(booking.submittedAt).toLocaleString(
+                                    "en-PH",
+                                    { dateStyle: "medium", timeStyle: "short" },
+                                )}
+                            </strong>
+                        </div>
+                        <div>
+                            <span>Consultation schedule</span>
+                            <strong>
+                                {formatNasDate(booking.date)} ·{" "}
+                                {formatNasTime(booking.startTime)}–
+                                {formatNasTime(booking.endTime)}
+                            </strong>
+                        </div>
+                        <div>
+                            <span>Facilitator &amp; location</span>
+                            <strong>
+                                {booking.instructor} · {booking.location}
+                            </strong>
+                        </div>
+                        <div>
+                            <span>Session status</span>
+                            <strong>{booking.sessionStatus}</strong>
+                        </div>
+                    </div>
+                    <div className="nas-review-note">
+                        <span>Booking notes</span>
+                        <p>
+                            {booking.notes ||
+                                "No notes were included with this booking."}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export default function NasDashboard({
+    mode = "moderator",
+}: {
+    mode?: "moderator" | "instructor";
+}) {
     const navigate = useNavigate();
     const { bookings } = useNasData();
     const [submissionView, setSubmissionView] = useState<"list" | "calendar">(
         "calendar",
     );
     const [weekOffset, setWeekOffset] = useState(0);
+    const [selectedBookingReference, setSelectedBookingReference] = useState<
+        string | null
+    >(null);
+    const instructorView = mode === "instructor";
     const pending = bookings.filter(
         (booking) => booking.status === "Pending",
     ).length;
@@ -24,9 +133,16 @@ export default function NasDashboard() {
     const invalid = bookings.filter(
         (booking) => booking.status === "Invalid",
     ).length;
-    const recent = [...bookings]
-        .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
-        .slice(0, 8);
+    const orderedBookings = [...bookings].sort((a, b) =>
+        b.submittedAt.localeCompare(a.submittedAt),
+    );
+    const recent = instructorView
+        ? orderedBookings
+        : orderedBookings.slice(0, 8);
+    const selectedBooking =
+        bookings.find(
+            (booking) => booking.reference === selectedBookingReference,
+        ) ?? null;
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -44,28 +160,45 @@ export default function NasDashboard() {
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const todayKey = dateKey(today);
     const weekLabel = `${start.toLocaleDateString("en-PH", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}`;
-    const hours = Array.from({ length: 10 }, (_, index) => index + 8);
+    const hours = Array.from({ length: 12 }, (_, index) => index + 7);
     const hourHeight = 58;
 
     return (
-        <main className="student-page">
+        <main
+            className={
+                instructorView
+                    ? "student-page instructor-dashboard"
+                    : "student-page"
+            }
+        >
             <div className="page-header">
                 <div>
-                    <span className="eyebrow">NAS operations</span>
-                    <h1>Moderator dashboard</h1>
+                    <span className="eyebrow">
+                        {instructorView
+                            ? "Instructor operations"
+                            : "NAS operations"}
+                    </span>
+                    <h1>
+                        {instructorView
+                            ? "Instructor dashboard"
+                            : "Moderator dashboard"}
+                    </h1>
                     <p>
-                        Review submitted consultations and keep the centralized
-                        queue organized.
+                        {instructorView
+                            ? "View submitted consultation bookings, calendar schedules, and the current queue."
+                            : "Review submitted consultations and keep the centralized queue organized."}
                     </p>
                 </div>
-                <button
-                    className="primary-button"
-                    type="button"
-                    onClick={() => navigate("/nas/bookings")}
-                >
-                    <Icon name="file" size={17} />
-                    View submitted bookings
-                </button>
+                {!instructorView && (
+                    <button
+                        className="primary-button"
+                        type="button"
+                        onClick={() => navigate("/nas/bookings")}
+                    >
+                        <Icon name="file" size={17} />
+                        View submitted bookings
+                    </button>
+                )}
             </div>
             <div className="nas-mock-note">
                 <Icon name="info" size={15} />
@@ -162,7 +295,11 @@ export default function NasDashboard() {
                                         className="nas-recent-row"
                                         key={booking.reference}
                                         onClick={() =>
-                                            navigate("/nas/bookings")
+                                            instructorView
+                                                ? setSelectedBookingReference(
+                                                      booking.reference,
+                                                  )
+                                                : navigate("/nas/bookings")
                                         }
                                     >
                                         <div className="nas-recent-main">
@@ -306,7 +443,7 @@ export default function NasDashboard() {
                                                             .map(Number);
                                                     const top =
                                                         (hour -
-                                                            8 +
+                                                            7 +
                                                             minute / 60) *
                                                             hourHeight +
                                                         4;
@@ -333,9 +470,13 @@ export default function NasDashboard() {
                                                                 booking.reference
                                                             }
                                                             onClick={() =>
-                                                                navigate(
-                                                                    `/nas/bookings?highlight=${encodeURIComponent(booking.reference)}`,
-                                                                )
+                                                                instructorView
+                                                                    ? setSelectedBookingReference(
+                                                                          booking.reference,
+                                                                      )
+                                                                    : navigate(
+                                                                          `/nas/bookings?highlight=${encodeURIComponent(booking.reference)}`,
+                                                                      )
                                                             }
                                                         >
                                                             <span className="nas-calendar-booked-label">
@@ -372,13 +513,15 @@ export default function NasDashboard() {
                             <span className="eyebrow">Queue preview</span>
                             <h2>Current order</h2>
                         </div>
-                        <button
-                            className="text-button"
-                            type="button"
-                            onClick={() => navigate("/nas/queue")}
-                        >
-                            Manage queue
-                        </button>
+                        {!instructorView && (
+                            <button
+                                className="text-button"
+                                type="button"
+                                onClick={() => navigate("/nas/queue")}
+                            >
+                                Manage queue
+                            </button>
+                        )}
                     </div>
                     <div className="nas-queue-preview">
                         {bookings
@@ -424,6 +567,12 @@ export default function NasDashboard() {
                     </div>
                 </article>
             </section>
+            {selectedBooking && (
+                <InstructorBookingDetails
+                    booking={selectedBooking}
+                    onClose={() => setSelectedBookingReference(null)}
+                />
+            )}
         </main>
     );
 }

@@ -30,9 +30,17 @@ function timestamp(value: string) {
 export default function BookingDetails() {
     const navigate = useNavigate();
     const { bookingId = "" } = useParams();
-    const { getSlot, getBooking, cancelBooking } = useStudentData();
+    const {
+        getSlot,
+        getBooking,
+        getBookingSchedule,
+        cancelBooking,
+    } = useStudentData();
     const booking = getBooking(decodeURIComponent(bookingId));
     const slot = booking ? getSlot(booking.slotId) : undefined;
+    const schedule = booking
+        ? getBookingSchedule(booking.reference)
+        : undefined;
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
 
@@ -146,7 +154,7 @@ export default function BookingDetails() {
                                 <span>Date</span>
                                 <strong>
                                     {slot
-                                        ? formatDate(slot.date)
+                                        ? formatDate(schedule?.date ?? slot.date)
                                         : "Not available"}
                                 </strong>
                             </div>
@@ -154,9 +162,14 @@ export default function BookingDetails() {
                                 <span>Time</span>
                                 <strong>
                                     {slot
-                                        ? formatTime(slot.startTime) +
+                                        ? formatTime(
+                                              schedule?.startTime ??
+                                                  slot.startTime,
+                                          ) +
                                           " – " +
-                                          formatTime(slot.endTime)
+                                          formatTime(
+                                              schedule?.endTime ?? slot.endTime,
+                                          )
                                         : "Not available"}
                                 </strong>
                             </div>

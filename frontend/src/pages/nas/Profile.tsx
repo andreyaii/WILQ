@@ -1,16 +1,41 @@
-import { type SubmitEvent, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 
-export default function NasProfile() {
+type ProfileMode = "moderator" | "instructor";
+
+function profileDefaults(mode: ProfileMode) {
+    return mode === "instructor"
+        ? {
+              name: "WIL Instructor",
+              email: "instructor@cit.edu",
+              office: "WIL Office",
+              role: "Consultation Facilitator",
+          }
+        : {
+              name: "NAS Moderator",
+              email: "nas.moderator@cit.edu",
+              office: "WIL Office",
+              role: "Non-Academic Scholar Moderator",
+          };
+}
+
+export default function NasProfile({
+    mode = "moderator",
+}: {
+    mode?: ProfileMode;
+}) {
     const [saved, setSaved] = useState(false);
     const [passwordOpen, setPasswordOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
-    const [profile, setProfile] = useState({
-        name: "NAS Moderator",
-        email: "nas.moderator@cit.edu",
-        office: "WIL Office",
-        role: "Non-Academic Scholar Moderator",
-    });
+    const [profile, setProfile] = useState(() => profileDefaults(mode));
+    const isInstructor = mode === "instructor";
+    const prefix = isInstructor ? "instructor" : "nas";
+    useEffect(() => {
+        setProfile(profileDefaults(mode));
+        setSaved(false);
+        setPasswordOpen(false);
+        setDeleteOpen(false);
+    }, [mode]);
     const submit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         setSaved(true);
@@ -27,32 +52,39 @@ export default function NasProfile() {
                     <span className="eyebrow">Account information</span>
                     <h1>Profile</h1>
                     <p>
-                        Manage your NAS moderator profile and workspace details.
+                        {isInstructor
+                            ? "Manage your instructor profile and workspace details."
+                            : "Manage your NAS moderator profile and workspace details."}
                     </p>
                 </div>
             </div>
             <div className="profile-layout">
                 <section className="panel profile-card">
                     <div className="profile-hero">
-                        <div className="avatar large">NA</div>
+                        <div className="avatar large">
+                            {isInstructor ? "WI" : "NA"}
+                        </div>
                         <div>
                             <h2>{profile.name}</h2>
                             <p>
                                 {profile.office} · {profile.role}
                             </p>
                             <span>
-                                <i /> NAS Moderator workspace
+                                <i />
+                                {isInstructor
+                                    ? "Instructor workspace"
+                                    : "NAS Moderator workspace"}
                             </span>
                         </div>
                     </div>
                     <form onSubmit={submit}>
                         <div className="profile-fields">
-                            <label htmlFor="nas-profile-name">
+                            <label htmlFor={`${prefix}-profile-name`}>
                                 Full name
                                 <div>
                                     <Icon name="user" size={16} />
                                     <input
-                                        id="nas-profile-name"
+                                        id={`${prefix}-profile-name`}
                                         value={profile.name}
                                         onChange={(event) => {
                                             setSaved(false);
@@ -65,12 +97,12 @@ export default function NasProfile() {
                                     />
                                 </div>
                             </label>
-                            <label htmlFor="nas-profile-email">
+                            <label htmlFor={`${prefix}-profile-email`}>
                                 Work email
                                 <div>
                                     <Icon name="mail" size={16} />
                                     <input
-                                        id="nas-profile-email"
+                                        id={`${prefix}-profile-email`}
                                         type="email"
                                         value={profile.email}
                                         onChange={(event) => {
@@ -84,12 +116,12 @@ export default function NasProfile() {
                                     />
                                 </div>
                             </label>
-                            <label htmlFor="nas-profile-office">
+                            <label htmlFor={`${prefix}-profile-office`}>
                                 Office
                                 <div>
                                     <Icon name="grid" size={16} />
                                     <input
-                                        id="nas-profile-office"
+                                        id={`${prefix}-profile-office`}
                                         value={profile.office}
                                         onChange={(event) => {
                                             setSaved(false);
@@ -101,12 +133,12 @@ export default function NasProfile() {
                                     />
                                 </div>
                             </label>
-                            <label htmlFor="nas-profile-role">
+                            <label htmlFor={`${prefix}-profile-role`}>
                                 Role
                                 <div className="readonly-field">
                                     <Icon name="shield" size={16} />
                                     <input
-                                        id="nas-profile-role"
+                                        id={`${prefix}-profile-role`}
                                         value={profile.role}
                                         readOnly
                                         tabIndex={-1}
@@ -140,14 +172,23 @@ export default function NasProfile() {
                         <div className="large-icon">
                             <Icon name="shield" size={21} />
                         </div>
-                        <h2>Moderator access</h2>
+                        <h2>
+                            {isInstructor
+                                ? "Instructor access"
+                                : "Moderator access"}
+                        </h2>
                         <p>
-                            Review bookings, validate entries, and maintain the
-                            consultation queue.
+                            {isInstructor
+                                ? "Manage consultation sessions and view submitted booking details."
+                                : "Review bookings, validate entries, and maintain the consultation queue."}
                         </p>
                         <div>
                             <span>Workspace</span>
-                            <strong>NAS Moderator</strong>
+                            <strong>
+                                {isInstructor
+                                    ? "WIL Instructor"
+                                    : "NAS Moderator"}
+                            </strong>
                         </div>
                     </section>
                     <section className="panel danger-zone-card">
@@ -156,8 +197,9 @@ export default function NasProfile() {
                             <h3>Danger zone</h3>
                         </div>
                         <p className="danger-zone-desc">
-                            Manage sign-in credentials or permanently remove
-                            this moderator account.
+                            {isInstructor
+                                ? "Manage sign-in credentials or permanently remove this instructor account."
+                                : "Manage sign-in credentials or permanently remove this moderator account."}
                         </p>
                         <div className="danger-zone-actions">
                             <button
@@ -219,26 +261,28 @@ export default function NasProfile() {
                             {passwordOpen ? (
                                 <>
                                     <div className="reset-field">
-                                        <label htmlFor="nas-current-password">
+                                        <label
+                                            htmlFor={`${prefix}-current-password`}
+                                        >
                                             Current password
                                         </label>
                                         <div className="reset-input">
                                             <Icon name="lock" size={16} />
                                             <input
-                                                id="nas-current-password"
+                                                id={`${prefix}-current-password`}
                                                 type="password"
                                                 required
                                             />
                                         </div>
                                     </div>
                                     <div className="reset-field">
-                                        <label htmlFor="nas-new-password">
+                                        <label htmlFor={`${prefix}-new-password`}>
                                             New password
                                         </label>
                                         <div className="reset-input">
                                             <Icon name="lock" size={16} />
                                             <input
-                                                id="nas-new-password"
+                                                id={`${prefix}-new-password`}
                                                 type="password"
                                                 minLength={6}
                                                 required
@@ -248,13 +292,13 @@ export default function NasProfile() {
                                 </>
                             ) : (
                                 <div className="reset-field">
-                                    <label htmlFor="nas-delete-password">
+                                    <label htmlFor={`${prefix}-delete-password`}>
                                         Password confirmation
                                     </label>
                                     <div className="reset-input">
                                         <Icon name="lock" size={16} />
                                         <input
-                                            id="nas-delete-password"
+                                            id={`${prefix}-delete-password`}
                                             type="password"
                                             required
                                         />

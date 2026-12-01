@@ -28,6 +28,31 @@ export type ConsultationSlot = {
     instructor: string;
     location: string;
     capacity: number;
+    isOpen?: boolean;
+};
+
+export type ConsultationSessionStatus =
+    | "In Progress"
+    | "Paused"
+    | "Completed";
+
+export type ConsultationSession = {
+    status: ConsultationSessionStatus;
+    actualStartAt: string;
+    pausedAt?: string;
+    totalPausedMs: number;
+    actualEndAt?: string;
+};
+
+export type BookingSchedule = {
+    date: string;
+    startTime: string;
+    endTime: string;
+};
+
+export type StudentMember = {
+    studentNumber: string;
+    fullName: string;
 };
 
 export type Booking = {
@@ -56,6 +81,7 @@ export type StudentProfile = {
     representative: string;
     email: string;
     contactNumber?: string;
+    members: StudentMember[];
 };
 
 export type UserAccount = {
@@ -69,6 +95,7 @@ export type UserAccount = {
     section: string;
     representative?: string;
     contactNumber?: string;
+    members?: StudentMember[];
 };
 
 export type RegisterData = {
@@ -84,18 +111,28 @@ type WorkspaceState = {
     slots: ConsultationSlot[];
     bookings: Booking[];
     profile: StudentProfile;
+    sessions: Record<string, ConsultationSession>;
+    mockBookingsSeeded: boolean;
 };
 
 type StudentDataValue = WorkspaceState & {
+    myBookings: Booking[];
     selectedSlotId: string | null;
     setSelectedSlotId: (slotId: string | null) => void;
     getSlot: (slotId: string) => ConsultationSlot | undefined;
     getBooking: (reference: string) => Booking | undefined;
+    getBookingSchedule: (reference: string) => BookingSchedule | undefined;
     getRemainingSeats: (slot: ConsultationSlot) => number;
+    setSlotOpen: (slotId: string, isOpen: boolean) => void;
+    startConsultation: (reference: string) => ActionResult;
+    pauseConsultation: (reference: string) => ActionResult;
+    resumeConsultation: (reference: string) => ActionResult;
+    endConsultation: (reference: string) => ActionResult;
     createBooking: (slotId: string, purpose: string, notes: string) => Booking;
     cancelBooking: (reference: string) => void;
     updateBookingStatus: (reference: string, status: BookingStatus) => void;
     deleteBooking: (reference: string) => void;
+    deleteBookings: (references: string[]) => void;
     reorderBookings: (sourceReference: string, targetReference: string) => void;
     updateProfile: (updates: Partial<StudentProfile>) => void;
     currentUser: UserAccount | null;
@@ -116,6 +153,8 @@ type StudentDataValue = WorkspaceState & {
     };
 };
 
+type ActionResult = { success: true } | { success: false; error: string };
+
 const DEFAULT_ACCOUNTS: UserAccount[] = [
     {
         id: "user-default-1",
@@ -128,8 +167,20 @@ const DEFAULT_ACCOUNTS: UserAccount[] = [
         section: "F1",
         representative: "Alex Rivera",
         contactNumber: "",
+        members: [],
     },
 ];
+
+function normalizeMembers(value: unknown): StudentMember[] {
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+        (member): member is StudentMember =>
+            typeof member === "object" &&
+            member !== null &&
+            typeof member.studentNumber === "string" &&
+            typeof member.fullName === "string",
+    );
+}
 
 function readStoredAccounts(): UserAccount[] {
     if (typeof window === "undefined") return DEFAULT_ACCOUNTS;
@@ -138,7 +189,10 @@ function readStoredAccounts(): UserAccount[] {
         if (!raw) return DEFAULT_ACCOUNTS;
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) && parsed.length > 0
-            ? parsed
+            ? parsed.map((account) => ({
+                  ...account,
+                  members: normalizeMembers(account.members),
+              }))
             : DEFAULT_ACCOUNTS;
     } catch {
         return DEFAULT_ACCOUNTS;
@@ -226,9 +280,12 @@ function buildSampleSlots(): ConsultationSlot[] {
 }
 
 function defaultState(): WorkspaceState {
+    const slots = buildSampleSlots();
     return {
-        slots: buildSampleSlots(),
-        bookings: [],
+        slots,
+        bookings: buildMockBookings(slots),
+        sessions: {},
+        mockBookingsSeeded: true,
         profile: {
             groupName: "Group Pixel",
             groupCode: "2526-sem2-cs342-01",
@@ -237,8 +294,222 @@ function defaultState(): WorkspaceState {
             representative: "",
             email: "",
             contactNumber: "",
+            members: [],
         },
     };
+}
+
+function isValidAvailableSlot(slot: ConsultationSlot, now = Date.now()) {
+    const toMinutes = (time: string) => {
+        const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+        return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    };
+    const startsAt = new Date(`${slot.date}T${slot.startTime}:00`).getTime();
+    const endsAt = new Date(`${slot.date}T${slot.endTime}:00`).getTime();
+    const startMinutes = toMinutes(slot.startTime);
+    const endMinutes = toMinutes(slot.endTime);
+    return (
+        slot.isOpen !== false &&
+        Number.isFinite(startsAt) &&
+        Number.isFinite(endsAt) &&
+        startsAt > now &&
+        endsAt > startsAt &&
+        startMinutes !== null &&
+        endMinutes !== null &&
+        startMinutes >= 7 * 60 &&
+        endMinutes <= 18 * 60 &&
+        endMinutes > startMinutes
+    );
+}
+
+function buildMockBookings(
+    slots: ConsultationSlot[],
+    existingBookings: Booking[] = [],
+): Booking[] {
+    const lastQueueOrder = existingBookings.reduce(
+        (highest, booking, index) =>
+            Math.max(highest, booking.queueOrder ?? index),
+        -1,
+    );
+    const samples = [
+        {
+            groupName: "Team Aster",
+            groupCode: "DEMO-ASTER",
+            representative: "Mika Santos",
+            purpose: "Capstone proposal review",
+            status: "Pending",
+        },
+        {
+            groupName: "Group Meridian",
+            groupCode: "DEMO-MERIDIAN",
+            representative: "Noah Reyes",
+            purpose: "Prototype progress consultation",
+            status: "Approved",
+        },
+        {
+            groupName: "Team Northstar",
+            groupCode: "DEMO-NORTHSTAR",
+            representative: "Ava Cruz",
+            purpose: "Research methodology",
+            status: "Approved",
+        },
+        {
+            groupName: "Group Solstice",
+            groupCode: "DEMO-SOLSTICE",
+            representative: "Liam Garcia",
+            purpose: "Review of technical requirements",
+            status: "Pending",
+        },
+        {
+            groupName: "Team Bluebird",
+            groupCode: "DEMO-BLUEBIRD",
+            representative: "Isla Flores",
+            purpose: "System architecture feedback",
+            status: "Rejected",
+        },
+        {
+            groupName: "Group Redwood",
+            groupCode: "DEMO-REDWOOD",
+            representative: "Ethan Lim",
+            purpose: "Progress evaluation",
+            status: "Approved",
+        },
+        {
+            groupName: "Team Horizon",
+            groupCode: "DEMO-HORIZON",
+            representative: "Mia Tan",
+            purpose: "Testing plan consultation",
+            status: "Pending",
+        },
+        {
+            groupName: "Group Evergreen",
+            groupCode: "DEMO-EVERGREEN",
+            representative: "Lucas Dela Cruz",
+            purpose: "Final presentation preparation",
+            status: "Cancelled",
+        },
+    ] satisfies Array<{
+        groupName: string;
+        groupCode: string;
+        representative: string;
+        purpose: string;
+        status: BookingStatus;
+    }>;
+
+    const availableSlots = slots
+        .filter((slot) => isValidAvailableSlot(slot))
+        .sort((left, right) =>
+            (left.date + left.startTime).localeCompare(
+                right.date + right.startTime,
+            ),
+        );
+    const bookings = [...existingBookings];
+
+    return samples.flatMap((sample, index) => {
+        if (availableSlots.length === 0) return [];
+        const targetIndex = Math.round(
+            (index * (availableSlots.length - 1)) /
+                Math.max(samples.length - 1, 1),
+        );
+        const slot = availableSlots
+            .map((candidate, candidateIndex) => ({
+                candidate,
+                distance: Math.abs(candidateIndex - targetIndex),
+            }))
+            .sort((left, right) => left.distance - right.distance)
+            .map(({ candidate }) => candidate)
+            .find((candidate) => {
+                const reserved = bookings.filter(
+                    (booking) =>
+                        booking.slotId === candidate.id &&
+                        booking.status !== "Cancelled" &&
+                        booking.status !== "Rejected",
+                ).length;
+                return reserved < candidate.capacity;
+            });
+        if (!slot) return [];
+        const submittedAt = new Date(
+            Date.now() - (index + 1) * 3 * 60 * 60 * 1000,
+        ).toISOString();
+        const reference = `WILQ-${new Date().getFullYear()}-DEMO-${String(index + 1).padStart(3, "0")}`;
+        const booking: Booking = {
+            id: reference,
+            reference,
+            slotId: slot.id,
+            purpose: sample.purpose,
+            notes: `Mock submission for ${sample.groupName}.`,
+            status: sample.status,
+            createdAt: submittedAt,
+            updatedAt: submittedAt,
+            groupName: sample.groupName,
+            groupCode: sample.groupCode,
+            program: "BSIT",
+            section: `F${(index % 3) + 1}`,
+            representative: sample.representative,
+            email: `${sample.groupCode.toLowerCase()}@cit.edu`,
+            queueOrder: lastQueueOrder + index + 1,
+        };
+        bookings.push(booking);
+        return [booking];
+    });
+}
+
+function rescheduleInvalidMockBookings(
+    slots: ConsultationSlot[],
+    bookings: Booking[],
+) {
+    const invalidMockBookings = bookings.filter((booking) => {
+        if (!booking.groupCode?.startsWith("DEMO-")) return false;
+        const slot = slots.find((item) => item.id === booking.slotId);
+        return !slot || !isValidAvailableSlot(slot);
+    });
+    if (invalidMockBookings.length === 0) return bookings;
+
+    const availableSlots = slots
+        .filter((slot) => isValidAvailableSlot(slot))
+        .sort((left, right) =>
+            (left.date + left.startTime).localeCompare(
+                right.date + right.startTime,
+            ),
+        );
+    const updatedBookings = [...bookings];
+
+    invalidMockBookings.forEach((booking, index) => {
+        if (availableSlots.length === 0) return;
+        const targetIndex = Math.round(
+            (index * (availableSlots.length - 1)) /
+                Math.max(invalidMockBookings.length - 1, 1),
+        );
+        const candidates = availableSlots
+            .map((candidate, candidateIndex) => ({
+                candidate,
+                distance: Math.abs(candidateIndex - targetIndex),
+            }))
+            .sort((left, right) => left.distance - right.distance)
+            .map(({ candidate }) => candidate);
+        const slot = candidates.find((candidate) => {
+            const reserved = updatedBookings.filter(
+                (item) =>
+                    item.slotId === candidate.id &&
+                    item.status !== "Cancelled" &&
+                    item.status !== "Rejected",
+            ).length;
+            return reserved < candidate.capacity;
+        });
+        if (!slot) return;
+
+        const bookingIndex = updatedBookings.findIndex(
+            (item) => item.reference === booking.reference,
+        );
+        if (bookingIndex >= 0) {
+            updatedBookings[bookingIndex] = {
+                ...booking,
+                slotId: slot.id,
+            };
+        }
+    });
+
+    return updatedBookings;
 }
 
 function addUpcomingSlots(state: WorkspaceState): WorkspaceState {
@@ -289,6 +560,7 @@ function readStoredState(): WorkspaceState {
         const profile: StudentProfile = {
             ...fallback.profile,
             ...(parsed.profile ?? {}),
+            members: normalizeMembers(parsed.profile?.members),
             groupCode: parsed.profile?.groupCode || "2526-sem2-cs342-01",
             section:
                 parsed.profile?.section === "3A"
@@ -296,12 +568,42 @@ function readStoredState(): WorkspaceState {
                     : parsed.profile?.section || "F1",
         };
 
-        const loaded: WorkspaceState = {
+        const storedBookings = Array.isArray(parsed.bookings)
+            ? parsed.bookings
+            : [];
+        const baseState: WorkspaceState = {
             slots,
-            bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+            bookings: storedBookings,
+            sessions:
+                parsed.sessions && typeof parsed.sessions === "object"
+                    ? parsed.sessions
+                    : {},
+            mockBookingsSeeded: true,
             profile,
         };
-        return addUpcomingSlots(loaded);
+        const withUpcomingSlots = addUpcomingSlots(baseState);
+        const normalizedBookings = rescheduleInvalidMockBookings(
+            withUpcomingSlots.slots,
+            storedBookings,
+        );
+        const existingReferences = new Set(
+            normalizedBookings.map((booking) => booking.reference),
+        );
+        const seededBookings =
+            parsed.mockBookingsSeeded === true
+                ? []
+                : buildMockBookings(
+                      withUpcomingSlots.slots,
+                      normalizedBookings,
+                  ).filter(
+                      (booking) => !existingReferences.has(booking.reference),
+                  );
+        const loaded: WorkspaceState = {
+            ...withUpcomingSlots,
+            bookings: [...normalizedBookings, ...seededBookings],
+            mockBookingsSeeded: true,
+        };
+        return loaded;
     } catch {
         return fallback;
     }
@@ -309,6 +611,29 @@ function readStoredState(): WorkspaceState {
 
 function isActiveBooking(booking: Booking) {
     return booking.status !== "Cancelled" && booking.status !== "Rejected";
+}
+
+function belongsToProfile(booking: Booking, profile: StudentProfile) {
+    return booking.groupCode
+        ? booking.groupCode === profile.groupCode
+        : !booking.groupName || booking.groupName === profile.groupName;
+}
+
+function compareQueueOrder(left: Booking, right: Booking) {
+    return (
+        (left.queueOrder ?? Number.MAX_SAFE_INTEGER) -
+            (right.queueOrder ?? Number.MAX_SAFE_INTEGER) ||
+        left.createdAt.localeCompare(right.createdAt)
+    );
+}
+
+function localDateTimeParts(timestamp: number) {
+    const date = new Date(timestamp);
+    const pad = (part: number) => String(part).padStart(2, "0");
+    return {
+        date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+        time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+    };
 }
 
 export function formatDate(date: string, options?: Intl.DateTimeFormatOptions) {
@@ -347,9 +672,25 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
     const [state, setState] = useState<WorkspaceState>(readStoredState);
     const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
     const [accounts, setAccounts] = useState<UserAccount[]>(readStoredAccounts);
+    const [sessionClock, setSessionClock] = useState(0);
     const [currentUser, setCurrentUser] = useState<UserAccount | null>(() =>
         readStoredSession(readStoredAccounts()),
     );
+
+    useEffect(() => {
+        if (
+            !Object.values(state.sessions).some(
+                (session) => session.status === "Paused",
+            )
+        ) {
+            return;
+        }
+        const interval = window.setInterval(
+            () => setSessionClock(Date.now()),
+            15_000,
+        );
+        return () => window.clearInterval(interval);
+    }, [state.sessions]);
 
     useEffect(() => {
         try {
@@ -395,7 +736,20 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                         Array.isArray(parsed.bookings) &&
                         parsed.profile
                     ) {
-                        setState(addUpcomingSlots(parsed));
+                        setState(
+                            addUpcomingSlots({
+                                ...parsed,
+                                sessions: parsed.sessions ?? {},
+                                profile: {
+                                    ...parsed.profile,
+                                    members: normalizeMembers(
+                                        parsed.profile.members,
+                                    ),
+                                },
+                                mockBookingsSeeded:
+                                    parsed.mockBookingsSeeded ?? true,
+                            }),
+                        );
                     }
                 } catch {
                     // Ignore malformed updates
@@ -426,21 +780,273 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
     }, [accounts]);
 
     const value = useMemo<StudentDataValue>(() => {
+        const myBookings = state.bookings.filter((booking) =>
+            belongsToProfile(booking, state.profile),
+        );
         const getSlot = (slotId: string) =>
             state.slots.find((slot) => slot.id === slotId);
 
         const getBooking = (reference: string) =>
-            state.bookings.find(
+            myBookings.find(
                 (booking) =>
                     booking.reference === reference || booking.id === reference,
             );
 
+        const getBookingSchedule = (
+            reference: string,
+        ): BookingSchedule | undefined => {
+            const target = state.bookings.find(
+                (booking) => booking.reference === reference,
+            );
+            if (!target) return undefined;
+
+            const queue = state.bookings
+                .filter(
+                    (booking) =>
+                        booking.status === "Approved" ||
+                        booking.status === "Completed",
+                )
+                .sort(compareQueueOrder);
+            let cumulativeAdjustment = 0;
+            let previousEnd: number | undefined;
+
+            for (const booking of queue) {
+                const slot = state.slots.find(
+                    (item) => item.id === booking.slotId,
+                );
+                if (!slot) continue;
+
+                const originalStart = new Date(
+                    `${slot.date}T${slot.startTime}:00`,
+                ).getTime();
+                const originalEnd = new Date(
+                    `${slot.date}T${slot.endTime}:00`,
+                ).getTime();
+                if (
+                    !Number.isFinite(originalStart) ||
+                    !Number.isFinite(originalEnd) ||
+                    originalEnd <= originalStart
+                ) {
+                    continue;
+                }
+
+                const duration = originalEnd - originalStart;
+                const plannedStart = Math.max(
+                    originalStart + cumulativeAdjustment,
+                    previousEnd ?? Number.NEGATIVE_INFINITY,
+                );
+                const session = state.sessions[booking.reference];
+                let effectiveStart = plannedStart;
+                let effectiveEnd = plannedStart + duration;
+
+                if (session?.status === "Completed" && session.actualEndAt) {
+                    effectiveStart = new Date(session.actualStartAt).getTime();
+                    effectiveEnd = new Date(session.actualEndAt).getTime();
+                } else if (session) {
+                    effectiveStart = new Date(
+                        session.actualStartAt,
+                    ).getTime();
+                    const pausedFor =
+                        session.totalPausedMs +
+                        (session.status === "Paused" && session.pausedAt
+                            ? Date.now() - new Date(session.pausedAt).getTime()
+                            : 0);
+                    effectiveEnd = Math.max(
+                        Date.now(),
+                        effectiveStart + duration + pausedFor,
+                    );
+                }
+
+                cumulativeAdjustment = effectiveEnd - originalEnd;
+                previousEnd = effectiveEnd;
+
+                if (booking.reference === reference) {
+                    const start = localDateTimeParts(effectiveStart);
+                    const end = localDateTimeParts(effectiveEnd);
+                    return {
+                        date: start.date,
+                        startTime: start.time,
+                        endTime: end.time,
+                    };
+                }
+            }
+
+            const slot = state.slots.find(
+                (item) => item.id === target.slotId,
+            );
+            return slot
+                ? {
+                      date: slot.date,
+                      startTime: slot.startTime,
+                      endTime: slot.endTime,
+                  }
+                : undefined;
+        };
+
         const getRemainingSeats = (slot: ConsultationSlot) => {
+            if (slot.isOpen === false) return 0;
             const reserved = state.bookings.filter(
                 (booking) =>
                     booking.slotId === slot.id && isActiveBooking(booking),
             ).length;
             return Math.max(0, slot.capacity - reserved);
+        };
+
+        const setSlotOpen = (slotId: string, isOpen: boolean) => {
+            setState((current) => ({
+                ...current,
+                slots: current.slots.map((slot) =>
+                    slot.id === slotId ? { ...slot, isOpen } : slot,
+                ),
+            }));
+        };
+
+        const startConsultation = (reference: string): ActionResult => {
+            const booking = state.bookings.find(
+                (item) => item.reference === reference,
+            );
+            if (!booking || booking.status !== "Approved") {
+                return {
+                    success: false,
+                    error: "Only an approved booking can start a consultation.",
+                };
+            }
+            if (
+                Object.values(state.sessions).some(
+                    (session) =>
+                        session.status === "In Progress" ||
+                        session.status === "Paused",
+                )
+            ) {
+                return {
+                    success: false,
+                    error: "Another consultation session is already active.",
+                };
+            }
+            const nextBooking = state.bookings
+                .filter((item) => item.status === "Approved")
+                .sort(compareQueueOrder)[0];
+            if (nextBooking?.reference !== reference) {
+                return {
+                    success: false,
+                    error: "Start the next approved group in queue order.",
+                };
+            }
+
+            const startedAt = new Date().toISOString();
+            setState((current) => ({
+                ...current,
+                sessions: {
+                    ...current.sessions,
+                    [reference]: {
+                        status: "In Progress",
+                        actualStartAt: startedAt,
+                        totalPausedMs: 0,
+                    },
+                },
+            }));
+            return { success: true };
+        };
+
+        const pauseConsultation = (reference: string): ActionResult => {
+            const session = state.sessions[reference];
+            if (!session || session.status !== "In Progress") {
+                return {
+                    success: false,
+                    error: "Only an in-progress consultation can be paused.",
+                };
+            }
+            setState((current) => ({
+                ...current,
+                sessions: {
+                    ...current.sessions,
+                    [reference]: {
+                        ...session,
+                        status: "Paused",
+                        pausedAt: new Date().toISOString(),
+                    },
+                },
+            }));
+            return { success: true };
+        };
+
+        const resumeConsultation = (reference: string): ActionResult => {
+            const session = state.sessions[reference];
+            if (
+                !session ||
+                session.status !== "Paused" ||
+                !session.pausedAt
+            ) {
+                return {
+                    success: false,
+                    error: "Only a paused consultation can be resumed.",
+                };
+            }
+            const resumedAt = Date.now();
+            const pausedAt = new Date(session.pausedAt).getTime();
+            setState((current) => ({
+                ...current,
+                sessions: {
+                    ...current.sessions,
+                    [reference]: {
+                        ...session,
+                        status: "In Progress",
+                        pausedAt: undefined,
+                        totalPausedMs:
+                            session.totalPausedMs +
+                            Math.max(0, resumedAt - pausedAt),
+                    },
+                },
+            }));
+            return { success: true };
+        };
+
+        const endConsultation = (reference: string): ActionResult => {
+            const session = state.sessions[reference];
+            if (
+                !session ||
+                (session.status !== "In Progress" &&
+                    session.status !== "Paused")
+            ) {
+                return {
+                    success: false,
+                    error: "Only an active consultation can be ended.",
+                };
+            }
+            const endedAt = new Date();
+            const totalPausedMs =
+                session.totalPausedMs +
+                (session.status === "Paused" && session.pausedAt
+                    ? Math.max(
+                          0,
+                          endedAt.getTime() -
+                              new Date(session.pausedAt).getTime(),
+                      )
+                    : 0);
+            const timestamp = endedAt.toISOString();
+            setState((current) => ({
+                ...current,
+                sessions: {
+                    ...current.sessions,
+                    [reference]: {
+                        ...session,
+                        status: "Completed",
+                        pausedAt: undefined,
+                        totalPausedMs,
+                        actualEndAt: timestamp,
+                    },
+                },
+                bookings: current.bookings.map((item) =>
+                    item.reference === reference
+                        ? {
+                              ...item,
+                              status: "Completed",
+                              updatedAt: timestamp,
+                          }
+                        : item,
+                ),
+            }));
+            return { success: true };
         };
 
         const createBooking = (
@@ -452,6 +1058,12 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             if (!slot) {
                 throw new Error(
                     "That consultation slot could not be found. Please choose another slot.",
+                );
+            }
+
+            if (slot.isOpen === false) {
+                throw new Error(
+                    "That consultation slot is closed. Please choose another available time.",
                 );
             }
 
@@ -468,7 +1080,12 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                 );
             }
 
-            const activeBooking = state.bookings.find(isActiveBooking);
+            const activeBooking = state.bookings.find(
+                (booking) =>
+                    (booking.status === "Pending" ||
+                        booking.status === "Approved") &&
+                    belongsToProfile(booking, state.profile),
+            );
             if (activeBooking) {
                 if (activeBooking.slotId === slotId) {
                     throw new Error(
@@ -549,13 +1166,19 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             }));
         };
 
-        const deleteBooking = (reference: string) => {
+        const deleteBookings = (references: string[]) => {
+            const deletedReferences = new Set(references);
+            if (deletedReferences.size === 0) return;
             setState((current) => ({
                 ...current,
                 bookings: current.bookings.filter(
-                    (booking) => booking.reference !== reference,
+                    (booking) => !deletedReferences.has(booking.reference),
                 ),
             }));
+        };
+
+        const deleteBooking = (reference: string) => {
+            deleteBookings([reference]);
         };
 
         const reorderBookings = (
@@ -623,6 +1246,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                     representative:
                         updates.representative ?? currentUser.representative,
                     email: updates.email ?? currentUser.email,
+                    members: updates.members ?? currentUser.members ?? [],
                 };
                 setCurrentUser(updatedUser);
                 setAccounts((curr) =>
@@ -663,6 +1287,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                     representative:
                         found.representative || current.profile.representative,
                     email: found.email,
+                    members: found.members ?? [],
                 },
             }));
 
@@ -727,6 +1352,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                 section,
                 representative: "",
                 contactNumber: "",
+                members: [],
             };
 
             // Save new account & log the user in immediately
@@ -745,6 +1371,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                         newAccount.representative ||
                         current.profile.representative,
                     email: newAccount.email,
+                    members: newAccount.members ?? [],
                 },
             }));
 
@@ -830,15 +1457,23 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
 
         return {
             ...state,
+            myBookings,
             selectedSlotId,
             setSelectedSlotId,
             getSlot,
             getBooking,
+            getBookingSchedule,
             getRemainingSeats,
+            setSlotOpen,
+            startConsultation,
+            pauseConsultation,
+            resumeConsultation,
+            endConsultation,
             createBooking,
             cancelBooking,
             updateBookingStatus,
             deleteBooking,
+            deleteBookings,
             reorderBookings,
             updateProfile,
             currentUser,
@@ -849,7 +1484,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             resetPassword,
             requestPasswordReset,
         };
-    }, [state, selectedSlotId, accounts, currentUser]);
+    }, [state, selectedSlotId, accounts, currentUser, sessionClock]);
 
     return (
         <StudentDataContext.Provider value={value}>

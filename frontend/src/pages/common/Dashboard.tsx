@@ -20,42 +20,58 @@ function StatusBadge({ status }: { status: BookingStatus }) {
 
 export default function Dashboard() {
     const navigate = useNavigate();
-    const { bookings, slots, profile, getSlot } = useStudentData();
+    const {
+        myBookings,
+        slots,
+        profile,
+        getSlot,
+        getRemainingSeats,
+        getBookingSchedule,
+    } = useStudentData();
 
-    const activeBookings = bookings.filter(
+    const activeBookings = myBookings.filter(
         (booking) =>
             booking.status === "Pending" || booking.status === "Approved",
     );
-    const completed = bookings.filter(
+    const completed = myBookings.filter(
         (booking) => booking.status === "Completed",
     ).length;
     const upcoming = useMemo(
         () =>
             activeBookings
-                .map((booking) => ({ booking, slot: getSlot(booking.slotId) }))
+                .map((booking) => ({
+                    booking,
+                    slot: getSlot(booking.slotId),
+                    schedule: getBookingSchedule(booking.reference),
+                }))
                 .filter(
                     (item) =>
                         item.slot &&
+                        item.schedule &&
                         new Date(
-                            item.slot.date + "T" + item.slot.startTime + ":00",
+                            item.schedule.date +
+                                "T" +
+                                item.schedule.startTime +
+                                ":00",
                         ).getTime() > Date.now(),
                 )
                 .sort((a, b) => {
                     const left =
-                        String(a.slot?.date ?? "") +
-                        String(a.slot?.startTime ?? "");
+                        String(a.schedule?.date ?? "") +
+                        String(a.schedule?.startTime ?? "");
                     const right =
-                        String(b.slot?.date ?? "") +
-                        String(b.slot?.startTime ?? "");
+                        String(b.schedule?.date ?? "") +
+                        String(b.schedule?.startTime ?? "");
                     return left.localeCompare(right);
                 })[0],
-        [activeBookings, getSlot],
+        [activeBookings, getSlot, getBookingSchedule],
     );
 
     const availableCount = slots.filter(
         (slot) =>
             new Date(slot.date + "T" + slot.startTime + ":00").getTime() >
-            Date.now(),
+                Date.now() &&
+            getRemainingSeats(slot) > 0,
     ).length;
     const displayName = profile.groupName.trim() || "Your group";
     const today = new Date().toLocaleDateString("en-PH", {
@@ -64,7 +80,7 @@ export default function Dashboard() {
         day: "numeric",
         year: "numeric",
     });
-    const recent = [...bookings]
+    const recent = [...myBookings]
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, 3);
 
@@ -93,7 +109,7 @@ export default function Dashboard() {
                 {[
                     {
                         label: "Total bookings",
-                        value: String(bookings.length).padStart(2, "0"),
+                        value: String(myBookings.length).padStart(2, "0"),
                         note: "All requests in this workspace",
                         icon: "file" as const,
                         tone: "blue",
@@ -101,7 +117,7 @@ export default function Dashboard() {
                     {
                         label: "Pending review",
                         value: String(
-                            bookings.filter(
+                            myBookings.filter(
                                 (booking) => booking.status === "Pending",
                             ).length,
                         ).padStart(2, "0"),
@@ -112,7 +128,7 @@ export default function Dashboard() {
                     {
                         label: "Approved",
                         value: String(
-                            bookings.filter(
+                            myBookings.filter(
                                 (booking) => booking.status === "Approved",
                             ).length,
                         ).padStart(2, "0"),
@@ -147,8 +163,8 @@ export default function Dashboard() {
                         <div>
                             <span className="eyebrow">Next consultation</span>
                             <h2>
-                                {upcoming?.slot
-                                    ? formatDate(upcoming.slot.date)
+                                {upcoming?.schedule
+                                    ? formatDate(upcoming.schedule.date)
                                     : "No upcoming booking"}
                             </h2>
                         </div>
@@ -157,13 +173,14 @@ export default function Dashboard() {
                         )}
                     </div>
 
-                    {upcoming?.slot ? (
+                    {upcoming?.slot && upcoming.schedule ? (
                         <>
                             <div className="schedule-block">
                                 <div className="date-tile">
                                     <span>
                                         {new Date(
-                                            upcoming.slot.date + "T00:00:00",
+                                            upcoming.schedule.date +
+                                                "T00:00:00",
                                         )
                                             .toLocaleDateString("en-PH", {
                                                 month: "short",
@@ -172,12 +189,14 @@ export default function Dashboard() {
                                     </span>
                                     <strong>
                                         {new Date(
-                                            upcoming.slot.date + "T00:00:00",
+                                            upcoming.schedule.date +
+                                                "T00:00:00",
                                         ).getDate()}
                                     </strong>
                                     <small>
                                         {new Date(
-                                            upcoming.slot.date + "T00:00:00",
+                                            upcoming.schedule.date +
+                                                "T00:00:00",
                                         )
                                             .toLocaleDateString("en-PH", {
                                                 weekday: "short",
@@ -189,8 +208,8 @@ export default function Dashboard() {
                                     <h3>{upcoming.slot.topic}</h3>
                                     <p>
                                         <Icon name="clock" size={16} />
-                                        {formatTime(upcoming.slot.startTime)} –{" "}
-                                        {formatTime(upcoming.slot.endTime)}
+                                        {formatTime(upcoming.schedule.startTime)}{" "}
+                                        – {formatTime(upcoming.schedule.endTime)}
                                     </p>
                                     <p>
                                         <Icon name="user" size={16} />

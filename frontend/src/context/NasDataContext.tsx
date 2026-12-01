@@ -1,5 +1,9 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { type BookingStatus, useStudentData } from "./StudentDataContext.tsx";
+import {
+    type BookingStatus,
+    type ConsultationSessionStatus,
+    useStudentData,
+} from "./StudentDataContext.tsx";
 
 export type NasBookingStatus =
     | "Pending"
@@ -23,6 +27,9 @@ export type NasBooking = {
     location: string;
     notes: string;
     status: NasBookingStatus;
+    sessionStatus: ConsultationSessionStatus | "Not Started";
+    actualStartAt?: string;
+    actualEndAt?: string;
     queueStatus: QueueStatus;
     queueOrder: number;
     submittedAt: string;
@@ -33,6 +40,7 @@ type Value = {
     setBookingStatus: (reference: string, status: NasBookingStatus) => void;
     reorderBookings: (source: string, target: string) => void;
     deleteBooking: (reference: string) => void;
+    deleteBookings: (references: string[]) => void;
 };
 
 const Context = createContext<Value | null>(null);
@@ -72,8 +80,11 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         bookings: studentBookings,
         slots,
         profile,
+        sessions,
+        getBookingSchedule,
         updateBookingStatus,
         deleteBooking: removeBooking,
+        deleteBookings: removeBookings,
         reorderBookings,
     } = useStudentData();
 
@@ -96,6 +107,8 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
 
         const bookings: NasBooking[] = studentBookings.map((booking) => {
             const slot = slots.find((item) => item.id === booking.slotId);
+            const schedule = getBookingSchedule(booking.reference);
+            const session = sessions[booking.reference];
             const position = queuePosition.get(booking.reference);
             return {
                 reference: booking.reference,
@@ -105,13 +118,16 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                 program: booking.program || profile.program,
                 section: booking.section || profile.section,
                 purpose: booking.purpose,
-                date: slot?.date ?? "",
-                startTime: slot?.startTime ?? "",
-                endTime: slot?.endTime ?? "",
+                date: schedule?.date ?? slot?.date ?? "",
+                startTime: schedule?.startTime ?? slot?.startTime ?? "",
+                endTime: schedule?.endTime ?? slot?.endTime ?? "",
                 instructor: slot?.instructor ?? "Not assigned",
                 location: slot?.location ?? "Schedule unavailable",
                 notes: booking.notes,
                 status: toNasStatus(booking.status),
+                sessionStatus: session?.status ?? "Not Started",
+                actualStartAt: session?.actualStartAt,
+                actualEndAt: session?.actualEndAt,
                 queueStatus: position === 0 ? "Next" : "Waiting",
                 queueOrder:
                     booking.queueOrder ?? position ?? Number.MAX_SAFE_INTEGER,
@@ -132,13 +148,17 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
             },
             reorderBookings,
             deleteBooking: removeBooking,
+            deleteBookings: removeBookings,
         };
     }, [
         studentBookings,
         slots,
         profile,
+        sessions,
+        getBookingSchedule,
         updateBookingStatus,
         removeBooking,
+        removeBookings,
         reorderBookings,
     ]);
 

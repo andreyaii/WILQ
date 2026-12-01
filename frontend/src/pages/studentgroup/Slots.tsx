@@ -27,6 +27,7 @@ export default function Slots() {
         setSelectedSlotId,
         getRemainingSeats,
         getSlot,
+        profile,
     } = useStudentData();
     const bookingDraft = isBookingDraft(location.state)
         ? location.state
@@ -59,7 +60,11 @@ export default function Slots() {
     const selectedSlot = selectedSlotId ? getSlot(selectedSlotId) : undefined;
     const activeBooking = bookings.find(
         (booking) =>
-            booking.status === "Pending" || booking.status === "Approved",
+            (booking.status === "Pending" ||
+                booking.status === "Approved") &&
+            (booking.groupCode
+                ? booking.groupCode === profile.groupCode
+                : booking.groupName === profile.groupName),
     );
     const slotsForDate = slots.filter(
         (slot) =>
