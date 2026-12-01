@@ -1,5 +1,5 @@
 
-package cit.appdev.wilq.studentgroup;
+package cit.appdev.wilq.studentgroup.repository;
 
 import java.util.Optional;
 

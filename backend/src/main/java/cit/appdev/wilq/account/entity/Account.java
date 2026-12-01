@@ -17,13 +17,19 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+
 import lombok.Getter;
+import lombok.Setter;
+import lombok.Builder;
 import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
 
 @Entity
 @Table(name = "tbl_account")
 @Getter
+@Builder
 @NoArgsConstructor
+@AllArgsConstructor
 public class Account implements UserDetails {
 
     @Id
@@ -37,22 +43,15 @@ public class Account implements UserDetails {
     @Column(nullable = false, unique = true)
     private String username;
 
+    @Setter
     @Column(nullable = false)
     private String password;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.getRoleName()));
-    }
-
-    @Override
-    public String getUsername() {
-        return username;
-    }
-
-    @Override
-    public String getPassword() {
-        return password;
+        return List.of(
+                new SimpleGrantedAuthority("ROLE_" + role.getRoleName().name())
+        );
     }
 
     @Override

@@ -7,7 +7,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import cit.appdev.wilq.account.AccountRepository;
+import cit.appdev.wilq.account.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
 
 @Service
