@@ -1,0 +1,12 @@
+package cit.appdev.wilq.dto.request;
+import jakarta.validation.constraints.*;
+import lombok.Getter;
+@Getter
+public class StudentGroupRequest {
+    @NotBlank @Size(max=150) private String groupName;
+    @NotBlank @Size(max=100) private String projectType;
+    @Size(max=100) private String program;
+    @Size(max=100) private String section;
+    @Email @Size(max=255) private String email;
+    @Size(max=30) private String contactNumber;
+}

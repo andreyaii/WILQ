@@ -24,12 +24,16 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
 
     private final AuthService authService;
+    @org.springframework.beans.factory.annotation.Value("${app.cookie.secure}")
+    private boolean secureCookie;
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@jakarta.validation.Valid @RequestBody RegisterRequest req) {
+    public AuthResponse register(@jakarta.validation.Valid @RequestBody RegisterRequest req, HttpServletResponse response) {
         AuthResponse tokens = authService.register(req);
-        return tokens;
+        ResponseCookie cookie = ResponseCookie.from("refreshToken",tokens.refreshToken()).httpOnly(true).secure(secureCookie).sameSite("Strict").path("/api/auth").maxAge(7*24*60*60).build();
+        response.addHeader(HttpHeaders.SET_COOKIE,cookie.toString());
+        return new AuthResponse(tokens.accessToken(),null);
     }
 
     @PostMapping("/login")
@@ -38,7 +42,7 @@ public class AuthController {
 
         ResponseCookie cookie = ResponseCookie.from("refreshToken", tokens.refreshToken())
                 .httpOnly(true)
-                .secure(true)
+                .secure(secureCookie)
                 .path("/api/auth")
                 .maxAge(7 * 24 * 60 * 60) // 7 days
                 .sameSite("Strict")
@@ -57,7 +61,7 @@ public class AuthController {
         AuthResponse tokens = authService.refresh(new RefreshRequest(refreshToken));
         ResponseCookie cookie = ResponseCookie.from("refreshToken", tokens.refreshToken())
                 .httpOnly(true)
-                .secure(true)
+                .secure(secureCookie)
                 .path("/api/auth")
                 .maxAge(7 * 24 * 60 * 60) // 7 days
                 .sameSite("Strict")
@@ -75,7 +79,7 @@ public class AuthController {
         }
         ResponseCookie clear = ResponseCookie.from("refreshToken", "")
                 .httpOnly(true)
-                .secure(true)
+                .secure(secureCookie)
                 .sameSite("Strict")
                 .path("/api/auth")
                 .maxAge(0)

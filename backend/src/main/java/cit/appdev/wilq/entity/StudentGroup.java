@@ -40,4 +40,9 @@ public class StudentGroup {
 
     @Column(name = "project_type", nullable = false)
     private String projectType;
+
+    private String program;
+    private String section;
+    private String email;
+    private String contactNumber;
 }

@@ -42,6 +42,7 @@ public class Account implements UserDetails {
     private String username;
 
     @Column(nullable = false)
+    @lombok.Setter
     private String password;
 
     @Override

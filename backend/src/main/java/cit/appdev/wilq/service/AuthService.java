@@ -29,6 +29,7 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokens;
+    private final cit.appdev.wilq.repository.StudentGroupRepository groups;
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
@@ -44,6 +45,11 @@ public class AuthService {
                 .role(defaultRole)
                 .build();
         accounts.save(account);
+        var group=new cit.appdev.wilq.entity.StudentGroup();
+        group.setAccount(account);
+        group.setGroupName(req.groupName()==null||req.groupName().isBlank()?req.username():req.groupName());
+        group.setProjectType(req.projectType()==null||req.projectType().isBlank()?"Unspecified":req.projectType());
+        group.setEmail(req.email());group.setProgram(req.program());group.setSection(req.section());groups.save(group);
         return issueTokens(account);
     }
 

@@ -1,4 +1,3 @@
 package cit.appdev.wilq.dto.request;
-
-public record RegisterRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String username, @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(min=8,max=72) String password) {
-}
+import jakarta.validation.constraints.*;
+public record RegisterRequest(@NotBlank @Size(max=100) String username,@NotBlank @Size(min=8,max=72) String password,@Size(max=150) String groupName,@Size(max=100) String projectType,@Email String email,@Size(max=100) String program,@Size(max=100) String section) {}
