@@ -8,15 +8,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
-    @org.springframework.beans.factory.annotation.Value("${app.cors.origins}")
-    private String origins;
-
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         // TODO: Restrict allowed origins to specific domains in production for security
         // reasons
         registry.addMapping("/**")
-                .allowedOrigins(origins.split(","))
+                .allowedOrigins("*")
                 .allowCredentials(true)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*");

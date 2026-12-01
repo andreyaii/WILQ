@@ -24,7 +24,7 @@ public class RoleInitializer {
             AccountProvisioningService accountProvisioningService, JdbcTemplate jdbcTemplate, Environment environment) {
         return args -> {
             Integer unsupportedAccounts = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM tbl_account a JOIN tbl_role r ON a.role_id = r.id "
+                    "SELECT COUNT(*) FROM app.tbl_account a JOIN app.tbl_role r ON a.role_id = r.id "
                             + "WHERE r.role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')",
                     Integer.class);
 
@@ -32,7 +32,7 @@ public class RoleInitializer {
                 throw new IllegalStateException("Unsupported legacy account roles must be resolved before startup");
             }
 
-            jdbcTemplate.update("DELETE FROM tbl_role WHERE role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')");
+            jdbcTemplate.update("DELETE FROM app.tbl_role WHERE role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')");
 
             for (RoleName roleName : RoleName.values()) {
                 if (roleRepository.findByRoleName(roleName).isEmpty()) {

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import cit.appdev.wilq.account.entity.RoleName;
+import cit.appdev.wilq.account.repository.AccountRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
-    private final cit.appdev.wilq.account.repository.AccountRepository accountRepository;
+    private final AccountRepository accountRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest req,
@@ -56,7 +57,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             boolean expired = expiration.before(new Date());
 
             if (!expired
-                    && accountRepository.findWithRoleById(accountId).map(account -> account.getRole().getRoleName() == roleName).orElse(false)
+                    && accountRepository.findWithRoleById(accountId)
+                            .map(account -> account.getRole().getRoleName() == roleName).orElse(false)
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
 
                 AuthenticatedAccount principal = new AuthenticatedAccount(accountId, roleName);

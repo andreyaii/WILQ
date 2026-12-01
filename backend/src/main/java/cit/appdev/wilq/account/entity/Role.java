@@ -1,5 +1,7 @@
 package cit.appdev.wilq.account.entity;
 
+import org.checkerframework.checker.units.qual.t;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -29,4 +31,6 @@ public class Role {
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
     @Column(name = "role_name", nullable = false, unique = true)
     private RoleName roleName;
+
+    private String description;
 }

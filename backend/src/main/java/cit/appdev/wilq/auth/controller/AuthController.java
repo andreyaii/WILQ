@@ -1,5 +1,6 @@
 package cit.appdev.wilq.auth.controller;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -23,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
 
     private final AuthService authService;
-    @org.springframework.beans.factory.annotation.Value("${app.cookie.secure}")
+    @Value("${app.cookie.secure}")
     private boolean secureCookie;
 
     @PostMapping("/login")

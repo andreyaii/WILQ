@@ -31,7 +31,7 @@ dependencies {
 
     compileOnly("org.projectlombok:lombok:1.18.48")
 
-	runtimeOnly("com.mysql:mysql-connector-j")
+	runtimeOnly("org.postgresql:postgresql")
 
 	annotationProcessor("org.projectlombok:lombok:1.18.48")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")

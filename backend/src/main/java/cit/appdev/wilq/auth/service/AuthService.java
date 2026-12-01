@@ -28,6 +28,7 @@ public class AuthService {
         authManager.authenticate(
                 new UsernamePasswordAuthenticationToken(req.getUsername(), req.getPassword()));
         Account account = accounts.findByUsername(req.getUsername()).orElseThrow();
+
         return issueTokens(account);
     }
 
