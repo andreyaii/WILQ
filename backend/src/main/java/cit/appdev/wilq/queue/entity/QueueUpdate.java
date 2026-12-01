@@ -1,4 +1,5 @@
 package cit.appdev.wilq.queue.entity;
+import cit.appdev.wilq.booking.entity.Booking;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

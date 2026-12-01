@@ -1,4 +1,5 @@
 package cit.appdev.wilq.studentgroup.mapper;
+import cit.appdev.wilq.groupmember.mapper.GroupMemberMapper;
 import cit.appdev.wilq.account.entity.Account;
 import cit.appdev.wilq.booking.entity.Booking;
 import cit.appdev.wilq.booking.entity.BookingReview;

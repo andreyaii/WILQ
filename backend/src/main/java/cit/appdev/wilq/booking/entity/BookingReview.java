@@ -1,4 +1,5 @@
 package cit.appdev.wilq.booking.entity;
+import cit.appdev.wilq.account.entity.Account;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

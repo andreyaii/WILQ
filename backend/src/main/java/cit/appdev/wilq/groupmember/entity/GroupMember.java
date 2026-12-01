@@ -1,5 +1,7 @@
 
 package cit.appdev.wilq.groupmember.entity;
+import cit.appdev.wilq.studentgroup.entity.StudentGroup;
+import cit.appdev.wilq.student.entity.Student;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

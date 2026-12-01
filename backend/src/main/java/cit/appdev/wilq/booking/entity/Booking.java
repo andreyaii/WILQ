@@ -1,4 +1,7 @@
 package cit.appdev.wilq.booking.entity;
+import cit.appdev.wilq.studentgroup.entity.StudentGroup;
+import cit.appdev.wilq.slot.entity.Slot;
+import cit.appdev.wilq.consultation.entity.ConsultationSession;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
