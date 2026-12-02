@@ -13,7 +13,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         // TODO: Restrict allowed origins to specific domains in production for security
         // reasons
         registry.addMapping("/**")
-                .allowedOrigins("*")
+                .allowedOrigins("http://localhost:5173", "http://localhost:8080")
                 .allowCredentials(true)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*");

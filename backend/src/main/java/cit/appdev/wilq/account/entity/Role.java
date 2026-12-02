@@ -1,7 +1,5 @@
 package cit.appdev.wilq.account.entity;
 
-import org.checkerframework.checker.units.qual.t;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
