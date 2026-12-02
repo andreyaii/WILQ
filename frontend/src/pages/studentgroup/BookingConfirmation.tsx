@@ -39,14 +39,14 @@ export default function BookingConfirmation({
         navigate("/student/booking-confirmation/review", { state: draft });
     };
 
-    const confirmBooking = () => {
+    const confirmBooking = async () => {
         if (!slot) {
             setError("Please choose an available slot before confirming.");
             return;
         }
 
         try {
-            const booking = createBooking(slot.id, purpose, notes);
+            const booking = await createBooking(slot.id, purpose, notes);
             navigate(
                 "/student/bookings/" + encodeURIComponent(booking.reference),
             );

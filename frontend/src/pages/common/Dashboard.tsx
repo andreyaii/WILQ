@@ -31,7 +31,9 @@ export default function Dashboard() {
 
     const activeBookings = myBookings.filter(
         (booking) =>
-            booking.status === "Pending" || booking.status === "Approved",
+            booking.status === "Pending" ||
+            booking.status === "Approved" ||
+            (booking.status === "Rejected" && Boolean(booking.reviewResult)),
     );
     const completed = myBookings.filter(
         (booking) => booking.status === "Completed",
@@ -368,7 +370,7 @@ export default function Dashboard() {
                     <div className="activity-summary">
                         <span>
                             <Icon name="calendar" size={16} />
-                            {availableCount} upcoming time slots in the preview
+                            {availableCount} upcoming time slots
                         </span>
                         <button
                             className="text-button"

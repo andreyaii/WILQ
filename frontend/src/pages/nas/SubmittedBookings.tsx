@@ -25,6 +25,7 @@ export default function SubmittedBookings() {
         new Set(),
     );
     const [selectingInvalid, setSelectingInvalid] = useState(false);
+    const [bulkError, setBulkError] = useState("");
     const [reviewReference, setReviewReference] = useState<string | null>(null);
     const [highlightedReference, setHighlightedReference] = useState<
         string | null
@@ -123,7 +124,8 @@ export default function SubmittedBookings() {
         });
     };
 
-    const deleteSelectedInvalid = () => {
+    const deleteSelectedInvalid = async () => {
+        setBulkError("");
         if (!selectingInvalid) {
             setSelectingInvalid(true);
             return;
@@ -136,9 +138,17 @@ export default function SubmittedBookings() {
         ) {
             return;
         }
-        deleteBookings(selectedInvalidReferences);
-        setSelectedReferences(new Set());
-        setSelectingInvalid(false);
+        try {
+            await deleteBookings(selectedInvalidReferences);
+            setSelectedReferences(new Set());
+            setSelectingInvalid(false);
+        } catch (error) {
+            setBulkError(
+                error instanceof Error
+                    ? error.message
+                    : "Selected bookings could not be deleted.",
+            );
+        }
     };
 
     const filters: FilterStatus[] = [
@@ -217,21 +227,28 @@ export default function SubmittedBookings() {
                                 </button>
                             </>
                         )}
-                        <button
-                            type="button"
-                            className="nas-bulk-delete"
-                            disabled={
-                                selectingInvalid
-                                    ? selectedInvalidReferences.length === 0
-                                    : deletableInvalidReferences.length === 0
-                            }
-                            onClick={deleteSelectedInvalid}
-                        >
-                            Delete selected invalid
-                        </button>
+                        {(!selectingInvalid ||
+                            selectedInvalidReferences.length > 0) && (
+                            <button
+                                type="button"
+                                className="nas-bulk-delete"
+                                disabled={
+                                    !selectingInvalid &&
+                                    deletableInvalidReferences.length === 0
+                                }
+                                onClick={deleteSelectedInvalid}
+                            >
+                                Delete selected invalid
+                            </button>
+                        )}
                     </div>
                 </div>
             </section>
+            {bulkError && (
+                <div className="form-error" role="alert">
+                    {bulkError}
+                </div>
+            )}
             <section
                 className={
                     selectingInvalid

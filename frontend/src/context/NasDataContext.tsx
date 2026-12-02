@@ -14,6 +14,7 @@ export type NasBookingStatus =
 export type QueueStatus = "Waiting" | "Next" | "In progress";
 
 export type NasBooking = {
+    id: string;
     reference: string;
     groupName: string;
     representative: string;
@@ -37,49 +38,43 @@ export type NasBooking = {
 
 type Value = {
     bookings: NasBooking[];
-    setBookingStatus: (reference: string, status: NasBookingStatus) => void;
-    reorderBookings: (source: string, target: string) => void;
-    deleteBooking: (reference: string) => void;
-    deleteBookings: (references: string[]) => void;
+    setBookingStatus: (
+        reference: string,
+        status: NasBookingStatus,
+    ) => Promise<void>;
+    reorderBookings: (source: string, target: string) => Promise<void>;
+    deleteBooking: (reference: string) => Promise<void>;
+    deleteBookings: (references: string[]) => Promise<void>;
 };
 
 const Context = createContext<Value | null>(null);
 
-function toNasStatus(status: BookingStatus): NasBookingStatus {
-    switch (status) {
-        case "Approved":
-            return "Valid";
-        case "Rejected":
-            return "Invalid";
-        case "Cancelled":
-            return "Cancelled";
-        case "Completed":
-            return "Completed";
-        default:
-            return "Pending";
+function toNasStatus(
+    status: BookingStatus,
+    reviewResult?: string,
+): NasBookingStatus {
+    if (status === "Completed") return "Completed";
+    if (status === "Cancelled") return "Cancelled";
+    if (
+        status === "Rejected" ||
+        reviewResult === "INVALID" ||
+        reviewResult === "FAKE" ||
+        reviewResult === "DUPLICATE"
+    ) {
+        return "Invalid";
     }
+    if (reviewResult === "VALID") return "Valid";
+    return "Pending";
 }
 
 function toStudentStatus(status: NasBookingStatus): BookingStatus {
-    switch (status) {
-        case "Valid":
-            return "Approved";
-        case "Invalid":
-            return "Rejected";
-        case "Completed":
-            return "Completed";
-        case "Cancelled":
-            return "Cancelled";
-        default:
-            return "Pending";
-    }
+    return status === "Invalid" ? "Rejected" : "Approved";
 }
 
 export function NasDataProvider({ children }: { children: ReactNode }) {
     const {
-        bookings: studentBookings,
+        bookings: sourceBookings,
         slots,
-        profile,
         sessions,
         getBookingSchedule,
         updateBookingStatus,
@@ -89,11 +84,11 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
     } = useStudentData();
 
     const value = useMemo<Value>(() => {
-        const sortedQueue = [...studentBookings]
+        const sortedQueue = [...sourceBookings]
             .filter(
                 (booking) =>
-                    booking.status === "Pending" ||
-                    booking.status === "Approved",
+                    booking.status === "Approved" &&
+                    booking.reviewResult === "VALID",
             )
             .sort(
                 (left, right) =>
@@ -105,55 +100,63 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
             sortedQueue.map((booking, index) => [booking.reference, index]),
         );
 
-        const bookings: NasBooking[] = studentBookings.map((booking) => {
+        const bookings: NasBooking[] = sourceBookings.map((booking) => {
             const slot = slots.find((item) => item.id === booking.slotId);
             const schedule = getBookingSchedule(booking.reference);
             const session = sessions[booking.reference];
             const position = queuePosition.get(booking.reference);
+            const status = toNasStatus(booking.status, booking.reviewResult);
+            const sessionStatus =
+                session?.status ??
+                (booking.status === "Completed" ? "Completed" : "Not Started");
             return {
+                id: booking.id,
                 reference: booking.reference,
-                groupName: booking.groupName || profile.groupName,
-                representative:
-                    booking.representative || profile.representative,
-                program: booking.program || profile.program,
-                section: booking.section || profile.section,
+                groupName: booking.groupName ?? "",
+                representative: booking.representative ?? "",
+                program: booking.program ?? "",
+                section: booking.section ?? "",
                 purpose: booking.purpose,
                 date: schedule?.date ?? slot?.date ?? "",
                 startTime: schedule?.startTime ?? slot?.startTime ?? "",
                 endTime: schedule?.endTime ?? slot?.endTime ?? "",
                 instructor: slot?.instructor ?? "Not assigned",
-                location: slot?.location ?? "Schedule unavailable",
+                location: slot?.location ?? "Location not specified",
                 notes: booking.notes,
-                status: toNasStatus(booking.status),
-                sessionStatus: session?.status ?? "Not Started",
+                status,
+                sessionStatus,
                 actualStartAt: session?.actualStartAt,
                 actualEndAt: session?.actualEndAt,
-                queueStatus: position === 0 ? "Next" : "Waiting",
+                queueStatus:
+                    sessionStatus === "In Progress" ||
+                    sessionStatus === "Paused"
+                        ? "In progress"
+                        : position === 0
+                          ? "Next"
+                          : "Waiting",
                 queueOrder:
-                    booking.queueOrder ?? position ?? Number.MAX_SAFE_INTEGER,
+                    booking.queueOrder ??
+                    position ??
+                    Number.MAX_SAFE_INTEGER,
                 submittedAt: booking.createdAt,
             };
         });
 
         return {
             bookings,
-            setBookingStatus: (reference, status) => {
-                if (
-                    status !== "Pending" &&
-                    status !== "Valid" &&
-                    status !== "Invalid"
-                )
-                    return;
-                updateBookingStatus(reference, toStudentStatus(status));
+            setBookingStatus: async (reference, status) => {
+                if (status !== "Valid" && status !== "Invalid") {
+                    throw new Error("A booking review must be marked valid or invalid.");
+                }
+                await updateBookingStatus(reference, toStudentStatus(status));
             },
             reorderBookings,
             deleteBooking: removeBooking,
             deleteBookings: removeBookings,
         };
     }, [
-        studentBookings,
+        sourceBookings,
         slots,
-        profile,
         sessions,
         getBookingSchedule,
         updateBookingStatus,

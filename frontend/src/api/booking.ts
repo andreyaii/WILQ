@@ -1,0 +1,81 @@
+import { api } from "./client";
+
+export type ApiSlot = {
+    id: number;
+    date: string;
+    startTime: string;
+    endTime: string;
+    instructor: string;
+    capacity: number;
+    open: boolean;
+};
+
+export type ApiBooking = {
+    id: number;
+    reference: string;
+    slotId: number;
+    groupName: string;
+    purpose: string;
+    notes: string | null;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+    expectedStartTime: string;
+    queuePosition: number | null;
+    actualStart: string | null;
+    actualEnd: string | null;
+    groupCode: string;
+    program: string | null;
+    section: string | null;
+    representative: string | null;
+    email: string | null;
+    slotDate: string;
+    slotStartTime: string;
+    slotEndTime: string;
+    instructor: string;
+    reviewResult: string | null;
+    deleted: boolean;
+    slotOpen: boolean;
+    slotCapacity: number;
+    pausedAt: string | null;
+    pausedSeconds: number;
+};
+
+export type BookingAction = "start" | "pause" | "resume" | "end";
+
+export const getStudentSlots = () => api.get<ApiSlot[]>("/student/slots");
+export const getInstructorSlots = () => api.get<ApiSlot[]>("/instructor/slots");
+export const getStudentBookings = () =>
+    api.get<ApiBooking[]>("/student/bookings");
+export const getNasBookings = () => api.get<ApiBooking[]>("/nas/bookings");
+export const getInstructorBookings = () =>
+    api.get<ApiBooking[]>("/instructor/bookings");
+
+export const createBooking = (slotId: number, purpose: string, notes: string) =>
+    api.post<ApiBooking>("/student/bookings", { slotId, purpose, notes });
+
+export const cancelBooking = (id: number) =>
+    api.delete<ApiBooking>(`/student/bookings/${id}`);
+
+export const reviewBooking = (
+    id: number,
+    result: "VALID" | "INVALID",
+    remarks?: string,
+) => api.post<ApiBooking>(`/nas/bookings/${id}/review`, { result, remarks });
+
+export const removeBooking = (id: number, reason: string) =>
+    api.delete<ApiBooking>(
+        `/nas/bookings/${id}?reason=${encodeURIComponent(reason)}`,
+    );
+
+export const reorderBookings = (sourceId: number, targetId: number) =>
+    api.post<ApiBooking[]>("/nas/bookings/reorder", { sourceId, targetId });
+
+export const createSlot = (startTime: string, endTime: string) =>
+    api.post<ApiSlot>("/instructor/slots", { startTime, endTime });
+
+export const setSlotOpen = (id: number, open: boolean) =>
+    api.put<ApiSlot>(`/instructor/slots/${id}/open?open=${open}`, {});
+
+export const transitionBooking = (id: number, action: BookingAction) =>
+    api.post<ApiBooking>(`/instructor/bookings/${id}/${action}`);

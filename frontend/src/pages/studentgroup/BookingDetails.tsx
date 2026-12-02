@@ -88,16 +88,16 @@ export default function BookingDetails() {
                   ? "Booking cancelled"
                   : "Booking rejected";
 
-    const handleCancel = () => {
+    const handleCancel = async () => {
         setError("");
         setMessage("");
         if (!window.confirm("Cancel booking " + booking.reference + "?")) {
             return;
         }
         try {
-            cancelBooking(booking.reference);
+            await cancelBooking(booking.reference);
             setMessage(
-                "Booking cancelled. Its slot is available for another group in this browser preview.",
+                "Booking cancelled. Its slot is now available to other groups.",
             );
         } catch (reason) {
             setError(

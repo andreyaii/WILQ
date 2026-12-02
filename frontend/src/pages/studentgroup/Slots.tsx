@@ -61,7 +61,9 @@ export default function Slots() {
     const activeBooking = bookings.find(
         (booking) =>
             (booking.status === "Pending" ||
-                booking.status === "Approved") &&
+                booking.status === "Approved" ||
+                (booking.status === "Rejected" &&
+                    Boolean(booking.reviewResult))) &&
             (booking.groupCode
                 ? booking.groupCode === profile.groupCode
                 : booking.groupName === profile.groupName),

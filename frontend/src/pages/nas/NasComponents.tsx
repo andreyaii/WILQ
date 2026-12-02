@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import {
     type NasBooking,
@@ -37,6 +37,24 @@ export function BookingReviewModal({
     onClose: () => void;
 }) {
     const { setBookingStatus } = useNasData();
+    const [reviewError, setReviewError] = useState("");
+    const [isSavingReview, setIsSavingReview] = useState(false);
+
+    const updateStatus = async (status: "Valid" | "Invalid") => {
+        setReviewError("");
+        setIsSavingReview(true);
+        try {
+            await setBookingStatus(booking.reference, status);
+        } catch (error) {
+            setReviewError(
+                error instanceof Error
+                    ? error.message
+                    : "The booking review could not be saved.",
+            );
+        } finally {
+            setIsSavingReview(false);
+        }
+    };
 
     useEffect(() => {
         const closeOnEscape = (event: KeyboardEvent) => {
@@ -70,6 +88,11 @@ export function BookingReviewModal({
                     </button>
                 </div>
                 <div className="nas-review-body">
+                    {reviewError && (
+                        <div className="form-error" role="alert">
+                            {reviewError}
+                        </div>
+                    )}
                     <div className="nas-review-status">
                         <span>Current status</span>
                         <NasStatusBadge status={booking.status} />
@@ -145,12 +168,8 @@ export function BookingReviewModal({
                                         ? "nas-review-action nas-review-invalid selected"
                                         : "nas-review-action nas-review-invalid"
                                 }
-                                onClick={() =>
-                                    setBookingStatus(
-                                        booking.reference,
-                                        "Invalid",
-                                    )
-                                }
+                                onClick={() => void updateStatus("Invalid")}
+                                disabled={isSavingReview}
                             >
                                 <Icon name="close" size={15} />
                                 Mark invalid
@@ -162,12 +181,8 @@ export function BookingReviewModal({
                                         ? "nas-review-action nas-review-valid success"
                                         : "nas-review-action nas-review-valid"
                                 }
-                                onClick={() =>
-                                    setBookingStatus(
-                                        booking.reference,
-                                        "Valid",
-                                    )
-                                }
+                                onClick={() => void updateStatus("Valid")}
+                                disabled={isSavingReview}
                             >
                                 <Icon name="check" size={15} />
                                 Mark valid

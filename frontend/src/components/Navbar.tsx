@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getInitials, useStudentData } from "../context/StudentDataContext";
+import { useAuth } from "../context/AuthContext";
 import Brand from "./Brand";
 import { Icon, type IconName } from "./Icon";
 
@@ -44,7 +45,9 @@ export function StudentSidebar({
     mobileOpen,
     onClose,
 }: SidebarProps) {
-    const { profile, logout } = useStudentData();
+    const { profile } = useStudentData();
+    const { logout } = useAuth();
+    const [logoutError, setLogoutError] = useState("");
     const groupName = profile.groupName.trim() || "Student group";
     const groupSubtitle =
         [profile.program, profile.section].filter(Boolean).join(" ") ||
@@ -61,10 +64,19 @@ export function StudentSidebar({
         onClose();
     };
 
-    const handleLogout = () => {
-        logout();
-        navigate("/login");
-        onClose();
+    const handleLogout = async () => {
+        setLogoutError("");
+        try {
+            await logout();
+            navigate("/login");
+            onClose();
+        } catch (error) {
+            setLogoutError(
+                error instanceof Error
+                    ? error.message
+                    : "Could not end the session.",
+            );
+        }
     };
 
     return (
@@ -110,6 +122,11 @@ export function StudentSidebar({
                     ))}
                 </nav>
                 <div className="side-help">
+                    {logoutError && (
+                        <p role="alert" className="form-error">
+                            {logoutError}
+                        </p>
+                    )}
                     <div className="help-icon">
                         <Icon name="info" size={18} />
                     </div>

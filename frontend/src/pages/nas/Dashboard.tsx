@@ -527,7 +527,6 @@ export default function NasDashboard({
                         {bookings
                             .filter(
                                 (booking) =>
-                                    booking.status === "Pending" ||
                                     booking.status === "Valid",
                             )
                             .sort(
@@ -554,7 +553,7 @@ export default function NasDashboard({
                                     </div>
                                     <span
                                         className={
-                                            "nas-queue-state state-" +
+                                            "status nas-queue-state state-" +
                                             booking.queueStatus
                                                 .toLowerCase()
                                                 .replace(" ", "-")

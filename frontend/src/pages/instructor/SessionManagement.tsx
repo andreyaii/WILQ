@@ -62,7 +62,11 @@ export default function SessionManagement() {
     const approvedQueue = useMemo(
         () =>
             bookings
-                .filter((booking) => booking.status === "Approved")
+                .filter(
+                    (booking) =>
+                        booking.status === "Approved" &&
+                        booking.reviewResult === "VALID",
+                )
                 .sort(compareQueueOrder),
         [bookings],
     );
@@ -111,25 +115,56 @@ export default function SessionManagement() {
         }
     }, [selectedDate, slotDates]);
 
-    const runControl = (
+    const runControl = async (
         action: (reference: string) => {
             success: boolean;
             error?: string;
-        },
+        } | Promise<{
+            success: boolean;
+            error?: string;
+        }>,
         successMessage: string,
     ) => {
         if (!currentBooking) return;
-        const result = action(currentBooking.reference);
-        setFeedback(
-            result.success
-                ? { type: "success", message: successMessage }
-                : {
-                      type: "error",
-                      message:
-                          result.error ??
-                          "The session could not be updated.",
-                  },
-        );
+        try {
+            const result = await action(currentBooking.reference);
+            setFeedback(
+                result.success
+                    ? { type: "success", message: successMessage }
+                    : {
+                          type: "error",
+                          message:
+                              result.error ??
+                              "The session could not be updated.",
+                      },
+            );
+        } catch (error) {
+            setFeedback({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "The session could not be updated.",
+            });
+        }
+    };
+
+    const handleSlotOpenChange = async (slotId: string, isOpen: boolean) => {
+        try {
+            await setSlotOpen(slotId, isOpen);
+            setFeedback({
+                type: "success",
+                message: `Consultation slot ${isOpen ? "opened" : "closed"}.`,
+            });
+        } catch (error) {
+            setFeedback({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "The consultation slot could not be updated.",
+            });
+        }
     };
 
     const handleEnd = () => {
@@ -390,7 +425,7 @@ export default function SessionManagement() {
                                                     (isOpen ? "close" : "open")
                                                 }
                                                 onClick={() =>
-                                                    setSlotOpen(
+                                                    void handleSlotOpenChange(
                                                         slot.id,
                                                         !isOpen,
                                                     )

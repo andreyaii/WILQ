@@ -12,6 +12,7 @@ export default function QueueManagement() {
     const [reviewReference, setReviewReference] = useState<string | null>(null);
     const [dragReference, setDragReference] = useState<string | null>(null);
     const [movingReference, setMovingReference] = useState<string | null>(null);
+    const [queueError, setQueueError] = useState("");
     const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
     const previousPositions = useRef<Map<string, number> | null>(null);
     const queue = useMemo(
@@ -19,7 +20,6 @@ export default function QueueManagement() {
             bookings
                 .filter(
                     (booking) =>
-                        booking.status === "Pending" ||
                         booking.status === "Valid",
                 )
                 .sort((left, right) => left.queueOrder - right.queueOrder),
@@ -69,7 +69,11 @@ export default function QueueManagement() {
         };
     }, [queue]);
 
-    const reorder = (sourceReference: string, targetReference: string) => {
+    const reorder = async (
+        sourceReference: string,
+        targetReference: string,
+    ) => {
+        setQueueError("");
         if (sourceReference === targetReference) return;
         const sourceIndex = queue.findIndex(
             (booking) => booking.reference === sourceReference,
@@ -85,7 +89,16 @@ export default function QueueManagement() {
             ]),
         );
         setMovingReference(sourceReference);
-        reorderBookings(sourceReference, targetReference);
+        try {
+            await reorderBookings(sourceReference, targetReference);
+        } catch (error) {
+            setMovingReference(null);
+            setQueueError(
+                error instanceof Error
+                    ? error.message
+                    : "The queue order could not be saved.",
+            );
+        }
     };
 
     const moveQueue = (booking: NasBooking, direction: -1 | 1) => {
@@ -94,10 +107,10 @@ export default function QueueManagement() {
         );
         const target = queue[index + direction];
         if (!target) return;
-        reorder(booking.reference, target.reference);
+        void reorder(booking.reference, target.reference);
     };
     const dropOn = (sourceReference: string, targetReference: string) => {
-        reorder(sourceReference, targetReference);
+        void reorder(sourceReference, targetReference);
         setDragReference(null);
     };
 
@@ -113,6 +126,11 @@ export default function QueueManagement() {
                     </p>
                 </div>
             </div>
+            {queueError && (
+                <div className="form-error" role="alert">
+                    {queueError}
+                </div>
+            )}
             <section className="panel nas-queue-panel">
                 <div className="nas-queue-heading">
                     <div>
@@ -143,7 +161,9 @@ export default function QueueManagement() {
                                     <th>Student group</th>
                                     <th>Booking reference</th>
                                     <th>Consultation schedule</th>
-                                    <th>Queue status</th>
+                                    <th className="nas-queue-status-heading">
+                                        Queue status
+                                    </th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
@@ -233,10 +253,10 @@ export default function QueueManagement() {
                                                 {formatNasTime(booking.endTime)}
                                             </span>
                                         </td>
-                                        <td>
+                                        <td className="nas-queue-status-cell">
                                             <span
                                                 className={
-                                                    "nas-queue-state state-" +
+                                                    "status nas-queue-state state-" +
                                                     booking.queueStatus
                                                         .toLowerCase()
                                                         .replace(" ", "-")

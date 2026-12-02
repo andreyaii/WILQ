@@ -3960,29 +3960,26 @@ td.status-cell {
     font-size: 9px;
 }
 .nas-queue-state {
-    display: inline-flex;
-    width: fit-content;
-    align-items: center;
-    border-radius: 999px;
-    padding: 5px 9px;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+.nas-queue-status-heading,
+.nas-queue-status-cell {
+    text-align: center;
+}
+.nas-queue-status-cell .nas-queue-state {
+    margin-inline: auto;
 }
 .state-next {
-    color: #5d4700;
-    background: #f1d77a;
-    border: 1px solid #d6b84e;
+    color: var(--amber);
+    background: var(--amber-soft);
 }
 .state-waiting {
-    color: #514958;
-    background: #e3dee7;
-    border: 1px solid #c8c0ce;
+    color: #6c6570;
+    background: #f0edf1;
 }
 .state-in-progress {
-    color: #174a91;
-    background: #cfe0fb;
-    border: 1px solid #9dbbe9;
+    color: var(--blue);
+    background: var(--blue-soft);
 }
 .nas-review-modal {
     width: min(620px, calc(100vw - 32px));

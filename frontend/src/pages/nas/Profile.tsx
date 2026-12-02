@@ -1,48 +1,62 @@
-import { type SubmitEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useState } from "react";
+import { changePassword } from "../../api/account.ts";
 import { Icon } from "../../components/Icon.tsx";
+import { useAuth } from "../../context/AuthContext.tsx";
 
 type ProfileMode = "moderator" | "instructor";
-
-function profileDefaults(mode: ProfileMode) {
-    return mode === "instructor"
-        ? {
-              name: "WIL Instructor",
-              email: "instructor@cit.edu",
-              office: "WIL Office",
-              role: "Consultation Facilitator",
-          }
-        : {
-              name: "NAS Moderator",
-              email: "nas.moderator@cit.edu",
-              office: "WIL Office",
-              role: "Non-Academic Scholar Moderator",
-          };
-}
 
 export default function NasProfile({
     mode = "moderator",
 }: {
     mode?: ProfileMode;
 }) {
-    const [saved, setSaved] = useState(false);
+    const { currentUser } = useAuth();
     const [passwordOpen, setPasswordOpen] = useState(false);
-    const [deleteOpen, setDeleteOpen] = useState(false);
-    const [profile, setProfile] = useState(() => profileDefaults(mode));
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [passwordError, setPasswordError] = useState("");
+    const [passwordSuccess, setPasswordSuccess] = useState("");
+    const [isSavingPassword, setIsSavingPassword] = useState(false);
     const isInstructor = mode === "instructor";
     const prefix = isInstructor ? "instructor" : "nas";
-    useEffect(() => {
-        setProfile(profileDefaults(mode));
-        setSaved(false);
+    const roleLabel = isInstructor
+        ? "Consultation Facilitator"
+        : "Non-Academic Scholar Moderator";
+
+    const closePasswordModal = () => {
         setPasswordOpen(false);
-        setDeleteOpen(false);
-    }, [mode]);
-    const submit = (event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setSaved(true);
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        setPasswordError("");
     };
-    const closeDangerModal = () => {
-        setPasswordOpen(false);
-        setDeleteOpen(false);
+
+    const submitPassword = async (event: SubmitEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        setPasswordError("");
+        setPasswordSuccess("");
+        if (newPassword !== confirmPassword) {
+            setPasswordError("New passwords do not match.");
+            return;
+        }
+
+        setIsSavingPassword(true);
+        try {
+            await changePassword(currentPassword, newPassword);
+            setPasswordSuccess("Password updated successfully.");
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+        } catch (error) {
+            setPasswordError(
+                error instanceof Error
+                    ? error.message
+                    : "The password could not be updated.",
+            );
+        } finally {
+            setIsSavingPassword(false);
+        }
     };
 
     return (
@@ -52,9 +66,8 @@ export default function NasProfile({
                     <span className="eyebrow">Account information</span>
                     <h1>Profile</h1>
                     <p>
-                        {isInstructor
-                            ? "Manage your instructor profile and workspace details."
-                            : "Manage your NAS moderator profile and workspace details."}
+                        View your account details and manage your sign-in
+                        password.
                     </p>
                 </div>
             </div>
@@ -65,10 +78,8 @@ export default function NasProfile({
                             {isInstructor ? "WI" : "NA"}
                         </div>
                         <div>
-                            <h2>{profile.name}</h2>
-                            <p>
-                                {profile.office} · {profile.role}
-                            </p>
+                            <h2>{currentUser?.username ?? "Staff account"}</h2>
+                            <p>WIL Office · {roleLabel}</p>
                             <span>
                                 <i />
                                 {isInstructor
@@ -77,95 +88,63 @@ export default function NasProfile({
                             </span>
                         </div>
                     </div>
-                    <form onSubmit={submit}>
-                        <div className="profile-fields">
-                            <label htmlFor={`${prefix}-profile-name`}>
-                                Full name
-                                <div>
-                                    <Icon name="user" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-name`}
-                                        value={profile.name}
-                                        onChange={(event) => {
-                                            setSaved(false);
-                                            setProfile({
-                                                ...profile,
-                                                name: event.target.value,
-                                            });
-                                        }}
-                                        required
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor={`${prefix}-profile-email`}>
-                                Work email
-                                <div>
-                                    <Icon name="mail" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-email`}
-                                        type="email"
-                                        value={profile.email}
-                                        onChange={(event) => {
-                                            setSaved(false);
-                                            setProfile({
-                                                ...profile,
-                                                email: event.target.value,
-                                            });
-                                        }}
-                                        required
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor={`${prefix}-profile-office`}>
-                                Office
-                                <div>
-                                    <Icon name="grid" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-office`}
-                                        value={profile.office}
-                                        onChange={(event) => {
-                                            setSaved(false);
-                                            setProfile({
-                                                ...profile,
-                                                office: event.target.value,
-                                            });
-                                        }}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor={`${prefix}-profile-role`}>
-                                Role
-                                <div className="readonly-field">
-                                    <Icon name="shield" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-role`}
-                                        value={profile.role}
-                                        readOnly
-                                        tabIndex={-1}
-                                    />
-                                </div>
-                            </label>
-                        </div>
-                        {saved && (
-                            <div
-                                className="form-success profile-message"
-                                role="status"
-                            >
-                                <Icon name="check" size={16} />
-                                Profile changes saved for this preview.
+                    <div className="profile-fields">
+                        <label htmlFor={`${prefix}-profile-username`}>
+                            Username
+                            <div className="readonly-field">
+                                <Icon name="user" size={16} />
+                                <input
+                                    id={`${prefix}-profile-username`}
+                                    value={currentUser?.username ?? ""}
+                                    readOnly
+                                    tabIndex={-1}
+                                />
                             </div>
-                        )}
-                        <div className="profile-footer">
-                            <p>
-                                <Icon name="shield" size={15} />
-                                Profile changes are local to this preview.
-                            </p>
-                            <button className="primary-button" type="submit">
-                                <Icon name="check" size={16} />
-                                Save changes
-                            </button>
-                        </div>
-                    </form>
+                        </label>
+                        <label htmlFor={`${prefix}-profile-email`}>
+                            Work email
+                            <div className="readonly-field">
+                                <Icon name="mail" size={16} />
+                                <input
+                                    id={`${prefix}-profile-email`}
+                                    value="Not provided"
+                                    readOnly
+                                    tabIndex={-1}
+                                />
+                            </div>
+                        </label>
+                        <label htmlFor={`${prefix}-profile-office`}>
+                            Office
+                            <div className="readonly-field">
+                                <Icon name="grid" size={16} />
+                                <input
+                                    id={`${prefix}-profile-office`}
+                                    value="WIL Office"
+                                    readOnly
+                                    tabIndex={-1}
+                                />
+                            </div>
+                        </label>
+                        <label htmlFor={`${prefix}-profile-role`}>
+                            Role
+                            <div className="readonly-field">
+                                <Icon name="shield" size={16} />
+                                <input
+                                    id={`${prefix}-profile-role`}
+                                    value={roleLabel}
+                                    readOnly
+                                    tabIndex={-1}
+                                />
+                            </div>
+                        </label>
+                    </div>
+                    <div className="profile-footer">
+                        <p>
+                            <Icon name="shield" size={15} />
+                            Staff account details are managed by the WILQ
+                            administrator.
+                        </p>
+                    </div>
                 </section>
                 <aside>
                     <section className="panel security-card">
@@ -194,53 +173,48 @@ export default function NasProfile({
                     <section className="panel danger-zone-card">
                         <div className="danger-zone-header">
                             <Icon name="info" size={16} />
-                            <h3>Danger zone</h3>
+                            <h3>Account security</h3>
                         </div>
                         <p className="danger-zone-desc">
-                            {isInstructor
-                                ? "Manage sign-in credentials or permanently remove this instructor account."
-                                : "Manage sign-in credentials or permanently remove this moderator account."}
+                            Change your account password. Contact the WILQ
+                            administrator for other account changes.
                         </p>
                         <div className="danger-zone-actions">
                             <button
                                 type="button"
                                 className="danger-zone-btn"
-                                onClick={() => setPasswordOpen(true)}
+                                onClick={() => {
+                                    setPasswordSuccess("");
+                                    setPasswordError("");
+                                    setPasswordOpen(true);
+                                }}
                             >
                                 Reset password
-                            </button>
-                            <button
-                                type="button"
-                                className="danger-zone-btn delete-account-btn"
-                                onClick={() => setDeleteOpen(true)}
-                            >
-                                Delete account
                             </button>
                         </div>
                     </section>
                 </aside>
             </div>
-            {(passwordOpen || deleteOpen) && (
+            {passwordOpen && (
                 <div
                     className="modal-backdrop"
                     role="dialog"
                     aria-modal="true"
-                    onClick={closeDangerModal}
+                    aria-labelledby={`${prefix}-password-title`}
+                    onClick={closePasswordModal}
                 >
                     <div
                         className="password-reset-modal"
                         onClick={(event) => event.stopPropagation()}
                     >
                         <div className="nas-review-topbar">
-                            <h2>
-                                {passwordOpen
-                                    ? "Reset Password"
-                                    : "Delete Account"}
+                            <h2 id={`${prefix}-password-title`}>
+                                Reset Password
                             </h2>
                             <button
                                 type="button"
                                 className="modal-close-button"
-                                onClick={closeDangerModal}
+                                onClick={closePasswordModal}
                                 aria-label="Close dialog"
                             >
                                 <Icon name="close" size={15} />
@@ -248,82 +222,93 @@ export default function NasProfile({
                         </div>
                         <form
                             className="modal-body"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                closeDangerModal();
-                            }}
+                            onSubmit={submitPassword}
                         >
                             <p className="modal-description">
-                                {passwordOpen
-                                    ? "Enter the current password and a new password for this moderator account."
-                                    : "This action would permanently remove the moderator account. This preview does not change database records."}
+                                Enter your current password and choose a new
+                                password with at least 8 characters.
                             </p>
-                            {passwordOpen ? (
-                                <>
-                                    <div className="reset-field">
-                                        <label
-                                            htmlFor={`${prefix}-current-password`}
-                                        >
-                                            Current password
-                                        </label>
-                                        <div className="reset-input">
-                                            <Icon name="lock" size={16} />
-                                            <input
-                                                id={`${prefix}-current-password`}
-                                                type="password"
-                                                required
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="reset-field">
-                                        <label htmlFor={`${prefix}-new-password`}>
-                                            New password
-                                        </label>
-                                        <div className="reset-input">
-                                            <Icon name="lock" size={16} />
-                                            <input
-                                                id={`${prefix}-new-password`}
-                                                type="password"
-                                                minLength={6}
-                                                required
-                                            />
-                                        </div>
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="reset-field">
-                                    <label htmlFor={`${prefix}-delete-password`}>
-                                        Password confirmation
-                                    </label>
-                                    <div className="reset-input">
-                                        <Icon name="lock" size={16} />
-                                        <input
-                                            id={`${prefix}-delete-password`}
-                                            type="password"
-                                            required
-                                        />
-                                    </div>
+                            <div className="reset-field">
+                                <label htmlFor={`${prefix}-current-password`}>
+                                    Current password
+                                </label>
+                                <div className="reset-input">
+                                    <Icon name="lock" size={16} />
+                                    <input
+                                        id={`${prefix}-current-password`}
+                                        type="password"
+                                        value={currentPassword}
+                                        onChange={(event) =>
+                                            setCurrentPassword(event.target.value)
+                                        }
+                                        required
+                                    />
+                                </div>
+                            </div>
+                            <div className="reset-field">
+                                <label htmlFor={`${prefix}-new-password`}>
+                                    New password
+                                </label>
+                                <div className="reset-input">
+                                    <Icon name="lock" size={16} />
+                                    <input
+                                        id={`${prefix}-new-password`}
+                                        type="password"
+                                        value={newPassword}
+                                        onChange={(event) =>
+                                            setNewPassword(event.target.value)
+                                        }
+                                        minLength={8}
+                                        maxLength={72}
+                                        required
+                                    />
+                                </div>
+                            </div>
+                            <div className="reset-field">
+                                <label htmlFor={`${prefix}-confirm-password`}>
+                                    Confirm new password
+                                </label>
+                                <div className="reset-input">
+                                    <Icon name="lock" size={16} />
+                                    <input
+                                        id={`${prefix}-confirm-password`}
+                                        type="password"
+                                        value={confirmPassword}
+                                        onChange={(event) =>
+                                            setConfirmPassword(event.target.value)
+                                        }
+                                        minLength={8}
+                                        maxLength={72}
+                                        required
+                                    />
+                                </div>
+                            </div>
+                            {passwordError && (
+                                <div className="form-error" role="alert">
+                                    {passwordError}
+                                </div>
+                            )}
+                            {passwordSuccess && (
+                                <div className="form-success" role="status">
+                                    {passwordSuccess}
                                 </div>
                             )}
                             <div className="modal-footer">
                                 <button
                                     type="button"
                                     className="modal-cancel-btn"
-                                    onClick={closeDangerModal}
+                                    onClick={closePasswordModal}
                                 >
-                                    Cancel
+                                    Close
                                 </button>
                                 <button
                                     type="submit"
-                                    className={
-                                        deleteOpen
-                                            ? "danger-zone-btn"
-                                            : "primary-button"
-                                    }
+                                    className="primary-button"
+                                    disabled={isSavingPassword}
                                 >
-                                    {passwordOpen
-                                        ? "Update password"
-                                        : "Confirm delete"}
+                                    {isSavingPassword
+                                        ? "Updating..."
+                                        : "Update password"}
                                 </button>
                             </div>
                         </form>

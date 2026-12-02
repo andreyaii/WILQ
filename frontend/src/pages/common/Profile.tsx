@@ -17,7 +17,7 @@ type EditableStudentProfileField =
 
 export default function Profile() {
     const navigate = useNavigate();
-    const { profile, updateProfile, bookings, resetPassword } =
+    const { profile, updateProfile, addGroupMember, bookings, resetPassword } =
         useStudentData();
     const [draft, setDraft] = useState<StudentProfile>(profile);
     const [saved, setSaved] = useState(false);
@@ -25,7 +25,6 @@ export default function Profile() {
     const [isAddingMember, setIsAddingMember] = useState(false);
     const [membersExpanded, setMembersExpanded] = useState(false);
     const [memberStudentNumber, setMemberStudentNumber] = useState("");
-    const [memberFullName, setMemberFullName] = useState("");
     const [memberError, setMemberError] = useState("");
 
     // Password reset modal state
@@ -59,10 +58,9 @@ export default function Profile() {
         setError("");
     };
 
-    const addMember = (event: SubmitEvent<HTMLFormElement>) => {
+    const addMember = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         const studentNumber = memberStudentNumber.trim();
-        const fullName = memberFullName.trim();
         const members = profile.members ?? [];
 
         if (members.length >= 4) {
@@ -71,8 +69,8 @@ export default function Profile() {
             );
             return;
         }
-        if (!studentNumber || !fullName) {
-            setMemberError("Enter both the student number and full name.");
+        if (!studentNumber) {
+            setMemberError("Enter the student number.");
             return;
         }
         if (
@@ -88,17 +86,24 @@ export default function Profile() {
             return;
         }
 
-        const newMember: StudentMember = { studentNumber, fullName };
-        updateProfile({ members: [...members, newMember] });
-        setMemberStudentNumber("");
-        setMemberFullName("");
-        setMemberError("");
-        setIsAddingMember(false);
-        setMembersExpanded(true);
-        setSaved(false);
+        const newMember: StudentMember = { studentNumber, fullName: "" };
+        try {
+            await addGroupMember(newMember);
+            setMemberStudentNumber("");
+            setMemberError("");
+            setIsAddingMember(false);
+            setMembersExpanded(true);
+            setSaved(false);
+        } catch (reason) {
+            setMemberError(
+                reason instanceof Error
+                    ? reason.message
+                    : "The member could not be added.",
+            );
+        }
     };
 
-    const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    const submit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         const groupName = draft.groupName.trim();
         const groupCode = draft.groupCode.trim();
@@ -108,12 +113,21 @@ export default function Profile() {
             setError("Group name, program, and section are required.");
             return;
         }
-        updateProfile({ ...draft, groupName, groupCode, program, section });
-        setSaved(true);
-        setError("");
+        try {
+            await updateProfile({ ...draft, groupName, groupCode, program, section });
+            setSaved(true);
+            setError("");
+        } catch (reason) {
+            setSaved(false);
+            setError(
+                reason instanceof Error
+                    ? reason.message
+                    : "Profile changes could not be saved.",
+            );
+        }
     };
 
-    const handlePasswordReset = (event: SubmitEvent<HTMLFormElement>) => {
+    const handlePasswordReset = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         setResetError("");
         setResetSuccess("");
@@ -125,16 +139,20 @@ export default function Profile() {
             return;
         }
 
-        const result = resetPassword(currentPassword, newPassword);
-        if (result.success) {
+        try {
+            await resetPassword(currentPassword, newPassword);
             setResetSuccess(
                 "Group account password has been updated successfully.",
             );
             setCurrentPassword("");
             setNewPassword("");
             setConfirmNewPassword("");
-        } else {
-            setResetError(result.error || "Failed to update password.");
+        } catch (reason) {
+            setResetError(
+                reason instanceof Error
+                    ? reason.message
+                    : "Failed to update password.",
+            );
         }
     };
 
@@ -163,8 +181,7 @@ export default function Profile() {
             <div className="notice-banner">
                 <Icon name="info" size={17} />
                 <span>
-                    Profile changes are stored in this browser preview only and
-                    are not sent to the WIL office.
+                    Profile changes are saved to your WILQ account.
                 </span>
             </div>
 
@@ -179,7 +196,7 @@ export default function Profile() {
                             <p>
                                 {draft.program || "Program not set"} ·{" "}
                                 {draft.section || "Section not set"} ·{" "}
-                                {draft.groupCode || "2526-sem2-cs342-01"}
+                                {draft.groupCode || "Group code not assigned"}
                             </p>
                             <span>
                                 <i /> Student group workspace
@@ -314,7 +331,7 @@ export default function Profile() {
                             <p>
                                 <Icon name="shield" size={15} />
                                 Only the fields above are editable in this
-                                preview.
+                                account profile.
                             </p>
                             <button className="primary-button" type="submit">
                                 <Icon name="check" size={16} />
@@ -332,8 +349,8 @@ export default function Profile() {
                                     Group members
                                 </h3>
                                 <p>
-                                    Group size: {1 + profile.members.length} / 5
-                                    (including the group leader)
+                                Group size: {1 + profile.members.length} / 5
+                                (including the group leader)
                                 </p>
                             </div>
                             <button
@@ -375,21 +392,10 @@ export default function Profile() {
                                                 required
                                             />
                                         </label>
-                                        <label htmlFor="member-full-name">
-                                            Full name
-                                            <input
-                                                id="member-full-name"
-                                                value={memberFullName}
-                                                onChange={(event) =>
-                                                    setMemberFullName(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                maxLength={100}
-                                                autoComplete="name"
-                                                required
-                                            />
-                                        </label>
+                                        <p className="profile-member-help">
+                                            The student number must match a
+                                            student record in the system.
+                                        </p>
                                         {memberError && (
                                             <div
                                                 className="form-error profile-member-error"
@@ -607,8 +613,8 @@ export default function Profile() {
                                         onChange={(e) =>
                                             setNewPassword(e.target.value)
                                         }
-                                        placeholder="At least 6 characters"
-                                        minLength={6}
+                                        placeholder="At least 8 characters"
+                                        minLength={8}
                                         required
                                     />
                                 </div>
