@@ -184,11 +184,11 @@ export default function Landing({ onLogin }: LandingProps) {
                     className="landing-auth"
                     aria-labelledby="login-heading"
                 >
-                    <div className="landing-auth-logo" aria-label="WILQ">
-                        <span />
-                        <span />
-                        <span />
-                    </div>
+                    <img
+                        className="landing-auth-logo"
+                        src="/WILQ-Logo-Square.svg"
+                        alt="WILQ"
+                    />
                     <h1 id="login-heading">
                         {mode === "login"
                             ? "Log in to your account"
