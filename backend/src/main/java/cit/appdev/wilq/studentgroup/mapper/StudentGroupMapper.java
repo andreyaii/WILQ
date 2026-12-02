@@ -25,10 +25,12 @@ public class StudentGroupMapper {
         group.setGroupName(request.getGroupName());group.setProjectType(request.getProjectType());
         group.setProgram(request.getProgram());group.setSection(request.getSection());
         group.setEmail(request.getEmail());group.setContactNumber(request.getContactNumber());
+        group.setRepresentative(request.getRepresentative());
         return group;
     }
     public static StudentGroupResponse toResponse(StudentGroup group,List<GroupMember> members) {
-        String leader=members.stream().filter(GroupMember::isLeader).map(m->m.getStudent().getFirstName()+" "+m.getStudent().getLastName()).findFirst().orElse("");
+        String leader=group.getRepresentative();
+        if(leader==null||leader.isBlank())leader=members.stream().filter(GroupMember::isLeader).map(m->m.getStudent().getFirstName()+" "+m.getStudent().getLastName()).findFirst().orElse("");
         return new StudentGroupResponse(group.getId(),group.getAccount().getId(),group.getGroupName(),group.getProjectType(),"WILQ-G"+group.getId(),group.getProgram(),group.getSection(),group.getEmail(),group.getContactNumber(),leader,members.stream().map(GroupMemberMapper::toResponse).toList());
     }
 }

@@ -9,4 +9,5 @@ public class StudentGroupRequest {
     @Size(max=100) private String section;
     @Email @Size(max=255) private String email;
     @Size(max=30) private String contactNumber;
+    @Size(max=100) private String representative;
 }

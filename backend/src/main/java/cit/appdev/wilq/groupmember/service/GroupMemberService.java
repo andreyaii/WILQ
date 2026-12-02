@@ -46,6 +46,8 @@ public class GroupMemberService {
     private StudentGroup lock(Long groupId){StudentGroup group=groups.find(groupId);accounts.lockById(group.getAccount().getId()).orElseThrow();return group;}
     public GroupMemberResponse add(Long groupId,GroupMemberRequest request){
         StudentGroup group=lock(groupId);
+        if(members.findByStudentGroup_Id(groupId).stream().filter(member->!member.isLeader()).count()>=4)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"A group can have at most four additional members");
         Student student=students.find(request.getStudentNumber());
         if(members.existsByStudent_StudentNumber(student.getStudentNumber()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Student already belongs to a group");
         if(request.isLeader()&&members.findByStudentGroup_IdAndIsLeaderTrue(groupId).isPresent())throw new ResponseStatusException(HttpStatus.CONFLICT,"Group already has a leader");

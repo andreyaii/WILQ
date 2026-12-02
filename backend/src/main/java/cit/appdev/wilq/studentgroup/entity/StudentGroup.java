@@ -45,4 +45,5 @@ public class StudentGroup {
     private String section;
     private String email;
     private String contactNumber;
+    private String representative;
 }

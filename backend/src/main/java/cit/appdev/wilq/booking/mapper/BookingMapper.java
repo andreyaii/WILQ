@@ -21,8 +21,10 @@ public class BookingMapper {
         b.setPurpose(request.getPurpose()); b.setNotes(request.getNotes());
         return b;
     }
-    public static BookingResponse toResponse(Booking b,Integer position) {
+    public static BookingResponse toResponse(Booking b,Integer position,String reviewResult,String representative) {
         ConsultationSession s=b.getConsultation();
-        return new BookingResponse(b.getId(),b.getReference(),b.getSlot().getId(),b.getStudentGroup().getGroupName(),b.getPurpose(),b.getNotes(),b.getStatus().getStatusName(),b.getSubmittedAt(),b.getExpectedStartTime(),b.getExpectedStartTime(),position,s==null?null:s.getActualStart(),s==null?null:s.getActualEnd());
+        var group=b.getStudentGroup();
+        var slot=b.getSlot();
+        return new BookingResponse(b.getId(),b.getReference(),slot.getId(),group.getGroupName(),b.getPurpose(),b.getNotes(),b.getStatus().getStatusName(),b.getSubmittedAt(),b.getExpectedStartTime(),b.getExpectedStartTime(),position,s==null?null:s.getActualStart(),s==null?null:s.getActualEnd(),"WILQ-G"+group.getId(),group.getProgram(),group.getSection(),representative,group.getEmail(),slot.getStartTime().toLocalDate(),slot.getStartTime().toLocalTime(),slot.getEndTime().toLocalTime(),slot.getInstructor().getUsername(),reviewResult,b.isDeleted(),slot.isOpen(),1,s==null?null:s.getPausedAt(),s==null?0:s.getPausedSeconds());
     }
 }

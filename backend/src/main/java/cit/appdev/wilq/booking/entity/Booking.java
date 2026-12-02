@@ -26,6 +26,7 @@ public class Booking {
     @Column(length=2000) private String notes;
     @Column(nullable=false) private LocalDateTime submittedAt;
     @Column(nullable=false) private LocalDateTime expectedStartTime;
+    private Integer queueOrder;
     private boolean deleted;
     private LocalDateTime deletedAt;
     private String deletionReason;

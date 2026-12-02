@@ -23,6 +23,7 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
     List<Booking> findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(UUID id);
     List<Booking> findAllByOrderBySubmittedAtDesc();
     boolean existsBySlot_IdAndStatus_StatusNameIn(Long id, Collection<String> statuses);
+    List<Booking> findBySlot_Instructor_IdAndSlot_StartTimeBetweenOrderBySlot_StartTimeAsc(UUID id, LocalDateTime start, LocalDateTime end);
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id=:id")
     Optional<Booking> lockById(@Param("id") Long id);

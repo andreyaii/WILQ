@@ -2,6 +2,7 @@ package cit.appdev.wilq.booking.controller;
 
 import cit.appdev.wilq.booking.dto.request.BookingRequest;
 import cit.appdev.wilq.booking.dto.request.ReviewRequest;
+import cit.appdev.wilq.booking.dto.request.QueueReorderRequest;
 import cit.appdev.wilq.slot.dto.request.SlotRequest;
 import cit.appdev.wilq.booking.dto.response.BookingResponse;
 import cit.appdev.wilq.slot.dto.response.SlotResponse;
@@ -33,6 +34,11 @@ public class BookingController {
         return service.book(a.id(), r);
     }
 
+    @DeleteMapping("/student/bookings/{id}")
+    public BookingResponse cancel(@AuthenticationPrincipal AuthenticatedAccount a, @PathVariable Long id) {
+        return service.cancel(a.id(), id);
+    }
+
     @GetMapping("/nas/bookings")
     public List<BookingResponse> all() {
         return service.all();
@@ -50,6 +56,11 @@ public class BookingController {
         return service.remove(a.id(), id, reason);
     }
 
+    @PostMapping("/nas/bookings/reorder")
+    public List<BookingResponse> reorder(@Valid @RequestBody QueueReorderRequest request) {
+        return service.reorder(request.sourceId(), request.targetId());
+    }
+
     @PostMapping("/instructor/slots")
     public SlotResponse open(@AuthenticationPrincipal AuthenticatedAccount a, @Valid @RequestBody SlotRequest r) {
         return service.openSlot(a.id(), r);
@@ -58,6 +69,12 @@ public class BookingController {
     @GetMapping("/instructor/slots")
     public List<SlotResponse> instructorSlots(@AuthenticationPrincipal AuthenticatedAccount a) {
         return service.instructorSlots(a.id());
+    }
+
+    @PutMapping("/instructor/slots/{id}/open")
+    public SlotResponse setSlotOpen(@AuthenticationPrincipal AuthenticatedAccount a, @PathVariable Long id,
+            @RequestParam boolean open) {
+        return service.setSlotOpen(a.id(), id, open);
     }
 
     @GetMapping("/instructor/bookings")

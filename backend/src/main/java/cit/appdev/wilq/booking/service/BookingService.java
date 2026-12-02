@@ -5,6 +5,7 @@ import cit.appdev.wilq.booking.entity.Booking;
 import cit.appdev.wilq.booking.entity.BookingReview;
 import cit.appdev.wilq.booking.entity.BookingStatus;
 import cit.appdev.wilq.consultation.entity.ConsultationSession;
+import cit.appdev.wilq.groupmember.repository.GroupMemberRepository;
 import cit.appdev.wilq.queue.entity.QueueUpdate;
 import cit.appdev.wilq.slot.entity.Slot;
 import cit.appdev.wilq.studentgroup.entity.StudentGroup;
@@ -51,6 +52,8 @@ public class BookingService {
     private QueueUpdateRepository updates;
     @Autowired
     private BookingReviewRepository reviews;
+    @Autowired
+    private GroupMemberRepository groupMembers;
 
     private LocalDateTime now() {
         return LocalDateTime.now(ZoneId.of("Asia/Manila"));
@@ -84,16 +87,32 @@ public class BookingService {
         return ACTIVE.contains(state(b));
     }
 
+    private String reviewResult(Booking b) {
+        return reviews.findByBooking_IdOrderByReviewedAtDesc(b.getId()).stream()
+                .findFirst().map(BookingReview::getReviewResult).orElse(null);
+    }
+
+    private boolean queueEligible(Booking b) {
+        return state(b).equals("Ongoing") || state(b).equals("Paused")
+                || (state(b).equals("Approved") && "VALID".equals(reviewResult(b)));
+    }
+
     private List<Booking> queue(UUID instructor) {
-        return bookings.findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(instructor);
+        List<Booking> rows = new ArrayList<>(bookings.findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(instructor));
+        rows.sort(Comparator
+                .comparing((Booking b) -> b.getSlot().getStartTime().toLocalDate())
+                .thenComparing(b -> b.getQueueOrder() == null ? Integer.MAX_VALUE : b.getQueueOrder())
+                .thenComparing(b -> b.getSlot().getStartTime())
+                .thenComparing(Booking::getId));
+        return rows;
     }
 
     private BookingResponse response(Booking b) {
         Integer pos = null;
-        if (active(b)) {
+        if (active(b) && queueEligible(b)) {
             int i = 0;
             for (Booking row : queue(b.getSlot().getInstructor().getId())) {
-                if (active(row) && row.getSlot().getStartTime().toLocalDate()
+                if (active(row) && queueEligible(row) && row.getSlot().getStartTime().toLocalDate()
                         .equals(b.getSlot().getStartTime().toLocalDate())) {
                     i++;
                     if (row.getId().equals(b.getId())) {
@@ -103,7 +122,13 @@ public class BookingService {
                 }
             }
         }
-        return BookingMapper.toResponse(b, pos);
+        String representative = b.getStudentGroup().getRepresentative();
+        if (representative == null || representative.isBlank()) {
+            representative = groupMembers.findByStudentGroup_IdAndIsLeaderTrue(b.getStudentGroup().getId())
+                    .map(m -> m.getStudent().getFirstName() + " " + m.getStudent().getLastName())
+                    .orElse("");
+        }
+        return BookingMapper.toResponse(b, pos, reviewResult(b), representative);
     }
 
     public List<SlotResponse> available() {
@@ -144,26 +169,98 @@ public class BookingService {
         if (bookings.findByStudentGroup_IdOrderBySubmittedAtDesc(g.getId()).stream().anyMatch(
                 b -> active(b) && b.getSlot().getStartTime().toLocalDate().equals(s.getStartTime().toLocalDate())))
             throw error(HttpStatus.CONFLICT, "Group already has a booking on this day");
+        normalizeQueue(s.getInstructor().getId(), s.getStartTime().toLocalDate());
         Booking b = BookingMapper.toEntity(req, g, s, status("Approved"));
         b.setReference("WILQ-" + UUID.randomUUID());
         b.setSubmittedAt(now());
         b.setExpectedStartTime(s.getStartTime());
+        b.setQueueOrder((int) queue(s.getInstructor().getId()).stream()
+                .filter(row -> row.getSlot().getStartTime().toLocalDate().equals(s.getStartTime().toLocalDate()))
+                .count());
         bookings.saveAndFlush(b);
         recalculate(s.getInstructor().getId(), s.getStartTime().toLocalDate(), "Booking created");
         return response(b);
     }
 
     public List<BookingResponse> mine(UUID id) {
-        return bookings.findByStudentGroup_IdOrderBySubmittedAtDesc(group(id).getId()).stream().map(this::response)
+        return bookings.findByStudentGroup_IdOrderBySubmittedAtDesc(group(id).getId()).stream()
+                .filter(b -> !b.isDeleted()).map(this::response)
                 .toList();
     }
 
     public List<BookingResponse> all() {
-        return bookings.findAllByOrderBySubmittedAtDesc().stream().map(this::response).toList();
+        return bookings.findAllByOrderBySubmittedAtDesc().stream()
+                .filter(b -> !b.isDeleted()).map(this::response).toList();
     }
 
     public List<BookingResponse> instructorQueue(UUID id) {
-        return queue(id).stream().map(this::response).toList();
+        return queue(id).stream().filter(b -> !b.isDeleted())
+                .filter(b -> queueEligible(b) || state(b).equals("Completed"))
+                .map(this::response).toList();
+    }
+
+    public BookingResponse cancel(UUID accountId, Long id) {
+        StudentGroup studentGroup = group(accountId);
+        Booking b = lock(id);
+        if (!b.getStudentGroup().getId().equals(studentGroup.getId()))
+            throw error(HttpStatus.NOT_FOUND, "Booking not found");
+        if (!state(b).equals("Approved"))
+            throw error(HttpStatus.CONFLICT, "Only waiting bookings may be cancelled");
+        b.setStatus(status("Cancelled"));
+        recalculate(b.getSlot().getInstructor().getId(), b.getSlot().getStartTime().toLocalDate(),
+                "Booking cancelled");
+        return response(b);
+    }
+
+    public SlotResponse setSlotOpen(UUID instructor, Long id, boolean open) {
+        accounts.lockById(instructor).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Instructor not found"));
+        Slot slot = slots.lockById(id).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Slot not found"));
+        if (!slot.getInstructor().getId().equals(instructor))
+            throw error(HttpStatus.FORBIDDEN, "Not your consultation slot");
+        if (!slot.getStartTime().isAfter(now()))
+            throw error(HttpStatus.CONFLICT, "Past consultation slots cannot be changed");
+        if (!open && bookings.existsBySlot_IdAndStatus_StatusNameIn(slot.getId(), ACTIVE))
+            throw error(HttpStatus.CONFLICT, "A booked consultation slot cannot be closed");
+        slot.setOpen(open);
+        return SlotMapper.toResponse(slot, open);
+    }
+
+    public List<BookingResponse> reorder(Long sourceId, Long targetId) {
+        if (sourceId == null || targetId == null || sourceId.equals(targetId))
+            throw error(HttpStatus.BAD_REQUEST, "Choose two different bookings");
+        Booking source = lock(sourceId);
+        Booking target = lock(targetId);
+        UUID instructor = source.getSlot().getInstructor().getId();
+        LocalDate day = source.getSlot().getStartTime().toLocalDate();
+        if (!target.getSlot().getInstructor().getId().equals(instructor)
+                || !target.getSlot().getStartTime().toLocalDate().equals(day))
+            throw error(HttpStatus.BAD_REQUEST, "Bookings must be in the same instructor queue and day");
+        if (!state(source).equals("Approved") || !state(target).equals("Approved")
+                || !"VALID".equals(reviewResult(source)) || !"VALID".equals(reviewResult(target)))
+            throw error(HttpStatus.CONFLICT, "Only waiting bookings can be reordered");
+
+        List<Booking> waiting = new ArrayList<>(queue(instructor).stream()
+                .filter(b -> !b.isDeleted() && active(b) && queueEligible(b)
+                        && b.getSlot().getStartTime().toLocalDate().equals(day))
+                .toList());
+        int sourceIndex = waiting.indexOf(source);
+        int targetIndex = waiting.indexOf(target);
+        if (sourceIndex < 0 || targetIndex < 0)
+            throw error(HttpStatus.CONFLICT, "Bookings are not in the active queue");
+        waiting.remove(sourceIndex);
+        waiting.add(targetIndex, source);
+        for (int i = 0; i < waiting.size(); i++)
+            waiting.get(i).setQueueOrder(i);
+        recalculate(instructor, day, "Queue reordered");
+        return waiting.stream().map(this::response).toList();
+    }
+
+    private void normalizeQueue(UUID instructor, LocalDate day) {
+        List<Booking> rows = queue(instructor).stream()
+                .filter(b -> b.getSlot().getStartTime().toLocalDate().equals(day))
+                .toList();
+        for (int i = 0; i < rows.size(); i++)
+            rows.get(i).setQueueOrder(i);
     }
 
     public BookingResponse review(UUID reviewer, Long id, ReviewRequest req) {
@@ -183,6 +280,7 @@ public class BookingService {
         r.setRemarks(req.getRemarks());
         r.setReviewedAt(now());
         reviews.save(r);
+        recalculate(instructor, b.getSlot().getStartTime().toLocalDate(), "Booking reviewed");
         return response(b);
     }
 
@@ -216,9 +314,11 @@ public class BookingService {
         String current = state(b);
         if (action.equals("start")) {
             if (!current.equals("Approved") || !b.getSlot().getStartTime().toLocalDate().equals(t.toLocalDate())
+                    || !"VALID".equals(reviewResult(b))
                     || queue(instructor).stream().anyMatch(x -> List.of("Ongoing", "Paused").contains(state(x))))
                 throw error(HttpStatus.CONFLICT, "Cannot start consultation");
             var first = queue(instructor).stream().filter(x -> state(x).equals("Approved")
+                    && "VALID".equals(reviewResult(x))
                     && x.getSlot().getStartTime().toLocalDate().equals(t.toLocalDate())).findFirst();
             if (first.isEmpty() || !first.get().getId().equals(id))
                 throw error(HttpStatus.CONFLICT, "Start the first waiting group");
@@ -257,7 +357,7 @@ public class BookingService {
                 cursor = s.getActualEnd();
                 continue;
             }
-            if (!active(b))
+            if (!active(b) || (state(b).equals("Approved") && !"VALID".equals(reviewResult(b))))
                 continue;
             if (s != null) {
                 long paused = s.getPausedSeconds()
