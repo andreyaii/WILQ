@@ -1,9 +1,9 @@
+import sideLogo from "../assets/wilqlogoside.png";
+
 export default function Brand({ dark = false }: { dark?: boolean }) {
     return (
         <div className={`brand ${dark ? "brand-dark" : ""}`}>
-            <div className="brand-mark">
-                <span>Q</span>
-            </div>
+            <img className="brand-mark" src={sideLogo} alt="WILQ" />
             <div>
                 <strong>WILQ</strong>
                 <small>Innovation Lab</small>

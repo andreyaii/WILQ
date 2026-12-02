@@ -108,18 +108,10 @@
 .brand-mark {
     width: 37px;
     height: 37px;
-    display: grid;
-    place-items: center;
-    background: var(--mustard);
-    color: var(--navy);
+    display: block;
+    object-fit: contain;
     border-radius: 11px;
-    font-family: var(--font-sans);
-    font-weight: 800;
-    font-size: 20px;
     box-shadow: 0 5px 14px rgba(25, 21, 28, 0.16);
-}
-.brand-mark span {
-    transform: translateY(-1px);
 }
 .brand strong {
     display: block;
