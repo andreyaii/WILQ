@@ -72,8 +72,7 @@ export default function Dashboard() {
     const availableCount = slots.filter(
         (slot) =>
             new Date(slot.date + "T" + slot.startTime + ":00").getTime() >
-                Date.now() &&
-            getRemainingSeats(slot) > 0,
+                Date.now() && getRemainingSeats(slot) > 0,
     ).length;
     const displayName = profile.groupName.trim() || "Your group";
     const today = new Date().toLocaleDateString("en-PH", {
@@ -210,8 +209,11 @@ export default function Dashboard() {
                                     <h3>{upcoming.slot.topic}</h3>
                                     <p>
                                         <Icon name="clock" size={16} />
-                                        {formatTime(upcoming.schedule.startTime)}{" "}
-                                        – {formatTime(upcoming.schedule.endTime)}
+                                        {formatTime(
+                                            upcoming.schedule.startTime,
+                                        )}{" "}
+                                        –{" "}
+                                        {formatTime(upcoming.schedule.endTime)}
                                     </p>
                                     <p>
                                         <Icon name="user" size={16} />

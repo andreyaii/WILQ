@@ -30,12 +30,8 @@ function timestamp(value: string) {
 export default function BookingDetails() {
     const navigate = useNavigate();
     const { bookingId = "" } = useParams();
-    const {
-        getSlot,
-        getBooking,
-        getBookingSchedule,
-        cancelBooking,
-    } = useStudentData();
+    const { getSlot, getBooking, getBookingSchedule, cancelBooking } =
+        useStudentData();
     const booking = getBooking(decodeURIComponent(bookingId));
     const slot = booking ? getSlot(booking.slotId) : undefined;
     const schedule = booking
@@ -154,7 +150,9 @@ export default function BookingDetails() {
                                 <span>Date</span>
                                 <strong>
                                     {slot
-                                        ? formatDate(schedule?.date ?? slot.date)
+                                        ? formatDate(
+                                              schedule?.date ?? slot.date,
+                                          )
                                         : "Not available"}
                                 </strong>
                             </div>

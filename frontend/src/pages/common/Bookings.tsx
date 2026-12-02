@@ -65,7 +65,7 @@ export default function Bookings() {
         value === "All"
             ? myBookings.length
             : value === "Cancelled"
-            ? myBookings.filter(
+              ? myBookings.filter(
                     (booking) =>
                         booking.status === "Cancelled" ||
                         booking.status === "Rejected",
@@ -153,10 +153,9 @@ export default function Bookings() {
                                 <tbody>
                                     {paginatedBookings.map((booking) => {
                                         const slot = getSlot(booking.slotId);
-                                        const schedule =
-                                            getBookingSchedule(
-                                                booking.reference,
-                                            );
+                                        const schedule = getBookingSchedule(
+                                            booking.reference,
+                                        );
                                         return (
                                             <tr key={booking.reference}>
                                                 <td>
@@ -204,11 +203,11 @@ export default function Bookings() {
                                                                   schedule?.startTime ??
                                                                       slot.startTime,
                                                               ) +
-                                                                  " – " +
-                                                                  formatTime(
-                                                                      schedule?.endTime ??
-                                                                          slot.endTime,
-                                                                  )
+                                                              " – " +
+                                                              formatTime(
+                                                                  schedule?.endTime ??
+                                                                      slot.endTime,
+                                                              )
                                                             : "Check support details"}
                                                     </span>
                                                 </td>

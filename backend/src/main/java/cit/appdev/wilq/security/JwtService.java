@@ -30,7 +30,7 @@ public class JwtService {
                 .subject(account.getId().toString())
                 .claim("role", account.getRole().getRoleName().name())
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 15)) // 15 minutes
+                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24)) // 1 day
                 .signWith(getSignInKey())
                 .compact();
     }

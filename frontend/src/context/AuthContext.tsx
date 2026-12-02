@@ -1,4 +1,3 @@
-
 import {
     createContext,
     type ReactNode,
@@ -6,13 +5,11 @@ import {
     useEffect,
     useState,
 } from "react";
-
-import { login as loginRequest, logout as logoutRequest } from "../api/auth";
 import { getAccount } from "../api/account";
+import { login as loginRequest, logout as logoutRequest } from "../api/auth";
 import { refreshAccessToken, tokenStore } from "../api/client";
-
-import type { LoginRequest } from "../types/auth";
 import type { AccountResponse } from "../types/account";
+import type { LoginRequest } from "../types/auth";
 
 type AuthContextValue = {
     currentUser: AccountResponse | null;
@@ -25,8 +22,9 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [currentUser, setCurrentUser] =
-        useState<AccountResponse | null>(null);
+    const [currentUser, setCurrentUser] = useState<AccountResponse | null>(
+        null,
+    );
 
     const [isInitializing, setIsInitializing] = useState(true);
 

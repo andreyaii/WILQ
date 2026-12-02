@@ -1,4 +1,3 @@
-
 const BASE_URL = "http://localhost:8080/api";
 
 // Store the access token in memory.
@@ -12,7 +11,7 @@ export const tokenStore = {
     },
 };
 
-export class ApiError extends Error {
+class ApiError extends Error {
     status: number;
 
     constructor(status: number, message: string) {
@@ -30,16 +29,13 @@ type RequestOptions = {
 
 type ApiOptions = Pick<RequestOptions, "auth">;
 
-async function send(
-    path: string,
-    init: RequestInit,
-): Promise<Response> {
+async function send(path: string, init: RequestInit): Promise<Response> {
     try {
         return await fetch(`${BASE_URL}${path}`, {
             ...init,
             credentials: "include",
         });
-    } catch {
+    } catch  {
         throw new ApiError(
             0,
             "Cannot reach the server. Check your connection and try again.",
@@ -123,11 +119,7 @@ async function request<T>(
     endpoint: string,
     options: RequestOptions = {},
 ): Promise<T> {
-    const {
-        method = "GET",
-        body,
-        auth = true,
-    } = options;
+    const { method = "GET", body, auth = true } = options;
 
     const headers: Record<string, string> = {};
 
@@ -144,9 +136,7 @@ async function request<T>(
     const config: RequestInit = {
         method,
         headers,
-        body: body === undefined
-            ? undefined
-            : JSON.stringify(body),
+        body: body === undefined ? undefined : JSON.stringify(body),
     };
 
     let response = await send(endpoint, config);
@@ -185,41 +175,27 @@ async function request<T>(
 }
 
 export const api = {
-    get: <T>(
-        endpoint: string,
-        options: ApiOptions = {},
-    ) =>
+    get: <T>(endpoint: string, options: ApiOptions = {}) =>
         request<T>(endpoint, {
             ...options,
             method: "GET",
         }),
 
-    post: <T>(
-        endpoint: string,
-        body?: unknown,
-        options: ApiOptions = {},
-    ) =>
+    post: <T>(endpoint: string, body?: unknown, options: ApiOptions = {}) =>
         request<T>(endpoint, {
             ...options,
             method: "POST",
             body,
         }),
 
-    put: <T>(
-        endpoint: string,
-        body: unknown,
-        options: ApiOptions = {},
-    ) =>
+    put: <T>(endpoint: string, body: unknown, options: ApiOptions = {}) =>
         request<T>(endpoint, {
             ...options,
             method: "PUT",
             body,
         }),
 
-    delete: <T>(
-        endpoint: string,
-        options: ApiOptions = {},
-    ) =>
+    delete: <T>(endpoint: string, options: ApiOptions = {}) =>
         request<T>(endpoint, {
             ...options,
             method: "DELETE",

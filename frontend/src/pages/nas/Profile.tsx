@@ -220,10 +220,7 @@ export default function NasProfile({
                                 <Icon name="close" size={15} />
                             </button>
                         </div>
-                        <form
-                            className="modal-body"
-                            onSubmit={submitPassword}
-                        >
+                        <form className="modal-body" onSubmit={submitPassword}>
                             <p className="modal-description">
                                 Enter your current password and choose a new
                                 password with at least 8 characters.
@@ -239,7 +236,9 @@ export default function NasProfile({
                                         type="password"
                                         value={currentPassword}
                                         onChange={(event) =>
-                                            setCurrentPassword(event.target.value)
+                                            setCurrentPassword(
+                                                event.target.value,
+                                            )
                                         }
                                         required
                                     />
@@ -275,7 +274,9 @@ export default function NasProfile({
                                         type="password"
                                         value={confirmPassword}
                                         onChange={(event) =>
-                                            setConfirmPassword(event.target.value)
+                                            setConfirmPassword(
+                                                event.target.value,
+                                            )
                                         }
                                         minLength={8}
                                         maxLength={72}

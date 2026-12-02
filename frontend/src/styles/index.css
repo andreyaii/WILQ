@@ -1,6 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
-
 :root {
     --navy: #433c49;
     --navy-2: #352f3a;
@@ -38,7 +37,6 @@
     background: var(--canvas);
     font-synthesis: none;
 }
-
 @layer base {
     * {
         box-sizing: border-box;
@@ -79,7 +77,6 @@
         letter-spacing: var(--tracking-tight);
     }
 }
-
 .app-shell {
     min-height: 100vh;
     display: flex;
@@ -104,7 +101,6 @@
 .brand-dark {
     color: #fff;
 }
-
 .brand-mark {
     width: 37px;
     height: 37px;
@@ -243,7 +239,6 @@
     color: #8190ae;
     padding: 4px;
 }
-
 .main-wrap {
     min-height: 100vh;
     width: calc(100% - 250px);
@@ -313,7 +308,6 @@
     color: #98a2b3;
     transform: rotate(90deg);
 }
-
 .content {
     max-width: 1500px;
     margin: 0 auto;
@@ -349,7 +343,6 @@
     line-height: var(--leading-body);
     margin-top: 7px;
 }
-
 .primary-button,
 .secondary-button {
     border-radius: 8px;
@@ -396,7 +389,6 @@
 .full {
     width: 100%;
 }
-
 .panel {
     background: var(--surface);
     border: 1px solid #e4ded6;
@@ -459,7 +451,6 @@
     font-size: 10px;
     line-height: 1.5;
 }
-
 .dashboard-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr);
@@ -530,7 +521,6 @@
     color: var(--red);
     background: var(--red-soft);
 }
-
 .schedule-block {
     display: flex;
     align-items: center;
@@ -575,7 +565,6 @@
     line-height: 1.6;
     margin-top: 5px;
 }
-
 .queue-strip {
     display: grid;
     grid-template-columns: 1fr 1fr 1.5fr;
@@ -641,7 +630,6 @@
     font-size: 11px;
     font-weight: 600;
 }
-
 .activity-list {
     margin-top: 19px;
 }
@@ -691,7 +679,6 @@
     color: #98a2b3;
     font-size: 9px;
 }
-
 .stepper {
     max-width: 565px;
     display: flex;
@@ -758,7 +745,6 @@
 .stepper-item > b.done {
     background: var(--green);
 }
-
 .slots-layout,
 .review-layout {
     display: grid;
@@ -971,7 +957,6 @@
     font-size: 9px;
     margin-top: 12px;
 }
-
 .review-card {
     overflow: hidden;
 }
@@ -1052,7 +1037,6 @@
     text-align: right;
     margin-top: 4px;
 }
-
 .confirm-line {
     display: flex;
     align-items: center;
@@ -1083,7 +1067,6 @@
 .confirm-card .secondary-button {
     margin-top: 0;
 }
-
 .success-wrap {
     max-width: 650px;
     margin: 60px auto;
@@ -1143,7 +1126,6 @@
     gap: 9px;
     margin-top: 19px;
 }
-
 .bookings-panel {
     overflow: hidden;
 }
@@ -1268,7 +1250,6 @@ td span:not(.status) {
     background: var(--blue);
     border-color: var(--blue);
 }
-
 .back-button {
     border: 0;
     background: none;
@@ -1377,7 +1358,6 @@ td span:not(.status) {
     color: #98a2b3;
     font-size: 9px;
 }
-
 .queue-card,
 .instructions {
     padding: 22px;
@@ -1484,7 +1464,6 @@ td span:not(.status) {
 .instructions li + li {
     margin-top: 5px;
 }
-
 .profile-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.7fr);
@@ -1749,7 +1728,6 @@ td span:not(.status) {
     font-size: 10px;
     margin-top: 16px;
 }
-
 .login-page {
     min-height: 100vh;
     display: grid;
@@ -1961,7 +1939,6 @@ td span:not(.status) {
 .error-box strong {
     margin-bottom: 2px;
 }
-
 .mobile-logo,
 .mobile-close,
 .menu-button {
@@ -1969,10 +1946,7 @@ td span:not(.status) {
 }
 .scrim {
     display: none;
-}
-
-/* LANDING PAGE */
-
+} /* LANDING PAGE */
 .landing-page {
     min-height: 100vh;
     display: grid;
@@ -1981,7 +1955,6 @@ td span:not(.status) {
     position: relative;
     overflow: hidden;
 }
-
 .landing-page::before {
     content: "";
     position: absolute;
@@ -1989,7 +1962,6 @@ td span:not(.status) {
     background: rgba(67, 60, 73, 0.72);
     pointer-events: none;
 }
-
 .landing-header {
     min-height: 76px;
     display: flex;
@@ -2000,7 +1972,6 @@ td span:not(.status) {
     position: relative;
     z-index: 1;
 }
-
 .landing-brand {
     display: flex;
     align-items: center;
@@ -2038,7 +2009,6 @@ td span:not(.status) {
     text-transform: uppercase;
     letter-spacing: 0.9px;
 }
-
 .landing-main {
     display: grid;
     place-items: center;
@@ -2046,10 +2016,7 @@ td span:not(.status) {
     padding: 44px 22px;
     position: relative;
     z-index: 1;
-}
-
-/* COMPACT AUTHENTICATION CARD */
-
+} /* COMPACT AUTHENTICATION CARD */
 .landing-auth {
     width: min(100%, 380px);
     padding: 25px 30px 23px;
@@ -2059,7 +2026,6 @@ td span:not(.status) {
     border-radius: 13px;
     box-shadow: 0 18px 50px rgba(45, 42, 53, 0.09);
 }
-
 .landing-auth-logo {
     width: 54px;
     height: 54px;
@@ -2067,7 +2033,6 @@ td span:not(.status) {
     object-fit: contain;
     margin: 0 auto 13px;
 }
-
 .landing-auth h1 {
     color: var(--ink);
     font-size: 23px;
@@ -2075,7 +2040,6 @@ td span:not(.status) {
     line-height: var(--leading-tight);
     letter-spacing: var(--tracking-tight);
 }
-
 .landing-auth > p {
     max-width: 320px;
     margin: 8px auto 16px;
@@ -2083,7 +2047,6 @@ td span:not(.status) {
     font-size: 11px;
     line-height: 1.6;
 }
-
 .landing-context-bar {
     height: 34px;
     display: grid;
@@ -2098,7 +2061,6 @@ td span:not(.status) {
     font-size: 9px;
     font-weight: 600;
 }
-
 .landing-context-bar button {
     height: 26px;
     border: 0;
@@ -2112,17 +2074,14 @@ td span:not(.status) {
     font-size: 9px;
     font-weight: 600;
 }
-
 .landing-context-bar button.active {
     color: var(--navy);
     background: #fff;
     box-shadow: 0 2px 6px rgba(45, 42, 53, 0.07);
 }
-
 .landing-auth form {
     text-align: left;
 }
-
 .landing-auth form > label {
     display: block;
     color: var(--ink);
@@ -2131,7 +2090,6 @@ td span:not(.status) {
     line-height: 1.4;
     margin: 11px 0 5px;
 }
-
 .landing-input {
     height: 39px;
     display: flex;
@@ -2144,18 +2102,15 @@ td span:not(.status) {
         border-color 0.15s ease,
         box-shadow 0.15s ease;
 }
-
 .landing-input:focus-within {
     border-color: var(--secondary);
     box-shadow: 0 0 0 3px var(--blue-soft);
 }
-
 .landing-field-icon {
     display: grid;
     place-items: center;
     padding-left: 11px;
 }
-
 .landing-input input {
     flex: 1;
     min-width: 0;
@@ -2168,11 +2123,9 @@ td span:not(.status) {
     font-size: 11px;
     line-height: 1.5;
 }
-
 .landing-input input::placeholder {
     color: #a29ba5;
 }
-
 .landing-password-toggle {
     width: 36px;
     height: 100%;
@@ -2182,14 +2135,12 @@ td span:not(.status) {
     background: transparent;
     color: #8c8590;
 }
-
 .landing-options {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin: 12px 0 16px;
 }
-
 .landing-checkbox {
     display: flex;
     align-items: center;
@@ -2198,13 +2149,11 @@ td span:not(.status) {
     font-size: 9px;
     cursor: pointer;
 }
-
 .landing-checkbox input {
     width: 13px;
     height: 13px;
     accent-color: var(--navy);
 }
-
 .landing-link,
 .landing-support button {
     border: 0;
@@ -2214,7 +2163,6 @@ td span:not(.status) {
     font-size: 9px;
     font-weight: 600;
 }
-
 .landing-submit {
     width: 100%;
     height: 40px;
@@ -2235,7 +2183,6 @@ td span:not(.status) {
         background 0.15s ease,
         transform 0.15s ease;
 }
-
 .landing-options + .landing-submit {
     margin-top: 0;
 }
@@ -2246,7 +2193,6 @@ td span:not(.status) {
 .landing-submit:active {
     transform: translateY(1px);
 }
-
 .landing-support {
     display: flex;
     align-items: center;
@@ -2258,7 +2204,6 @@ td span:not(.status) {
     color: var(--muted);
     font-size: 9px;
 }
-
 .landing-capabilities {
     display: flex;
     align-items: center;
@@ -2267,14 +2212,12 @@ td span:not(.status) {
     color: var(--muted);
     font-size: 9px;
 }
-
 .landing-capabilities i {
     width: 3px;
     height: 3px;
     background: var(--mustard);
     border-radius: 50%;
 }
-
 .landing-footer {
     min-height: 56px;
     display: flex;
@@ -2286,10 +2229,7 @@ td span:not(.status) {
     font-size: 8px;
     position: relative;
     z-index: 1;
-}
-
-/* RESPONSIVE LAYOUTS */
-
+} /* RESPONSIVE LAYOUTS */
 @media (max-width: 1100px) {
     .stats-grid {
         grid-template-columns: 1fr 1fr;
@@ -2305,14 +2245,12 @@ td span:not(.status) {
         min-height: auto;
     }
 }
-
 @media (max-width: 860px) {
     .sidebar {
         transform: translateX(-100%);
         transition: transform 0.2s ease;
         box-shadow: 10px 0 30px rgba(0, 0, 0, 0.18);
     }
-
     .sidebar-open {
         transform: translateX(0);
     }
@@ -2339,7 +2277,6 @@ td span:not(.status) {
     .topbar {
         padding: 0 22px;
         flex-shrink: 0;
-
     }
     .top-context {
         margin-right: auto;
@@ -2348,14 +2285,12 @@ td span:not(.status) {
     .content {
         padding: 28px 23px 40px;
     }
-
     .slots-layout,
     .review-layout,
     .details-layout,
     .profile-layout {
         grid-template-columns: 1fr;
     }
-
     .selection-card,
     .confirm-card {
         position: static;
@@ -2374,7 +2309,6 @@ td span:not(.status) {
         margin-bottom: 42px;
     }
 }
-
 @media (max-width: 600px) {
     .top-context,
     .top-profile > div,
@@ -2394,7 +2328,6 @@ td span:not(.status) {
     .detail-title .secondary-button {
         width: 100%;
     }
-
     .stats-grid {
         grid-template-columns: 1fr 1fr;
         gap: 9px;
@@ -2416,7 +2349,6 @@ td span:not(.status) {
     .activity-panel {
         margin-top: 12px;
     }
-
     .queue-strip {
         grid-template-columns: 1fr 1fr;
     }
@@ -2430,7 +2362,6 @@ td span:not(.status) {
         align-items: flex-start;
         gap: 12px;
     }
-
     .date-row {
         gap: 4px;
         overflow-x: auto;
@@ -2450,7 +2381,6 @@ td span:not(.status) {
     .stepper {
         max-width: 240px;
     }
-
     .detail-grid,
     .profile-fields {
         grid-template-columns: 1fr;
@@ -2498,7 +2428,6 @@ td span:not(.status) {
     .profile-member-form-actions > button {
         flex: 1;
     }
-
     .login-main {
         padding: 28px 22px;
         place-items: start center;
@@ -2517,21 +2446,17 @@ td span:not(.status) {
     }
     .login-card h2 {
         font-size: 23px;
-    }
-
-    /* Compact mobile authentication card */
+    } /* Compact mobile authentication card */
     .landing-main {
         align-content: center;
         padding: 25px 16px;
     }
-
     .landing-auth {
         width: 100%;
         max-width: 360px;
         padding: 23px 20px 21px;
         border-radius: 12px;
     }
-
     .landing-auth-logo {
         width: 100px;
         height: auto;
@@ -2539,21 +2464,17 @@ td span:not(.status) {
         object-fit: contain;
         margin: 0 auto 13px;
     }
-
     .landing-auth h1 {
         font-size: 21px;
     }
-
     .landing-auth > p {
         font-size: 10px;
         margin: 7px auto 14px;
     }
-
     .landing-context-bar {
         height: 33px;
         margin-bottom: 14px;
     }
-
     .landing-input {
         height: 39px;
     }
@@ -2572,12 +2493,10 @@ td span:not(.status) {
         gap: 10px;
     }
 }
-
 .student-layout {
     min-height: 100vh;
     background: #f5f7fb;
 }
-
 .student-main {
     height: 100dvh;
     margin-left: 250px;
@@ -2585,25 +2504,20 @@ td span:not(.status) {
     flex-direction: column;
     overflow: hidden;
 }
-
 .student-content {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding: 32px;
 }
-
 @media (max-width: 860px) {
     .student-main {
         margin-left: 0;
     }
-
     .student-content {
         padding: 20px;
     }
-}
-
-/* Student workspace views */
+} /* Student workspace views */
 .student-page {
     max-width: 1500px;
     margin: 0 auto;
@@ -3104,9 +3018,7 @@ button:disabled {
 .status.status-completed {
     color: var(--blue);
     background: var(--blue-soft);
-}
-
-/* Confirmation actions button uniform sizing and alignment */
+} /* Confirmation actions button uniform sizing and alignment */
 .confirmation-actions {
     display: flex;
     align-items: center;
@@ -3125,9 +3037,7 @@ button:disabled {
     justify-content: center;
     vertical-align: middle;
     box-sizing: border-box;
-}
-
-/* Two-column vertical slot picker */
+} /* Two-column vertical slot picker */
 .slot-columns {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -3187,9 +3097,7 @@ button:disabled {
     background: var(--mustard-soft);
     border-color: var(--mustard);
     font-weight: 600;
-}
-
-/* Booking status column and pending pill alignment */
+} /* Booking status column and pending pill alignment */
 th.status-col,
 td.status-cell {
     text-align: left;
@@ -3197,9 +3105,7 @@ td.status-cell {
 }
 .status-cell .status {
     margin: 0;
-}
-
-/* Pagination controls in table-footer */
+} /* Pagination controls in table-footer */
 .pagination-controls {
     display: flex;
     align-items: center;
@@ -3234,9 +3140,7 @@ td.status-cell {
 .pagination-controls button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
-}
-
-/* Notification popup and unread indicator */
+} /* Notification popup and unread indicator */
 .notification-wrapper {
     position: relative;
     display: flex;
@@ -3387,15 +3291,11 @@ td.status-cell {
 }
 .notification-footer button:hover {
     background: rgba(36, 88, 146, 0.08);
-}
-
-/* Top profile non-clickable */
+} /* Top profile non-clickable */
 .topbar .top-profile {
     cursor: default;
     user-select: none;
-}
-
-/* Danger zone card under Group Account card */
+} /* Danger zone card under Group Account card */
 .danger-zone-card {
     margin-top: 14px;
     padding: 16px 18px;
@@ -3404,28 +3304,24 @@ td.status-cell {
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(225, 29, 72, 0.04);
 }
-
 .danger-zone-header {
     display: flex;
     align-items: center;
     gap: 7px;
     color: #be123c;
 }
-
 .danger-zone-header h3 {
     font-size: 13px;
     font-weight: 700;
     color: #881337;
     margin: 0;
 }
-
 .danger-zone-desc {
     color: #4c0519;
     font-size: 11px;
     line-height: 1.45;
     margin: 6px 0 12px;
 }
-
 .danger-zone-btn {
     display: inline-flex;
     align-items: center;
@@ -3444,34 +3340,26 @@ td.status-cell {
         background 0.15s ease,
         transform 0.1s ease;
 }
-
 .danger-zone-btn:hover {
     background: #be123c;
 }
-
 .danger-zone-btn:active {
     transform: translateY(1px);
 }
-
 .danger-zone-actions {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
 }
-
 .danger-zone-actions .danger-zone-btn {
     flex: 1 1 120px;
 }
-
 .delete-account-btn {
     background: #881337;
 }
-
 .delete-account-btn:hover {
     background: #4c0519;
-}
-
-/* Centered Password Reset Modal & Backdrop with Blur */
+} /* Centered Password Reset Modal & Backdrop with Blur */
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -3485,7 +3373,6 @@ td.status-cell {
     padding: 20px;
     animation: modalBackdropFadeIn 0.18s ease-out;
 }
-
 @keyframes modalBackdropFadeIn {
     from {
         opacity: 0;
@@ -3494,7 +3381,6 @@ td.status-cell {
         opacity: 1;
     }
 }
-
 .password-reset-modal {
     width: 100%;
     max-width: 440px;
@@ -3507,7 +3393,6 @@ td.status-cell {
     overflow: hidden;
     animation: modalZoomIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
 @keyframes modalZoomIn {
     from {
         opacity: 0;
@@ -3518,7 +3403,6 @@ td.status-cell {
         transform: scale(1) translateY(0);
     }
 }
-
 .password-reset-modal .modal-header {
     display: flex;
     align-items: center;
@@ -3527,13 +3411,11 @@ td.status-cell {
     border-bottom: 1px solid #fee2e2;
     background: #fff5f5;
 }
-
 .password-reset-modal .modal-title-wrap {
     display: flex;
     align-items: center;
     gap: 12px;
 }
-
 .reset-modal-icon {
     width: 36px;
     height: 36px;
@@ -3545,20 +3427,17 @@ td.status-cell {
     justify-content: center;
     flex-shrink: 0;
 }
-
 .password-reset-modal .modal-header h2 {
     font-size: 15px;
     font-weight: 700;
     color: #991b1b;
     margin: 0;
 }
-
 .password-reset-modal .modal-header p {
     font-size: 11px;
     color: #b91c1c;
     margin: 2px 0 0;
 }
-
 .modal-close-button {
     width: 32px;
     height: 32px;
@@ -3572,23 +3451,19 @@ td.status-cell {
     cursor: pointer;
     transition: background 0.15s ease;
 }
-
 .modal-close-button:hover {
     background: #fee2e2;
     color: #7f1d1d;
 }
-
 .password-reset-modal .modal-body {
     padding: 22px;
 }
-
 .modal-description {
     font-size: 11px;
     line-height: 1.5;
     color: #64748b;
     margin: 0 0 16px;
 }
-
 .modal-footer {
     display: flex;
     align-items: center;
@@ -3598,7 +3473,6 @@ td.status-cell {
     padding-top: 14px;
     border-top: 1px solid #f1f5f9;
 }
-
 .modal-cancel-btn {
     border-radius: 8px;
     min-height: 38px;
@@ -3611,13 +3485,10 @@ td.status-cell {
     cursor: pointer;
     transition: all 0.15s ease;
 }
-
 .modal-cancel-btn:hover {
     background: #f1f5f9;
     color: #1e293b;
-}
-
-/* Password reset fields inside modal */
+} /* Password reset fields inside modal */
 .reset-field {
     margin-bottom: 12px;
 }
@@ -3688,9 +3559,7 @@ td.status-cell {
 .reset-submit-btn:hover {
     background: #b91c1c !important;
     border-color: #b91c1c !important;
-}
-
-/* Landing auth alerts & forgot password */
+} /* Landing auth alerts & forgot password */
 .landing-alert {
     padding: 12px 14px;
     border-radius: 8px;
@@ -3823,7 +3692,6 @@ td.status-cell {
         gap: 14px;
     }
 }
-
 .nas-mock-note {
     display: flex;
     align-items: center;
@@ -4466,7 +4334,6 @@ td.status-cell {
         margin-top: 8px;
     }
 }
-
 .instructor-page .page-header {
     margin-bottom: 22px;
 }
@@ -4864,7 +4731,6 @@ td.status-cell {
     background: transparent;
     color: currentColor;
 }
-
 @media (max-width: 1050px) {
     .instructor-session-grid {
         grid-template-columns: 1fr;

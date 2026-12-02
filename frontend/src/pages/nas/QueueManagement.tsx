@@ -18,10 +18,7 @@ export default function QueueManagement() {
     const queue = useMemo(
         () =>
             bookings
-                .filter(
-                    (booking) =>
-                        booking.status === "Valid",
-                )
+                .filter((booking) => booking.status === "Valid")
                 .sort((left, right) => left.queueOrder - right.queueOrder),
         [bookings],
     );
@@ -58,10 +55,7 @@ export default function QueueManagement() {
                 row.style.transform = "";
             }
         });
-        const timeout = window.setTimeout(
-            () => setMovingReference(null),
-            750,
-        );
+        const timeout = window.setTimeout(() => setMovingReference(null), 750);
 
         return () => {
             window.cancelAnimationFrame(animationFrame);

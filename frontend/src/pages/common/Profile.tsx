@@ -3,8 +3,8 @@ import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
 import {
     getInitials,
-    type StudentProfile,
     type StudentMember,
+    type StudentProfile,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
 
@@ -114,7 +114,13 @@ export default function Profile() {
             return;
         }
         try {
-            await updateProfile({ ...draft, groupName, groupCode, program, section });
+            await updateProfile({
+                ...draft,
+                groupName,
+                groupCode,
+                program,
+                section,
+            });
             setSaved(true);
             setError("");
         } catch (reason) {
@@ -172,17 +178,15 @@ export default function Profile() {
                     <span className="eyebrow">Group information</span>
                     <h1>Profile</h1>
                     <p>
-                        Keep your group and group leader details up to date
-                        for consultation follow-ups.
+                        Keep your group and group leader details up to date for
+                        consultation follow-ups.
                     </p>
                 </div>
             </div>
 
             <div className="notice-banner">
                 <Icon name="info" size={17} />
-                <span>
-                    Profile changes are saved to your WILQ account.
-                </span>
+                <span>Profile changes are saved to your WILQ account.</span>
             </div>
 
             <div className="profile-layout">
@@ -349,8 +353,8 @@ export default function Profile() {
                                     Group members
                                 </h3>
                                 <p>
-                                Group size: {1 + profile.members.length} / 5
-                                (including the group leader)
+                                    Group size: {1 + profile.members.length} / 5
+                                    (including the group leader)
                                 </p>
                             </div>
                             <button
@@ -363,7 +367,9 @@ export default function Profile() {
                                 }
                             >
                                 <Icon name="chevron" size={14} />
-                                {membersExpanded ? "Hide members" : "Show members"}
+                                {membersExpanded
+                                    ? "Hide members"
+                                    : "Show members"}
                             </button>
                         </div>
                         <div
@@ -371,60 +377,59 @@ export default function Profile() {
                             id="profile-members-list"
                             hidden={!membersExpanded}
                         >
-                            {isAddingMember &&
-                                profile.members.length < 4 && (
-                                    <form
-                                        className="profile-member-form"
-                                        onSubmit={addMember}
-                                    >
-                                        <label htmlFor="member-student-number">
-                                            Student number
-                                            <input
-                                                id="member-student-number"
-                                                value={memberStudentNumber}
-                                                onChange={(event) =>
-                                                    setMemberStudentNumber(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                maxLength={40}
-                                                autoComplete="off"
-                                                required
-                                            />
-                                        </label>
-                                        <p className="profile-member-help">
-                                            The student number must match a
-                                            student record in the system.
-                                        </p>
-                                        {memberError && (
-                                            <div
-                                                className="form-error profile-member-error"
-                                                role="alert"
-                                            >
-                                                <Icon name="info" size={16} />
-                                                {memberError}
-                                            </div>
-                                        )}
-                                        <div className="profile-member-form-actions">
-                                            <button
-                                                className="secondary-button"
-                                                type="button"
-                                                onClick={() => {
-                                                    setIsAddingMember(false);
-                                                    setMemberError("");
-                                                }}
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                className="primary-button"
-                                                type="submit"
-                                            >
-                                                Add member
-                                            </button>
+                            {isAddingMember && profile.members.length < 4 && (
+                                <form
+                                    className="profile-member-form"
+                                    onSubmit={addMember}
+                                >
+                                    <label htmlFor="member-student-number">
+                                        Student number
+                                        <input
+                                            id="member-student-number"
+                                            value={memberStudentNumber}
+                                            onChange={(event) =>
+                                                setMemberStudentNumber(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            maxLength={40}
+                                            autoComplete="off"
+                                            required
+                                        />
+                                    </label>
+                                    <p className="profile-member-help">
+                                        The student number must match a student
+                                        record in the system.
+                                    </p>
+                                    {memberError && (
+                                        <div
+                                            className="form-error profile-member-error"
+                                            role="alert"
+                                        >
+                                            <Icon name="info" size={16} />
+                                            {memberError}
                                         </div>
-                                    </form>
-                                )}
+                                    )}
+                                    <div className="profile-member-form-actions">
+                                        <button
+                                            className="secondary-button"
+                                            type="button"
+                                            onClick={() => {
+                                                setIsAddingMember(false);
+                                                setMemberError("");
+                                            }}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            className="primary-button"
+                                            type="submit"
+                                        >
+                                            Add member
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
                             <div className="profile-member-cards">
                                 {profile.members.length === 0 ? (
                                     <p className="profile-members-empty">
@@ -456,7 +461,9 @@ export default function Profile() {
                                     className="secondary-button"
                                     type="button"
                                     onClick={() => {
-                                        setIsAddingMember((current) => !current);
+                                        setIsAddingMember(
+                                            (current) => !current,
+                                        );
                                         setMemberError("");
                                     }}
                                     disabled={profile.members.length >= 4}

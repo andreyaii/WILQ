@@ -525,10 +525,7 @@ export default function NasDashboard({
                     </div>
                     <div className="nas-queue-preview">
                         {bookings
-                            .filter(
-                                (booking) =>
-                                    booking.status === "Valid",
-                            )
+                            .filter((booking) => booking.status === "Valid")
                             .sort(
                                 (left, right) =>
                                     left.queueOrder - right.queueOrder,

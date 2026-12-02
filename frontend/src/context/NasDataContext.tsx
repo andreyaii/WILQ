@@ -135,9 +135,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                           ? "Next"
                           : "Waiting",
                 queueOrder:
-                    booking.queueOrder ??
-                    position ??
-                    Number.MAX_SAFE_INTEGER,
+                    booking.queueOrder ?? position ?? Number.MAX_SAFE_INTEGER,
                 submittedAt: booking.createdAt,
             };
         });
@@ -146,7 +144,9 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
             bookings,
             setBookingStatus: async (reference, status) => {
                 if (status !== "Valid" && status !== "Invalid") {
-                    throw new Error("A booking review must be marked valid or invalid.");
+                    throw new Error(
+                        "A booking review must be marked valid or invalid.",
+                    );
                 }
                 await updateBookingStatus(reference, toStudentStatus(status));
             },

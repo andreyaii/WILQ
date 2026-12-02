@@ -1,13 +1,15 @@
-import { api } from "./client";
+import type { AccountResponse } from "../types/account";
 import type {
+    AuthResponse,
     LoginRequest,
     RegisterRequest,
-    AuthResponse,
 } from "../types/auth";
-import type { AccountResponse } from "../types/account";
+import { api } from "./client";
 
 export const register = async (credentials: RegisterRequest) => {
-    return api.post<AccountResponse>("/auth/register", credentials, { auth: false });
+    return api.post<AccountResponse>("/auth/register", credentials, {
+        auth: false,
+    });
 };
 
 export const login = async (credentials: LoginRequest) => {

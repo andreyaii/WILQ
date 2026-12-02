@@ -100,8 +100,8 @@ export default function SubmittedBookings() {
         )
         .map((booking) => booking.reference);
     const deletableInvalidSet = new Set(deletableInvalidReferences);
-    const selectedInvalidReferences = [...selectedReferences].filter((reference) =>
-        deletableInvalidSet.has(reference),
+    const selectedInvalidReferences = [...selectedReferences].filter(
+        (reference) => deletableInvalidSet.has(reference),
     );
     const allInvalidSelected =
         deletableInvalidReferences.length > 0 &&

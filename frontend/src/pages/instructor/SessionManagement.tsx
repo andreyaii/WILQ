@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import {
-    formatDate,
-    formatTime,
     type Booking,
     type ConsultationSessionStatus,
     type ConsultationSlot,
+    formatDate,
+    formatTime,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
 
@@ -18,9 +18,7 @@ function compareQueueOrder(left: Booking, right: Booking) {
 }
 
 function isFutureSlot(slot: ConsultationSlot) {
-    return (
-        new Date(`${slot.date}T${slot.startTime}:00`).getTime() > Date.now()
-    );
+    return new Date(`${slot.date}T${slot.startTime}:00`).getTime() > Date.now();
 }
 
 function SessionBadge({
@@ -116,13 +114,15 @@ export default function SessionManagement() {
     }, [selectedDate, slotDates]);
 
     const runControl = async (
-        action: (reference: string) => {
-            success: boolean;
-            error?: string;
-        } | Promise<{
-            success: boolean;
-            error?: string;
-        }>,
+        action: (reference: string) =>
+            | {
+                  success: boolean;
+                  error?: string;
+              }
+            | Promise<{
+                  success: boolean;
+                  error?: string;
+              }>,
         successMessage: string,
     ) => {
         if (!currentBooking) return;
@@ -187,8 +187,8 @@ export default function SessionManagement() {
                     <span className="eyebrow">Instructor operations</span>
                     <h1>Session management</h1>
                     <p>
-                        Open booking slots, run the consultation queue, and
-                        keep succeeding groups on schedule.
+                        Open booking slots, run the consultation queue, and keep
+                        succeeding groups on schedule.
                     </p>
                 </div>
             </div>
@@ -345,8 +345,8 @@ export default function SessionManagement() {
                                 )}
                             </div>
                             <p className="instructor-control-note">
-                                Booking approval and consultation session
-                                status are tracked separately.
+                                Booking approval and consultation session status
+                                are tracked separately.
                             </p>
                         </>
                     ) : (
@@ -366,13 +366,15 @@ export default function SessionManagement() {
                 <article className="panel instructor-panel slot-management">
                     <div className="instructor-panel-heading">
                         <div>
-                            <span className="eyebrow">Booking availability</span>
+                            <span className="eyebrow">
+                                Booking availability
+                            </span>
                             <h2>Consultation slots</h2>
                         </div>
                     </div>
                     <p className="instructor-panel-description">
-                        Open a time for new student bookings or close it to
-                        stop additional requests. Existing bookings are kept.
+                        Open a time for new student bookings or close it to stop
+                        additional requests. Existing bookings are kept.
                     </p>
                     {slotDates.length > 0 ? (
                         <>
@@ -465,8 +467,8 @@ export default function SessionManagement() {
                 </div>
                 <p className="instructor-panel-description">
                     Succeeding groups follow the approved queue. Schedule
-                    projections recalculate from the original slot durations
-                    and recorded session times without changing shared slots.
+                    projections recalculate from the original slot durations and
+                    recorded session times without changing shared slots.
                 </p>
                 {succeedingBookings.length > 0 ? (
                     <div className="table-scroll">

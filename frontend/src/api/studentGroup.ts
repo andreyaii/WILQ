@@ -40,4 +40,3 @@ export const updateStudentGroup = (profile: {
 
 export const addStudentGroupMember = (studentNumber: string) =>
     api.post<ApiGroupMember>("/student/members", { studentNumber });
-

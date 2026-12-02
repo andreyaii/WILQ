@@ -24,13 +24,23 @@ import cit.appdev.wilq.booking.dto.response.BookingResponse;
 import cit.appdev.wilq.slot.dto.response.SlotResponse;
 import cit.appdev.wilq.booking.mapper.BookingMapper;
 import cit.appdev.wilq.slot.mapper.SlotMapper;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+import javax.xml.datatype.Duration;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
-import java.time.*;
-import java.util.*;
 
 @Service
 @Transactional
@@ -160,15 +170,21 @@ public class BookingService {
     public BookingResponse book(UUID accountId, BookingRequest req) {
         StudentGroup g = group(accountId);
         Slot initial = slots.findById(req.getSlotId()).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Slot not found"));
+
         accounts.lockById(initial.getInstructor().getId()).orElseThrow();
         accounts.lockById(accountId).orElseThrow();
         Slot s = slots.lockById(req.getSlotId()).orElseThrow();
+
         if (!s.isOpen() || !s.getStartTime().isAfter(now())
-                || bookings.existsBySlot_IdAndStatus_StatusNameIn(s.getId(), ACTIVE))
+                || bookings.existsBySlot_IdAndStatus_StatusNameIn(s.getId(), ACTIVE)) {
             throw error(HttpStatus.CONFLICT, "Slot unavailable");
+        }
+
         if (bookings.findByStudentGroup_IdOrderBySubmittedAtDesc(g.getId()).stream().anyMatch(
-                b -> active(b) && b.getSlot().getStartTime().toLocalDate().equals(s.getStartTime().toLocalDate())))
+                b -> active(b) && b.getSlot().getStartTime().toLocalDate().equals(s.getStartTime().toLocalDate()))) {
             throw error(HttpStatus.CONFLICT, "Group already has a booking on this day");
+        }
+
         normalizeQueue(s.getInstructor().getId(), s.getStartTime().toLocalDate());
         Booking b = BookingMapper.toEntity(req, g, s, status("Approved"));
         b.setReference("WILQ-" + UUID.randomUUID());

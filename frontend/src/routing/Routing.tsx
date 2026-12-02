@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
 
@@ -14,13 +13,11 @@ import {
 
 import { NasDataProvider } from "../context/NasDataContext";
 import { StudentDataProvider } from "../context/StudentDataContext";
-
-import type { RoleName } from "../types/account";
-
 import Bookings from "../pages/common/Bookings";
 import Dashboard from "../pages/common/Dashboard";
 import Landing from "../pages/common/Landing";
 import Profile from "../pages/common/Profile";
+import SessionManagement from "../pages/instructor/SessionManagement";
 
 import NasDashboard from "../pages/nas/Dashboard";
 import NasProfile from "../pages/nas/Profile";
@@ -31,8 +28,7 @@ import BookingConfirmation from "../pages/studentgroup/BookingConfirmation";
 import BookingDetails from "../pages/studentgroup/BookingDetails";
 import Slots from "../pages/studentgroup/Slots";
 import Support from "../pages/studentgroup/Support";
-
-import SessionManagement from "../pages/instructor/SessionManagement";
+import type { RoleName } from "../types/account";
 
 import ScrollToTop from "./ScrollToTop";
 
@@ -83,7 +79,9 @@ export default function Routing() {
                                 <Routes>
                                     <Route
                                         path="/instructor/dashboard"
-                                        element={<NasDashboard mode="instructor" />}
+                                        element={
+                                            <NasDashboard mode="instructor" />
+                                        }
                                     />
 
                                     <Route
@@ -93,12 +91,16 @@ export default function Routing() {
 
                                     <Route
                                         path="/instructor/profile"
-                                        element={<NasProfile mode="instructor" />}
+                                        element={
+                                            <NasProfile mode="instructor" />
+                                        }
                                     />
 
                                     <Route
                                         path="*"
-                                        element={<NasDashboard mode="instructor" />}
+                                        element={
+                                            <NasDashboard mode="instructor" />
+                                        }
                                     />
                                 </Routes>
                             </div>
@@ -116,9 +118,7 @@ export default function Routing() {
                         />
 
                         <div className="student-main">
-                            <NasTopbar
-                                onOpen={() => setMobileOpen(true)}
-                            />
+                            <NasTopbar onOpen={() => setMobileOpen(true)} />
 
                             <div className="student-content">
                                 <Routes>
@@ -208,10 +208,7 @@ export default function Routing() {
                                     element={<Support />}
                                 />
 
-                                <Route
-                                    path="*"
-                                    element={<Dashboard />}
-                                />
+                                <Route path="*" element={<Dashboard />} />
                             </Routes>
                         </div>
                     </div>

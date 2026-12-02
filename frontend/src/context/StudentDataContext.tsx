@@ -8,7 +8,11 @@ import {
     useRef,
     useState,
 } from "react";
+import { changePassword } from "../api/account";
 import {
+    type ApiBooking,
+    type ApiSlot,
+    type BookingAction,
     cancelBooking as cancelBookingRequest,
     createBooking as createBookingRequest,
     getInstructorBookings,
@@ -21,16 +25,12 @@ import {
     reviewBooking,
     setSlotOpen as setSlotOpenRequest,
     transitionBooking,
-    type ApiBooking,
-    type ApiSlot,
-    type BookingAction,
 } from "../api/booking";
 import {
     addStudentGroupMember,
     getStudentGroup,
     updateStudentGroup,
 } from "../api/studentGroup";
-import { changePassword } from "../api/account";
 import { useAuth } from "./AuthContext";
 
 export type BookingStatus =
@@ -52,10 +52,7 @@ export type ConsultationSlot = {
     isOpen?: boolean;
 };
 
-export type ConsultationSessionStatus =
-    | "In Progress"
-    | "Paused"
-    | "Completed";
+export type ConsultationSessionStatus = "In Progress" | "Paused" | "Completed";
 
 export type ConsultationSession = {
     status: ConsultationSessionStatus;
@@ -308,7 +305,9 @@ function mapApiSession(booking: ApiBooking): ConsultationSession | undefined {
     };
 }
 
-function mapApiProfile(profile: Awaited<ReturnType<typeof getStudentGroup>>): StudentProfile {
+function mapApiProfile(
+    profile: Awaited<ReturnType<typeof getStudentGroup>>,
+): StudentProfile {
     return {
         groupName: profile.groupName,
         groupCode: profile.groupCode,
@@ -318,13 +317,15 @@ function mapApiProfile(profile: Awaited<ReturnType<typeof getStudentGroup>>): St
         representative: profile.representative ?? "",
         email: profile.email ?? "",
         contactNumber: profile.contactNumber ?? "",
-        members: profile.members.filter((member) => !member.leader).map((member) => ({
-            id: String(member.id),
-            studentNumber: member.student.studentNumber,
-            fullName: [member.student.firstName, member.student.lastName]
-                .filter(Boolean)
-                .join(" "),
-        })),
+        members: profile.members
+            .filter((member) => !member.leader)
+            .map((member) => ({
+                id: String(member.id),
+                studentNumber: member.student.studentNumber,
+                fullName: [member.student.firstName, member.student.lastName]
+                    .filter(Boolean)
+                    .join(" "),
+            })),
     };
 }
 
@@ -514,7 +515,11 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
     }, [isInitializing, refresh]);
 
     useEffect(() => {
-        if (!Object.values(state.sessions).some((item) => item.status === "Paused")) {
+        if (
+            !Object.values(state.sessions).some(
+                (item) => item.status === "Paused",
+            )
+        ) {
             return;
         }
         const interval = window.setInterval(
@@ -558,18 +563,20 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                               Date.now() - new Date(session.pausedAt).getTime(),
                           )
                         : 0);
-                computedEnd = formatLocalDateTime(new Date(
-                    Math.max(
-                        Date.now(),
-                        new Date(session.actualStartAt).getTime() +
-                            duration +
-                            pausedFor,
+                computedEnd = formatLocalDateTime(
+                    new Date(
+                        Math.max(
+                            Date.now(),
+                            new Date(session.actualStartAt).getTime() +
+                                duration +
+                                pausedFor,
+                        ),
                     ),
-                ));
+                );
             } else if (startAt && duration) {
-                computedEnd = formatLocalDateTime(new Date(
-                    new Date(startAt).getTime() + duration,
-                ));
+                computedEnd = formatLocalDateTime(
+                    new Date(new Date(startAt).getTime() + duration),
+                );
             }
 
             if (!startAt) {
@@ -709,7 +716,9 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             const source = getBooking(sourceReference);
             const target = getBooking(targetReference);
             if (!source || !target) {
-                throw new Error("The selected queue booking could not be found.");
+                throw new Error(
+                    "The selected queue booking could not be found.",
+                );
             }
             const updated = await reorderBookingsRequest(
                 Number(source.id),
@@ -743,7 +752,10 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             const addedMember: StudentMember = {
                 id: String(response.id),
                 studentNumber: response.student.studentNumber,
-                fullName: [response.student.firstName, response.student.lastName]
+                fullName: [
+                    response.student.firstName,
+                    response.student.lastName,
+                ]
                     .filter(Boolean)
                     .join(" "),
             };
@@ -779,10 +791,8 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             applySlot,
             refreshAfterMutation,
             setSlotOpen,
-            startConsultation: (reference) =>
-                runTransition(reference, "start"),
-            pauseConsultation: (reference) =>
-                runTransition(reference, "pause"),
+            startConsultation: (reference) => runTransition(reference, "start"),
+            pauseConsultation: (reference) => runTransition(reference, "pause"),
             resumeConsultation: (reference) =>
                 runTransition(reference, "resume"),
             endConsultation: (reference) => runTransition(reference, "end"),

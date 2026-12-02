@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useStudentData } from "../context/StudentDataContext";
-import { useAuth } from "../context/AuthContext";
-import wilqnavbar from "../assets/wilqnavbar.png";
 import profileImage from "../assets/profile.png";
+import wilqnavbar from "../assets/wilqnavbar.png";
+import { useAuth } from "../context/AuthContext";
+import { useStudentData } from "../context/StudentDataContext";
 import { Icon, type IconName } from "./Icon";
 
 export type Route =
@@ -68,11 +68,15 @@ function ProfileAvatar() {
         <img
             src={profileImage}
             alt=""
-            className="w-11 h-11 rounded-lg p-2 object-contain shrink-0"        />
+            className="w-11 h-11 rounded-lg p-2 object-contain shrink-0"
+        />
     );
 }
 
-function useSidebarLogout(navigate: NavigationProps["navigate"], onClose: () => void) {
+function useSidebarLogout(
+    navigate: NavigationProps["navigate"],
+    onClose: () => void,
+) {
     const { logout } = useAuth();
     const [logoutError, setLogoutError] = useState("");
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -86,7 +90,9 @@ function useSidebarLogout(navigate: NavigationProps["navigate"], onClose: () => 
             onClose();
         } catch (error) {
             setLogoutError(
-                error instanceof Error ? error.message : "Could not end the session.",
+                error instanceof Error
+                    ? error.message
+                    : "Could not end the session.",
             );
         } finally {
             setIsLoggingOut(false);
@@ -99,10 +105,16 @@ function useSidebarLogout(navigate: NavigationProps["navigate"], onClose: () => 
 function useStudentIdentity() {
     const { currentUser } = useAuth();
     const { profile, isLoading } = useStudentData();
-    const groupName = (currentUser?.role === "STUDENT_GROUP" && !isLoading
-        ? profile.groupName.trim() : "") || currentUser?.username || "Student group";
-    const groupSubtitle = (currentUser?.role === "STUDENT_GROUP" && !isLoading
-        ? [profile.program, profile.section].filter(Boolean).join(" ") : "") || "Group workspace";
+    const groupName =
+        (currentUser?.role === "STUDENT_GROUP" && !isLoading
+            ? profile.groupName.trim()
+            : "") ||
+        currentUser?.username ||
+        "Student group";
+    const groupSubtitle =
+        (currentUser?.role === "STUDENT_GROUP" && !isLoading
+            ? [profile.program, profile.section].filter(Boolean).join(" ")
+            : "") || "Group workspace";
     return { groupName, groupSubtitle };
 }
 
@@ -113,18 +125,24 @@ function NotificationMenu() {
     useEffect(() => {
         if (!notificationsOpen) return;
         function handleClickOutside(event: MouseEvent) {
-            if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+            if (
+                notifRef.current &&
+                !notifRef.current.contains(event.target as Node)
+            ) {
                 setNotificationsOpen(false);
             }
         }
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
     }, [notificationsOpen]);
 
     return (
         <div className="notification-wrapper" ref={notifRef}>
             <button
-                className={"notification " + (notificationsOpen ? "active" : "")}
+                className={
+                    "notification " + (notificationsOpen ? "active" : "")
+                }
                 type="button"
                 aria-label="View notifications"
                 aria-expanded={notificationsOpen}
@@ -133,7 +151,11 @@ function NotificationMenu() {
                 <Icon name="bell" />
             </button>
             {notificationsOpen && (
-                <div className="notification-popup" role="dialog" aria-label="Notifications">
+                <div
+                    className="notification-popup"
+                    role="dialog"
+                    aria-label="Notifications"
+                >
                     <div className="notification-header">
                         <strong>Notifications</strong>
                     </div>
@@ -145,7 +167,10 @@ function NotificationMenu() {
                         </div>
                     </div>
                     <div className="notification-footer">
-                        <button type="button" onClick={() => setNotificationsOpen(false)}>
+                        <button
+                            type="button"
+                            onClick={() => setNotificationsOpen(false)}
+                        >
                             Dismiss
                         </button>
                     </div>
@@ -163,19 +188,22 @@ const navItems: { label: string; path: Route; icon: IconName }[] = [
 ];
 
 export function StudentSidebar({
-                                   route,
-                                   navigate,
-                                   mobileOpen,
-                                   onClose,
-                               }: SidebarProps) {
+    route,
+    navigate,
+    mobileOpen,
+    onClose,
+}: SidebarProps) {
     const { groupName, groupSubtitle } = useStudentIdentity();
-    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(navigate, onClose);
+    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(
+        navigate,
+        onClose,
+    );
     const isActive = (path: Route) =>
         path === "/student/bookings"
-            ? (route === path || route.startsWith(path + "/"))
+            ? route === path || route.startsWith(path + "/")
             : route === path ||
-            (path === "/student/slots" &&
-                route.startsWith("/student/booking-confirmation"));
+              (path === "/student/slots" &&
+                  route.startsWith("/student/booking-confirmation"));
 
     const goTo = (path: Route) => {
         navigate(path);
@@ -216,12 +244,19 @@ export function StudentSidebar({
                 </nav>
                 <div className="mt-auto">
                     {logoutError && (
-                        <p role="alert" className="form-error">{logoutError}</p>
+                        <p role="alert" className="form-error">
+                            {logoutError}
+                        </p>
                     )}
                     <button
                         type="button"
-                        className={"nav-item " + (route === "/student/support" ? "active" : "")}
-                        aria-current={route === "/student/support" ? "page" : undefined}
+                        className={
+                            "nav-item " +
+                            (route === "/student/support" ? "active" : "")
+                        }
+                        aria-current={
+                            route === "/student/support" ? "page" : undefined
+                        }
                         onClick={() => goTo("/student/support")}
                     >
                         <Icon name="info" size={20} />
@@ -260,14 +295,17 @@ const nasNavItems: { label: string; path: Route; icon: IconName }[] = [
 ];
 
 export function NasSidebar({
-                               route,
-                               navigate,
-                               mobileOpen,
-                               onClose,
-                           }: SidebarProps) {
+    route,
+    navigate,
+    mobileOpen,
+    onClose,
+}: SidebarProps) {
     const { currentUser } = useAuth();
     const username = currentUser?.username || "";
-    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(navigate, onClose);
+    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(
+        navigate,
+        onClose,
+    );
     const goTo = (path: Route) => {
         navigate(path);
         onClose();
@@ -306,14 +344,20 @@ export function NasSidebar({
                 </nav>
                 <div className="mt-auto">
                     {logoutError && (
-                        <p role="alert" className="form-error">{logoutError}</p>
+                        <p role="alert" className="form-error">
+                            {logoutError}
+                        </p>
                     )}
                 </div>
                 <div className="side-profile">
                     <ProfileAvatar />
                     <div>
-                        <strong className="text-[#F5F0E5]">{username || "NAS Moderator"}</strong>
-                        <span className="text-[#B9B2BB]!">Administrative workspace</span>
+                        <strong className="text-[#F5F0E5]">
+                            {username || "NAS Moderator"}
+                        </strong>
+                        <span className="text-[#B9B2BB]!">
+                            Administrative workspace
+                        </span>
                     </div>
                     <button
                         type="button"
@@ -354,14 +398,17 @@ export function NasTopbar({ onOpen }: { onOpen: () => void }) {
 }
 
 export function InstructorSidebar({
-                                      route,
-                                      navigate,
-                                      mobileOpen,
-                                      onClose,
-                                  }: SidebarProps) {
+    route,
+    navigate,
+    mobileOpen,
+    onClose,
+}: SidebarProps) {
     const { currentUser } = useAuth();
     const username = currentUser?.username || "";
-    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(navigate, onClose);
+    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(
+        navigate,
+        onClose,
+    );
     const navItems: { label: string; path: Route; icon: IconName }[] = [
         { label: "Dashboard", path: "/instructor/dashboard", icon: "grid" },
         {
@@ -410,14 +457,20 @@ export function InstructorSidebar({
                 </nav>
                 <div className="mt-auto">
                     {logoutError && (
-                        <p role="alert" className="form-error">{logoutError}</p>
+                        <p role="alert" className="form-error">
+                            {logoutError}
+                        </p>
                     )}
                 </div>
                 <div className="side-profile">
                     <ProfileAvatar />
                     <div>
-                        <strong className="text-[#F5F0E5]">{username || "Instructor"}</strong>
-                        <span className="text-[#B9B2BB]!">Consultation facilitator</span>
+                        <strong className="text-[#F5F0E5]">
+                            {username || "Instructor"}
+                        </strong>
+                        <span className="text-[#B9B2BB]!">
+                            Consultation facilitator
+                        </span>
                     </div>
                     <button
                         type="button"
@@ -450,15 +503,14 @@ export function InstructorTopbar({ onOpen }: { onOpen: () => void }) {
                 <span>Instructor Workspace</span>
                 <strong>Consultation session management</strong>
             </div>
-
         </header>
     );
 }
 
 export function StudentTopbar({
-                                  onOpen,
-                                  navigate: _navigate,
-                              }: {
+    onOpen,
+    navigate: _navigate,
+}: {
     onOpen: () => void;
     navigate: (route: Route) => void;
 }) {

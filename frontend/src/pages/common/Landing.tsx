@@ -1,11 +1,10 @@
-
 import { type SubmitEvent, useState } from "react";
 import { register } from "../../api/auth";
+import wilqlogo from "../../assets/wilqlogo.png";
+import ContactOfficeCard from "../../components/ContactOfficeCard";
 import { Icon } from "../../components/Icon";
 import { useAuth } from "../../context/AuthContext";
 import type { LandingProps } from "../../types/landing";
-import wilqlogo from "../../assets/wilqlogo.png";
-import ContactOfficeCard from "../../components/ContactOfficeCard";
 
 type AuthMode = "login" | "signup";
 
@@ -199,10 +198,7 @@ export default function Landing({ onLogin }: LandingProps) {
                         </div>
                     )}
 
-                    <form
-                        onSubmit={submit}
-                        aria-busy={isBusy}
-                    >
+                    <form onSubmit={submit} aria-busy={isBusy}>
                         {isSignup && (
                             <>
                                 <label htmlFor="landing-groupname">
@@ -233,35 +229,58 @@ export default function Landing({ onLogin }: LandingProps) {
                                 </label>
 
                                 <div className="landing-input">
-                                <span className="landing-field-icon">
-                                <Icon name="file" size={18} />
-                                </span>
+                                    <span className="landing-field-icon">
+                                        <Icon name="file" size={18} />
+                                    </span>
 
                                     <select
                                         id="landing-project-type"
                                         name="projectType"
-                                        className={`flex-1 min-w-0 h-full border-0 bg-transparent px-[9px] text-[11px] leading-[1.5] font-normal font-[inherit] outline-none cursor-pointer ${
-                                            projectType ? "text-[var(--ink)]" : "text-[#a29ba5]"
-                                        }`}                                        value={projectType}
+                                        className={`flex-1 min-w-0 h-full border-0 bg-transparent px-2.25 text-[11px] leading-normal font-normal font-[inherit] outline-none cursor-pointer ${
+                                            projectType
+                                                ? "text-(--ink)"
+                                                : "text-[#a29ba5]"
+                                        }`}
+                                        value={projectType}
                                         onChange={(event) =>
                                             setProjectType(event.target.value)
                                         }
                                         disabled={isBusy}
                                         required
                                     >
-                                        <option value="" disabled>Select project type</option>
-                                        <option value="Capstone" className="text-[var(--ink)]">Capstone</option>
-                                        <option value="Software Engineering" className="text-[var(--ink)]">Software Engineering</option>
-                                        <option value="Technopreneurship" className="text-[var(--ink)]">Technopreneurship</option>
-                                        <option value="Others" className="text-[var(--ink)]">Others</option>
+                                        <option value="" disabled>
+                                            Select project type
+                                        </option>
+                                        <option
+                                            value="Capstone"
+                                            className="text-(--ink)"
+                                        >
+                                            Capstone
+                                        </option>
+                                        <option
+                                            value="Software Engineering"
+                                            className="text-(--ink)"
+                                        >
+                                            Software Engineering
+                                        </option>
+                                        <option
+                                            value="Technopreneurship"
+                                            className="text-(--ink)"
+                                        >
+                                            Technopreneurship
+                                        </option>
+                                        <option
+                                            value="Others"
+                                            className="text-[var(--ink)]"
+                                        >
+                                            Others
+                                        </option>
                                     </select>
                                 </div>
                             </>
                         )}
 
-                        <label htmlFor="landing-username">
-                            Username *
-                        </label>
+                        <label htmlFor="landing-username">Username *</label>
 
                         <div className="landing-input">
                             <span className="landing-field-icon">
@@ -283,9 +302,7 @@ export default function Landing({ onLogin }: LandingProps) {
                             />
                         </div>
 
-                        <label htmlFor="landing-password">
-                            Password *
-                        </label>
+                        <label htmlFor="landing-password">Password *</label>
 
                         <div className="landing-input">
                             <span className="landing-field-icon">
@@ -319,9 +336,7 @@ export default function Landing({ onLogin }: LandingProps) {
                             <button
                                 type="button"
                                 className="landing-password-toggle"
-                                onClick={() =>
-                                    setShowPassword(!showPassword)
-                                }
+                                onClick={() => setShowPassword(!showPassword)}
                                 aria-label={
                                     showPassword
                                         ? "Hide password"
@@ -377,9 +392,7 @@ export default function Landing({ onLogin }: LandingProps) {
                                                 : "Show confirmation password"
                                         }
                                     >
-                                        <EyeIcon
-                                            hidden={showConfirmPassword}
-                                        />
+                                        <EyeIcon hidden={showConfirmPassword} />
                                     </button>
                                 </div>
                             </>
@@ -393,12 +406,12 @@ export default function Landing({ onLogin }: LandingProps) {
                             {isInitializing
                                 ? "Checking session..."
                                 : isLoading
-                                    ? isSignup
-                                        ? "Creating account..."
-                                        : "Logging in..."
-                                    : isSignup
-                                        ? "Create account"
-                                        : "Log in"}
+                                  ? isSignup
+                                      ? "Creating account..."
+                                      : "Logging in..."
+                                  : isSignup
+                                    ? "Create account"
+                                    : "Log in"}
 
                             <Icon name="arrow" size={18} />
                         </button>
@@ -412,7 +425,7 @@ export default function Landing({ onLogin }: LandingProps) {
                             disabled={isBusy}
                             className="cursor-pointer border-0 bg-transparent
                                        font-[inherit] font-semibold
-                                       text-[var(--ink)] hover:underline
+                                       text-(--ink) hover:underline
                                        disabled:cursor-not-allowed"
                         >
                             Contact the WIL Office.
