@@ -4,6 +4,8 @@ import { register } from "../../api/auth";
 import { Icon } from "../../components/Icon";
 import { useAuth } from "../../context/AuthContext";
 import type { LandingProps } from "../../types/landing";
+import wilqlogo from "../../assets/wilqlogo.png";
+import ContactOfficeCard from "../../components/ContactOfficeCard";
 
 type AuthMode = "login" | "signup";
 
@@ -31,6 +33,7 @@ export default function Landing({ onLogin }: LandingProps) {
     const { login, isInitializing } = useAuth();
 
     const [mode, setMode] = useState<AuthMode>("login");
+    const [showContact, setShowContact] = useState(false);
 
     const [groupName, setGroupName] = useState("");
     const [projectType, setProjectType] = useState("");
@@ -111,6 +114,26 @@ export default function Landing({ onLogin }: LandingProps) {
         }
     };
 
+    if (showContact) {
+        return (
+            <div className="landing-page">
+                <main className="landing-main">
+                    <section
+                        className="landing-auth"
+                        aria-labelledby="contact-heading"
+                    >
+                        <ContactOfficeCard
+                            onBack={() => {
+                                switchMode("login");
+                                setShowContact(false);
+                            }}
+                        />
+                    </section>
+                </main>
+            </div>
+        );
+    }
+
     return (
         <div className="landing-page">
             <main className="landing-main">
@@ -120,7 +143,7 @@ export default function Landing({ onLogin }: LandingProps) {
                 >
                     <img
                         className="landing-auth-logo"
-                        src="/WILQ-Logo-Square.svg"
+                        src={wilqlogo}
                         alt="WILQ"
                     />
 
@@ -133,7 +156,7 @@ export default function Landing({ onLogin }: LandingProps) {
                     <p>
                         {isSignup
                             ? "Create your student group account to begin managing consultation bookings."
-                            : "Welcome back. Enter your credentials to access your WILQ account."}
+                            : "Enter your credentials to access your WILQ account."}
                     </p>
 
                     <div className="landing-context-bar">
@@ -210,22 +233,28 @@ export default function Landing({ onLogin }: LandingProps) {
                                 </label>
 
                                 <div className="landing-input">
-                                    <span className="landing-field-icon">
-                                        <Icon name="file" size={18} />
-                                    </span>
+                                <span className="landing-field-icon">
+                                <Icon name="file" size={18} />
+                                </span>
 
-                                    <input
+                                    <select
                                         id="landing-project-type"
                                         name="projectType"
-                                        value={projectType}
+                                        className={`flex-1 min-w-0 h-full border-0 bg-transparent px-[9px] text-[11px] leading-[1.5] font-normal font-[inherit] outline-none cursor-pointer ${
+                                            projectType ? "text-[var(--ink)]" : "text-[#a29ba5]"
+                                        }`}                                        value={projectType}
                                         onChange={(event) =>
                                             setProjectType(event.target.value)
                                         }
-                                        placeholder="e.g. Capstone"
-                                        maxLength={100}
                                         disabled={isBusy}
                                         required
-                                    />
+                                    >
+                                        <option value="" disabled>Select project type</option>
+                                        <option value="Capstone" className="text-[var(--ink)]">Capstone</option>
+                                        <option value="Software Engineering" className="text-[var(--ink)]">Software Engineering</option>
+                                        <option value="Technopreneurship" className="text-[var(--ink)]">Technopreneurship</option>
+                                        <option value="Others" className="text-[var(--ink)]">Others</option>
+                                    </select>
                                 </div>
                             </>
                         )}
@@ -377,7 +406,17 @@ export default function Landing({ onLogin }: LandingProps) {
 
                     <div className="landing-support">
                         <span>Need help accessing your account?</span>
-                        <strong>Contact the WIL office.</strong>
+                        <button
+                            type="button"
+                            onClick={() => setShowContact(true)}
+                            disabled={isBusy}
+                            className="cursor-pointer border-0 bg-transparent
+                                       font-[inherit] font-semibold
+                                       text-[var(--ink)] hover:underline
+                                       disabled:cursor-not-allowed"
+                        >
+                            Contact the WIL Office.
+                        </button>
                     </div>
                 </section>
             </main>
