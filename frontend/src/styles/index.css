@@ -2578,14 +2578,14 @@ td span:not(.status) {
 
 .student-main {
     min-height: 100vh;
-    margin-left: 260px;
+    margin-left: 250px;
 }
 
 .student-content {
     padding: 32px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 860px) {
     .student-main {
         margin-left: 0;
     }

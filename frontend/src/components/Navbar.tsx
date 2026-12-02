@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { getInitials, useStudentData } from "../context/StudentDataContext";
+import { useStudentData } from "../context/StudentDataContext";
 import { useAuth } from "../context/AuthContext";
-import Brand from "./Brand";
+import wilqnavbar from "../assets/wilqnavbar.png";
+import profileImage from "../assets/profile.png";
 import { Icon, type IconName } from "./Icon";
 
 export type Route =
@@ -32,6 +33,128 @@ type SidebarProps = NavigationProps & {
     onClose: () => void;
 };
 
+function SidebarBrand({ onClose }: { onClose: () => void }) {
+    return (
+        <div className="side-top">
+            <div className="flex items-center gap-3 min-w-0">
+                <img
+                    src={wilqnavbar}
+                    alt="WILQ Logo"
+                    className="w-12 h-auto object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                    <strong className="block text-base font-bold text-[#F5F0E5]">
+                        WILQ
+                    </strong>
+                    <span className="block text-[9px] tracking-wider text-[#B9B2BB]">
+                        WILDCATS INNOVATION LAB
+                    </span>
+                </div>
+            </div>
+            <button
+                className="icon-button mobile-close shrink-0"
+                type="button"
+                onClick={onClose}
+                aria-label="Close menu"
+            >
+                <Icon name="close" />
+            </button>
+        </div>
+    );
+}
+
+function ProfileAvatar() {
+    return (
+        <img
+            src={profileImage}
+            alt=""
+            className="w-11 h-11 rounded-lg p-2 object-contain shrink-0"        />
+    );
+}
+
+function useSidebarLogout(navigate: NavigationProps["navigate"], onClose: () => void) {
+    const { logout } = useAuth();
+    const [logoutError, setLogoutError] = useState("");
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+    const handleLogout = async () => {
+        setLogoutError("");
+        setIsLoggingOut(true);
+        try {
+            await logout();
+            navigate("/login");
+            onClose();
+        } catch (error) {
+            setLogoutError(
+                error instanceof Error ? error.message : "Could not end the session.",
+            );
+        } finally {
+            setIsLoggingOut(false);
+        }
+    };
+
+    return { handleLogout, logoutError, isLoggingOut };
+}
+
+function useStudentIdentity() {
+    const { currentUser } = useAuth();
+    const { profile, isLoading } = useStudentData();
+    const groupName = (currentUser?.role === "STUDENT_GROUP" && !isLoading
+        ? profile.groupName.trim() : "") || currentUser?.username || "Student group";
+    const groupSubtitle = (currentUser?.role === "STUDENT_GROUP" && !isLoading
+        ? [profile.program, profile.section].filter(Boolean).join(" ") : "") || "Group workspace";
+    return { groupName, groupSubtitle };
+}
+
+function NotificationMenu() {
+    const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const notifRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!notificationsOpen) return;
+        function handleClickOutside(event: MouseEvent) {
+            if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+                setNotificationsOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, [notificationsOpen]);
+
+    return (
+        <div className="notification-wrapper" ref={notifRef}>
+            <button
+                className={"notification " + (notificationsOpen ? "active" : "")}
+                type="button"
+                aria-label="View notifications"
+                aria-expanded={notificationsOpen}
+                onClick={() => setNotificationsOpen((current) => !current)}
+            >
+                <Icon name="bell" />
+            </button>
+            {notificationsOpen && (
+                <div className="notification-popup" role="dialog" aria-label="Notifications">
+                    <div className="notification-header">
+                        <strong>Notifications</strong>
+                    </div>
+                    <div className="notification-list">
+                        <div className="notification-item">
+                            <div className="notification-item-content">
+                                <p>Notifications are not available yet.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="notification-footer">
+                        <button type="button" onClick={() => setNotificationsOpen(false)}>
+                            Dismiss
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 const navItems: { label: string; path: Route; icon: IconName }[] = [
     { label: "Dashboard", path: "/student/dashboard", icon: "grid" },
     { label: "Available Slots", path: "/student/slots", icon: "calendar" },
@@ -40,43 +163,23 @@ const navItems: { label: string; path: Route; icon: IconName }[] = [
 ];
 
 export function StudentSidebar({
-    route,
-    navigate,
-    mobileOpen,
-    onClose,
-}: SidebarProps) {
-    const { profile } = useStudentData();
-    const { logout } = useAuth();
-    const [logoutError, setLogoutError] = useState("");
-    const groupName = profile.groupName.trim() || "Student group";
-    const groupSubtitle =
-        [profile.program, profile.section].filter(Boolean).join(" ") ||
-        "Group workspace";
+                                   route,
+                                   navigate,
+                                   mobileOpen,
+                                   onClose,
+                               }: SidebarProps) {
+    const { groupName, groupSubtitle } = useStudentIdentity();
+    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(navigate, onClose);
     const isActive = (path: Route) =>
         path === "/student/bookings"
-            ? route.includes("/studentgroup/bookings")
+            ? (route === path || route.startsWith(path + "/"))
             : route === path ||
-              (path === "/student/slots" &&
-                  route.startsWith("/student/booking-confirmation"));
+            (path === "/student/slots" &&
+                route.startsWith("/student/booking-confirmation"));
 
     const goTo = (path: Route) => {
         navigate(path);
         onClose();
-    };
-
-    const handleLogout = async () => {
-        setLogoutError("");
-        try {
-            await logout();
-            navigate("/login");
-            onClose();
-        } catch (error) {
-            setLogoutError(
-                error instanceof Error
-                    ? error.message
-                    : "Could not end the session.",
-            );
-        }
     };
 
     return (
@@ -90,17 +193,7 @@ export function StudentSidebar({
                 />
             )}
             <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
-                <div className="side-top">
-                    <Brand dark />
-                    <button
-                        className="icon-button mobile-close"
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close menu"
-                    >
-                        <Icon name="close" />
-                    </button>
-                </div>
+                <SidebarBrand onClose={onClose} />
                 <nav aria-label="Student navigation">
                     <span className="nav-label">Workspace</span>
                     {navItems.map((item) => (
@@ -121,38 +214,35 @@ export function StudentSidebar({
                         </button>
                     ))}
                 </nav>
-                <div className="side-help">
+                <div className="mt-auto">
                     {logoutError && (
-                        <p role="alert" className="form-error">
-                            {logoutError}
-                        </p>
+                        <p role="alert" className="form-error">{logoutError}</p>
                     )}
-                    <div className="help-icon">
-                        <Icon name="info" size={18} />
-                    </div>
-                    <strong>Need assistance?</strong>
-                    <p>
-                        Get help with booking concerns, schedule changes, or
-                        your group account.
-                    </p>
                     <button
                         type="button"
+                        className={"nav-item " + (route === "/student/support" ? "active" : "")}
+                        aria-current={route === "/student/support" ? "page" : undefined}
                         onClick={() => goTo("/student/support")}
                     >
-                        View support details <Icon name="arrow" size={13} />
+                        <Icon name="info" size={20} />
+                        <span>Help</span>
                     </button>
                 </div>
                 <div className="side-profile">
-                    <div className="avatar">{getInitials(groupName)}</div>
+                    <ProfileAvatar />
+
                     <div>
-                        <strong>{groupName}</strong>
-                        <span>{groupSubtitle}</span>
+                        <strong className="text-[#F5F0E5]">{groupName}</strong>
+                        <span className="text-[#B9B2BB]!">{groupSubtitle}</span>
                     </div>
+
                     <button
                         type="button"
                         aria-label="Log out"
                         title="Log out"
                         onClick={handleLogout}
+                        disabled={isLoggingOut}
+                        className="text-[#D4B15A]! hover:text-[#F5F0E5]! transition-colors"
                     >
                         <Icon name="logout" size={18} />
                     </button>
@@ -170,11 +260,14 @@ const nasNavItems: { label: string; path: Route; icon: IconName }[] = [
 ];
 
 export function NasSidebar({
-    route,
-    navigate,
-    mobileOpen,
-    onClose,
-}: SidebarProps) {
+                               route,
+                               navigate,
+                               mobileOpen,
+                               onClose,
+                           }: SidebarProps) {
+    const { currentUser } = useAuth();
+    const username = currentUser?.username || "";
+    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(navigate, onClose);
     const goTo = (path: Route) => {
         navigate(path);
         onClose();
@@ -190,17 +283,7 @@ export function NasSidebar({
                 />
             )}
             <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
-                <div className="side-top">
-                    <Brand dark />
-                    <button
-                        className="icon-button mobile-close"
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close menu"
-                    >
-                        <Icon name="close" />
-                    </button>
-                </div>
+                <SidebarBrand onClose={onClose} />
                 <nav aria-label="NAS moderator navigation">
                     <span className="nav-label">Workspace</span>
                     {nasNavItems.map((item) => (
@@ -221,27 +304,24 @@ export function NasSidebar({
                         </button>
                     ))}
                 </nav>
-                <div className="side-help">
-                    <div className="help-icon">
-                        <Icon name="shield" size={18} />
-                    </div>
-                    <strong>Moderator tools</strong>
-                    <p>
-                        Review submissions, validate entries, and maintain the
-                        consultation queue.
-                    </p>
+                <div className="mt-auto">
+                    {logoutError && (
+                        <p role="alert" className="form-error">{logoutError}</p>
+                    )}
                 </div>
                 <div className="side-profile">
-                    <div className="avatar">NA</div>
+                    <ProfileAvatar />
                     <div>
-                        <strong>NAS Moderator</strong>
-                        <span>Administrative workspace</span>
+                        <strong className="text-[#F5F0E5]">{username || "NAS Moderator"}</strong>
+                        <span className="text-[#B9B2BB]!">Administrative workspace</span>
                     </div>
                     <button
                         type="button"
                         aria-label="Log out"
                         title="Log out"
-                        onClick={() => goTo("/login")}
+                        onClick={handleLogout}
+                        disabled={isLoggingOut}
+                        className="text-[#D4B15A]! hover:text-[#F5F0E5]! transition-colors"
                     >
                         <Icon name="logout" size={18} />
                     </button>
@@ -252,7 +332,6 @@ export function NasSidebar({
 }
 
 export function NasTopbar({ onOpen }: { onOpen: () => void }) {
-    const [notificationsOpen, setNotificationsOpen] = useState(false);
     return (
         <header className="topbar">
             <button
@@ -268,79 +347,21 @@ export function NasTopbar({ onOpen }: { onOpen: () => void }) {
                 <strong>Booking review and queue management</strong>
             </div>
             <div className="top-actions">
-                <div className="notification-wrapper">
-                    <button
-                        className={
-                            "notification " +
-                            (notificationsOpen ? "active" : "")
-                        }
-                        type="button"
-                        aria-label="View notifications"
-                        aria-expanded={notificationsOpen}
-                        onClick={() => setNotificationsOpen((value) => !value)}
-                    >
-                        <Icon name="bell" />
-                        <span className="notif-dot" />
-                    </button>
-                    {notificationsOpen && (
-                        <div
-                            className="notification-popup"
-                            role="dialog"
-                            aria-label="Notifications"
-                        >
-                            <div className="notification-header">
-                                <strong>Notifications</strong>
-                                <span className="notification-badge">
-                                    New activity
-                                </span>
-                            </div>
-                            <div className="notification-list">
-                                <div className="notification-item unread">
-                                    <div className="notification-item-dot" />
-                                    <div className="notification-item-content">
-                                        <div className="notification-item-header">
-                                            <strong>
-                                                New booking submissions
-                                            </strong>
-                                            <small>Today</small>
-                                        </div>
-                                        <p>
-                                            Student groups have submitted new
-                                            consultation requests.
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="notification-footer">
-                                <button
-                                    type="button"
-                                    onClick={() => setNotificationsOpen(false)}
-                                >
-                                    Dismiss
-                                </button>
-                            </div>
-                        </div>
-                    )}
-                </div>
-                <div className="top-divider" />
-                <div className="top-profile">
-                    <div className="avatar">NA</div>
-                    <div>
-                        <strong>NAS Moderator</strong>
-                        <span>Administrator</span>
-                    </div>
-                </div>
+                <NotificationMenu />
             </div>
         </header>
     );
 }
 
 export function InstructorSidebar({
-    route,
-    navigate,
-    mobileOpen,
-    onClose,
-}: SidebarProps) {
+                                      route,
+                                      navigate,
+                                      mobileOpen,
+                                      onClose,
+                                  }: SidebarProps) {
+    const { currentUser } = useAuth();
+    const username = currentUser?.username || "";
+    const { handleLogout, logoutError, isLoggingOut } = useSidebarLogout(navigate, onClose);
     const navItems: { label: string; path: Route; icon: IconName }[] = [
         { label: "Dashboard", path: "/instructor/dashboard", icon: "grid" },
         {
@@ -366,17 +387,7 @@ export function InstructorSidebar({
                 />
             )}
             <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
-                <div className="side-top">
-                    <Brand dark />
-                    <button
-                        className="icon-button mobile-close"
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close menu"
-                    >
-                        <Icon name="close" />
-                    </button>
-                </div>
+                <SidebarBrand onClose={onClose} />
                 <nav aria-label="Instructor navigation">
                     <span className="nav-label">Workspace</span>
                     {navItems.map((item) => {
@@ -397,27 +408,24 @@ export function InstructorSidebar({
                         );
                     })}
                 </nav>
-                <div className="side-help">
-                    <div className="help-icon">
-                        <Icon name="clock" size={18} />
-                    </div>
-                    <strong>Session operations</strong>
-                    <p>
-                        Manage consultation availability, session controls,
-                        and queue schedules.
-                    </p>
+                <div className="mt-auto">
+                    {logoutError && (
+                        <p role="alert" className="form-error">{logoutError}</p>
+                    )}
                 </div>
                 <div className="side-profile">
-                    <div className="avatar">IN</div>
+                    <ProfileAvatar />
                     <div>
-                        <strong>Instructor</strong>
-                        <span>Consultation facilitator</span>
+                        <strong className="text-[#F5F0E5]">{username || "Instructor"}</strong>
+                        <span className="text-[#B9B2BB]!">Consultation facilitator</span>
                     </div>
                     <button
                         type="button"
-                        aria-label="Return to sign in"
-                        title="Return to sign in"
-                        onClick={() => goTo("/login")}
+                        aria-label="Log out"
+                        title="Log out"
+                        onClick={handleLogout}
+                        disabled={isLoggingOut}
+                        className="text-[#D4B15A]! hover:text-[#F5F0E5]! transition-colors"
                     >
                         <Icon name="logout" size={18} />
                     </button>
@@ -442,70 +450,18 @@ export function InstructorTopbar({ onOpen }: { onOpen: () => void }) {
                 <span>Instructor Workspace</span>
                 <strong>Consultation session management</strong>
             </div>
-            <div className="top-actions">
-                <div className="top-profile">
-                    <div className="avatar">IN</div>
-                    <div>
-                        <strong>Instructor</strong>
-                        <span>Consultation facilitator</span>
-                    </div>
-                </div>
-            </div>
+
         </header>
     );
 }
 
-const sampleNotifications = [
-    {
-        id: "notif-1",
-        title: "Session Rescheduled",
-        message:
-            "Your instructor has paused the consultation session. Your booking is moved to 2:30 PM.",
-        time: "10 mins ago",
-        unread: true,
-    },
-    {
-        id: "notif-2",
-        title: "Queue Notification",
-        message:
-            "Consultation queue is now active. Please be prepared when your reference number is called.",
-        time: "1 hour ago",
-        unread: false,
-    },
-];
-
 export function StudentTopbar({
-    onOpen,
-    navigate: _navigate,
-}: {
+                                  onOpen,
+                                  navigate: _navigate,
+                              }: {
     onOpen: () => void;
     navigate: (route: Route) => void;
 }) {
-    const { profile } = useStudentData();
-    const [notificationsOpen, setNotificationsOpen] = useState(false);
-    const notifRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
-            if (
-                notifRef.current &&
-                !notifRef.current.contains(event.target as Node)
-            ) {
-                setNotificationsOpen(false);
-            }
-        }
-        if (notificationsOpen) {
-            document.addEventListener("mousedown", handleClickOutside);
-            return () =>
-                document.removeEventListener("mousedown", handleClickOutside);
-        }
-    }, [notificationsOpen]);
-
-    const groupName = profile.groupName.trim() || "Student group";
-    const groupSubtitle =
-        [profile.program, profile.section].filter(Boolean).join(" ") ||
-        "Student group";
-
     return (
         <header className="topbar">
             <button
@@ -521,71 +477,7 @@ export function StudentTopbar({
                 <strong>Consultation booking and queue</strong>
             </div>
             <div className="top-actions">
-                <div className="notification-wrapper" ref={notifRef}>
-                    <button
-                        className={
-                            "notification " +
-                            (notificationsOpen ? "active" : "")
-                        }
-                        type="button"
-                        aria-label="View notifications"
-                        aria-expanded={notificationsOpen}
-                        onClick={() => setNotificationsOpen((prev) => !prev)}
-                    >
-                        <Icon name="bell" />
-                        <span className="notif-dot" />
-                    </button>
-                    {notificationsOpen && (
-                        <div
-                            className="notification-popup"
-                            role="dialog"
-                            aria-label="Notifications"
-                        >
-                            <div className="notification-header">
-                                <strong>Notifications</strong>
-                                <span className="notification-badge">
-                                    1 unread
-                                </span>
-                            </div>
-                            <div className="notification-list">
-                                {sampleNotifications.map((notif) => (
-                                    <div
-                                        key={notif.id}
-                                        className={
-                                            "notification-item " +
-                                            (notif.unread ? "unread" : "")
-                                        }
-                                    >
-                                        <div className="notification-item-dot" />
-                                        <div className="notification-item-content">
-                                            <div className="notification-item-header">
-                                                <strong>{notif.title}</strong>
-                                                <small>{notif.time}</small>
-                                            </div>
-                                            <p>{notif.message}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="notification-footer">
-                                <button
-                                    type="button"
-                                    onClick={() => setNotificationsOpen(false)}
-                                >
-                                    Dismiss
-                                </button>
-                            </div>
-                        </div>
-                    )}
-                </div>
-                <div className="top-divider" />
-                <div className="top-profile">
-                    <div className="avatar">{getInitials(groupName)}</div>
-                    <div>
-                        <strong>{groupName}</strong>
-                        <span>{groupSubtitle}</span>
-                    </div>
-                </div>
+                <NotificationMenu />
             </div>
         </header>
     );
