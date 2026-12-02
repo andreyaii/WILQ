@@ -4005,6 +4005,9 @@ td.status-cell {
 .nas-review-body {
     padding: 18px 22px 4px;
 }
+.instructor-booking-details-modal .nas-review-body {
+    padding: 20px 24px 24px;
+}
 .nas-review-status {
     display: flex;
     justify-content: space-between;
@@ -4685,8 +4688,15 @@ td.status-cell {
     padding: 25px 12px;
 }
 .nas-bulk-panel {
+    width: 100%;
+    max-width: 178px;
     overflow: hidden;
+    margin-left: auto;
     margin-bottom: 12px;
+    transition: max-width 0.32s ease;
+}
+.nas-bulk-panel.is-selecting-invalid {
+    max-width: 100%;
 }
 .nas-bulk-toolbar {
     display: flex;
@@ -4696,19 +4706,53 @@ td.status-cell {
     padding: 12px 20px;
     border-bottom: 1px solid var(--line);
     background: #fbfafc;
+    transition: gap 0.16s ease 0.32s;
+}
+.nas-bulk-toolbar:not(.is-selecting-invalid) {
+    gap: 0;
+    transition-delay: 0s;
 }
 .nas-bulk-toolbar > div {
     display: flex;
     align-items: center;
     gap: 12px;
 }
+.nas-bulk-toolbar:not(.is-selecting-invalid) > div {
+    margin-left: auto;
+}
 .nas-select-all {
     display: inline-flex;
+    flex: 0 1 auto;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    max-width: 0;
+    overflow: hidden;
     color: var(--secondary);
     font-size: 10px;
     font-weight: 700;
+    opacity: 0;
+    transform: translateX(-8px);
+    visibility: hidden;
+    white-space: nowrap;
+    transition:
+        max-width 0.24s ease,
+        opacity 0.16s ease,
+        transform 0.24s ease,
+        visibility 0s linear 0.24s;
+}
+.nas-bulk-panel.is-selecting-invalid .nas-select-all {
+    max-width: 260px;
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0.32s, 0.32s, 0.32s, 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+    .nas-bulk-panel,
+    .nas-select-all {
+        transition: none;
+    }
 }
 .nas-bookings-panel input[type="checkbox"],
 .nas-bulk-panel input[type="checkbox"] {
@@ -4720,8 +4764,19 @@ td.status-cell {
     color: var(--muted);
     font-size: 10px;
 }
+.nas-bulk-cancel {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
 .nas-bulk-delete {
+    margin-left: auto;
+    flex-shrink: 0;
     min-height: 34px;
+    white-space: nowrap;
     padding: 0 11px;
     border: 1px solid #e5c4c6;
     border-radius: 7px;
@@ -4734,9 +4789,45 @@ td.status-cell {
     cursor: not-allowed;
     opacity: 0.48;
 }
+.nas-bookings-panel th:first-child,
+.nas-booking-select-cell {
+    width: 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    transition:
+        width 0.18s ease,
+        padding 0.18s ease;
+}
+.nas-bookings-panel.is-selecting-invalid th:first-child,
+.nas-bookings-panel.is-selecting-invalid .nas-booking-select-cell {
+    width: 31px;
+    padding-left: 8px;
+    padding-right: 8px;
+}
+.nas-bookings-panel input.nas-booking-select-checkbox {
+    width: 0;
+    min-width: 0;
+    opacity: 0;
+    transform: translateX(-12px);
+    visibility: hidden;
+    transition:
+        width 0.18s ease,
+        opacity 0.18s ease,
+        transform 0.18s ease,
+        visibility 0s linear 0.18s;
+}
+.nas-bookings-panel.is-selecting-invalid input.nas-booking-select-checkbox {
+    width: 15px;
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0s;
+}
 .instructor-booking-details-topbar {
     justify-content: flex-start;
     border-bottom: 0;
+    padding-inline: 24px;
 }
 .instructor-dashboard .nas-recent-list {
     max-height: 520px;

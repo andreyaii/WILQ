@@ -32,7 +32,7 @@ function InstructorBookingDetails({
             onClick={onClose}
         >
             <div
-                className="nas-review-modal"
+                className="nas-review-modal instructor-booking-details-modal"
                 onClick={(event) => event.stopPropagation()}
             >
                 <div className="nas-review-topbar instructor-booking-details-topbar">
