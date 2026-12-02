@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import BookingStepper from "../../components/BookingStepper.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { getStudentSlots } from "../../api/booking";
 import {
     type ConsultationSlot,
     formatDate,
@@ -10,88 +11,173 @@ import {
 } from "../../context/StudentDataContext.tsx";
 import { isBookingDraft } from "./bookingWorkflow.ts";
 
-function slotHasPassed(slot: ConsultationSlot) {
-    return (
-        new Date(slot.date + "T" + slot.startTime + ":00").getTime() <=
-        Date.now()
-    );
+import BookingSummaryModal from "../../components/BookingSummaryModal.tsx";
+
+import {
+    addCalendarDays,
+    availableSlotIds,
+    isActiveBooking,
+    manilaDateKey,
+    slotHasPassed,
+    verifyStudentSlot,
+    weekStart,
+} from "../../components/slotAvailability.ts";
+
+const RANGE_SIZE = 8;
+const PERIODS = [
+    { label: "Morning", from: "00:00", to: "12:00" },
+    { label: "Afternoon", from: "12:00", to: "18:00" },
+    { label: "Evening", from: "18:00", to: "24:00" },
+] as const;
+
+function dateLabel(date: string) {
+    const value = new Date(`${date}T00:00:00`);
+    return {
+        weekday: value.toLocaleDateString("en-PH", { weekday: "short" }),
+        day: value.getDate(),
+        month: value.toLocaleDateString("en-PH", { month: "short" }),
+    };
 }
 
 export default function Slots() {
     const navigate = useNavigate();
     const location = useLocation();
     const {
-        slots,
-        bookings,
-        selectedSlotId,
-        setSelectedSlotId,
-        getRemainingSeats,
-        getSlot,
-        profile,
+        slots, bookings, selectedSlotId, setSelectedSlotId, getRemainingSeats,
+        getSlot, refresh, isLoading, loadError,
     } = useStudentData();
-    const bookingDraft = isBookingDraft(location.state)
-        ? location.state
-        : undefined;
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayKey =
-        today.getFullYear() +
-        "-" +
-        String(today.getMonth() + 1).padStart(2, "0") +
-        "-" +
-        String(today.getDate()).padStart(2, "0");
-
-    const dates = Array.from(
-        new Set(
-            slots
-                .filter((slot) => slot.date >= todayKey)
-                .map((slot) => slot.date),
-        ),
-    ).slice(0, 6);
-    const [selectedDate, setSelectedDate] = useState(dates[0] ?? "");
+    const bookingDraft = isBookingDraft(location.state) ? location.state : undefined;
+    const selectedSlot = selectedSlotId ? getSlot(selectedSlotId) : undefined;
+    const [now, setNow] = useState(Date.now);
+    const todayKey = manilaDateKey(now);
+    const firstRange = weekStart(todayKey);
+    const [rangeStart, setRangeStart] = useState(() => {
+        const first = weekStart(manilaDateKey());
+        if (!selectedSlot || selectedSlot.date < first) return first;
+        const difference = (Date.parse(selectedSlot.date) - Date.parse(first)) / 86_400_000;
+        return addCalendarDays(first, Math.floor(difference / RANGE_SIZE) * RANGE_SIZE);
+    });
+    const [requestedDate, setRequestedDate] = useState(selectedSlot?.date ?? "");
+    const [serverIds, setServerIds] = useState<Set<string> | null>(null);
+    const [reload, setReload] = useState(0);
+    const [scheduleError, setScheduleError] = useState("");
+    const [scheduleLoading, setScheduleLoading] = useState(true);
+    const [modalOpen, setModalOpen] = useState(false);
+    const [modalSlot, setModalSlot] = useState<ConsultationSlot>();
+    const [checking, setChecking] = useState(false);
+    const [selectionError, setSelectionError] = useState("");
+    const requestVersion = useRef(0);
+    const checkingRef = useRef(false);
+    const dates = Array.from({ length: RANGE_SIZE }, (_, index) => addCalendarDays(rangeStart, index));
 
     useEffect(() => {
-        if (!dates.includes(selectedDate)) {
-            setSelectedDate(dates[0] ?? "");
-        }
-    }, [selectedDate, dates]);
+        const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+        return () => window.clearInterval(timer);
+    }, []);
 
-    const selectedSlot = selectedSlotId ? getSlot(selectedSlotId) : undefined;
-    const activeBooking = bookings.find(
-        (booking) =>
-            (booking.status === "Pending" ||
-                booking.status === "Approved" ||
-                (booking.status === "Rejected" &&
-                    Boolean(booking.reviewResult))) &&
-            (booking.groupCode
-                ? booking.groupCode === profile.groupCode
-                : booking.groupName === profile.groupName),
-    );
-    const slotsForDate = slots.filter(
-        (slot) =>
-            slot.date === selectedDate &&
-            !slotHasPassed(slot) &&
-            getRemainingSeats(slot) > 0,
-    );
+    useEffect(() => {
+        let cancelled = false;
+        setScheduleLoading(true);
+        setScheduleError("");
+        // The context merges historical booking slots; the student endpoint
+        // provides the authoritative set of currently open slot IDs.
+        void Promise.all([getStudentSlots(), refresh()])
+            .then(([freshSlots]) => {
+                if (!cancelled) setServerIds(availableSlotIds(freshSlots));
+            })
+            .catch((error: unknown) => {
+                console.error("Consultation schedule error:", error);
 
-    const dateSlots = slots
-        .filter((slot) => slot.date === selectedDate)
+                if (!cancelled) {
+                    setServerIds(null);
+                    setScheduleError(
+                        error instanceof Error
+                            ? error.message
+                            : "Could not refresh the consultation schedule."
+                    );
+                }
+            })
+            .finally(() => { if (!cancelled) setScheduleLoading(false); });
+        return () => { cancelled = true; };
+    }, [refresh, reload]);
+
+    useEffect(() => () => { requestVersion.current += 1; }, []);
+
+    // The student endpoint returns only the authenticated group’s bookings.
+    const activeBooking = bookings.find(isActiveBooking);
+    const loading = scheduleLoading || isLoading;
+    const unavailable = Boolean(scheduleError || loadError);
+    const canPick = (slot: ConsultationSlot, time = now) =>
+        serverIds?.has(slot.id) === true && slot.isOpen !== false &&
+        !slotHasPassed(slot, time) && getRemainingSeats(slot) > 0;
+    const availableDates = new Set(slots.filter((slot) => canPick(slot)).map((slot) => slot.date));
+    const dateIsAvailable = (date: string) => date >= todayKey && availableDates.has(date);
+    const selectedDate = dates.includes(requestedDate) && dateIsAvailable(requestedDate)
+        ? requestedDate : dates.find(dateIsAvailable) ?? "";
+    const dateSlots = slots.filter((slot) => slot.date === selectedDate)
         .sort((a, b) => a.startTime.localeCompare(b.startTime));
-    const morningSlots = dateSlots.filter((slot) => slot.startTime < "12:00");
-    const afternoonSlots = dateSlots.filter(
-        (slot) => slot.startTime >= "12:00",
-    );
 
-    const dateLabel = (date: string) => ({
-        weekday: new Date(date + "T00:00:00").toLocaleDateString("en-PH", {
-            weekday: "short",
-        }),
-        day: new Date(date + "T00:00:00").getDate(),
-        month: new Date(date + "T00:00:00").toLocaleDateString("en-PH", {
-            month: "short",
-        }),
-    });
+    const clearSelection = () => {
+        requestVersion.current += 1;
+        checkingRef.current = false;
+        setChecking(false);
+        setModalOpen(false);
+        setSelectedSlotId(null);
+        setSelectionError("");
+    };
+
+    const changeRange = (direction: number) => {
+        clearSelection();
+        setRequestedDate("");
+        setRangeStart((current) => addCalendarDays(current, direction * RANGE_SIZE));
+    };
+
+    const selectSlot = (slot: ConsultationSlot) => {
+        if (loading || unavailable || activeBooking || !canPick(slot, Date.now())) return;
+        if (modalOpen && selectedSlotId === slot.id) { clearSelection(); return; }
+        if (modalOpen) return;
+        setSelectionError("");
+        setSelectedSlotId(slot.id);
+        setModalSlot(slot);
+        setModalOpen(true);
+    };
+
+    const continueToBooking = async () => {
+        if (checkingRef.current) return;
+        const slot = selectedSlotId ? getSlot(selectedSlotId) : undefined;
+        if (!slot || loading || unavailable || activeBooking || !canPick(slot, Date.now())) {
+            setSelectionError("This slot cannot be booked. Please refresh the schedule or choose another time.");
+            return;
+        }
+        const version = ++requestVersion.current;
+        checkingRef.current = true;
+        setChecking(true);
+        setSelectionError("");
+        try {
+            const result = await verifyStudentSlot(slot.id);
+            if (version !== requestVersion.current) return;
+            setServerIds(result.ids);
+            if (result.error || slotHasPassed(slot)) {
+                setSelectionError(result.error || "This consultation time has already passed.");
+                // Keep the dialog open so the student can read the error.
+                void refresh().catch(() => undefined);
+                return;
+            }
+            setModalOpen(false);
+            navigate("/student/booking-confirmation", { state: bookingDraft });
+        } catch {
+            if (version === requestVersion.current) setSelectionError("Could not verify availability. Please try again.");
+        } finally {
+            if (version === requestVersion.current) {
+                checkingRef.current = false;
+                setChecking(false);
+            }
+        }
+    };
+
+    const continueDisabled = loading || unavailable || Boolean(activeBooking) ||
+        !selectedSlot || !canPick(selectedSlot);
+    const retrySchedule = () => { clearSelection(); setReload((value) => value + 1); };
 
     return (
         <main className="student-page">
@@ -99,361 +185,121 @@ export default function Slots() {
                 <div>
                     <span className="eyebrow">Consultation schedule</span>
                     <h1>Available slots</h1>
-                    <p>
-                        Choose a date and time for your group’s next
-                        consultation.
-                    </p>
+                    <p>Choose a date and time for your group’s next consultation.</p>
                 </div>
-                <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() => navigate("/student/bookings")}
-                >
-                    <Icon name="file" size={17} />
-                    My bookings
+                <button className="secondary-button" type="button" onClick={() => navigate("/student/bookings")}>
+                    <Icon name="file" size={17} /> My bookings
                 </button>
             </div>
-
             <BookingStepper currentStep={1} />
 
-            <div className="notice-banner">
-                <Icon name="info" size={17} />
-                <span>
-                    Consultation Guidelines: Please book at least 24 hours in
-                    advance and arrive at the WIL office 5 minutes before your
-                    scheduled slot with your capstone materials ready.
-                </span>
-            </div>
+            <section className="panel slot-picker min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-lg font-bold">
+                        Select a date
+                    </h2>
 
-            <div className="slots-layout">
-                <section className="panel slot-picker">
-                    <div className="slot-toolbar">
-                        <div>
-                            <h2>Select a date</h2>
-                        </div>
-                        <div className="legend">
-                            <span>
-                                <i className="available" /> Available
-                            </span>
-                            <span>
-                                <i /> Unavailable
-                            </span>
-                        </div>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={retrySchedule}
+                            disabled={loading || checking}
+                        >
+                            Refresh
+                        </button>
+
+                        <button
+                            type="button"
+                            className="icon-button disabled:opacity-40"
+                            aria-label="Previous eight days"
+                            disabled={rangeStart <= firstRange || checking}
+                            onClick={() => changeRange(-1)}
+                        >
+            <span className="rotate-180">
+                <Icon name="chevron" size={17} />
+            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Next eight days"
+                            disabled={checking}
+                            onClick={() => changeRange(1)}
+                        >
+                            <Icon name="chevron" size={17} />
+                        </button>
                     </div>
-
-                    {dates.length > 0 ? (
-                        <div className="date-row" aria-label="Available dates">
-                            {dates.map((date) => {
-                                const label = dateLabel(date);
-                                const hasAvailability = slots.some(
-                                    (slot) =>
-                                        slot.date === date &&
-                                        !slotHasPassed(slot) &&
-                                        getRemainingSeats(slot) > 0,
-                                );
-                                return (
-                                    <button
-                                        type="button"
-                                        key={date}
-                                        className={
-                                            selectedDate === date
-                                                ? "selected"
-                                                : ""
-                                        }
-                                        disabled={!hasAvailability}
-                                        aria-pressed={selectedDate === date}
-                                        onClick={() => {
-                                            setSelectedDate(date);
-                                            if (
-                                                selectedSlot &&
-                                                selectedSlot.date !== date
-                                            ) {
-                                                setSelectedSlotId(null);
-                                            }
-                                        }}
-                                    >
-                                        <span>{label.weekday}</span>
-                                        <strong>{label.day}</strong>
-                                        <small>{label.month}</small>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <div className="empty-state compact-empty">
-                            <div className="empty-state-icon">
-                                <Icon name="calendar" size={22} />
-                            </div>
-                            <h3>No future slots listed</h3>
-                            <p>
-                                Check support details for guidance while the
-                                consultation schedule is being updated.
-                            </p>
-                            <button
-                                className="secondary-button"
-                                type="button"
-                                onClick={() => navigate("/student/support")}
-                            >
-                                View support details
+                </div>
+                <div className="my-4 grid grid-cols-4 gap-2 lg:grid-cols-8" aria-label="Consultation dates">
+                    {dates.map((date) => {
+                        const label = dateLabel(date);
+                        const enabled = !loading && !unavailable && dateIsAvailable(date);
+                        const selected = enabled && date === selectedDate;
+                        const reason = date < todayKey ? "Past date" : loading ? "Checking availability" : unavailable ? "Schedule unavailable" : "No available consultation times";
+                        return (
+                            <button key={date} type="button" disabled={!enabled || checking} aria-pressed={selected}
+                                    aria-label={`${formatDate(date, { weekday: "long" })}${enabled ? "" : `, ${reason}`}`}
+                                    title={enabled ? undefined : reason}
+                                    onClick={() => { if (selectedSlot?.date !== date) clearSelection(); setRequestedDate(date); }}
+                                    className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border py-3 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-[var(--navy)] ${selected ? "border-[var(--mustard)] bg-[var(--mustard)] text-[var(--navy)] shadow-sm" : enabled ? "border-[var(--line)] bg-white text-[var(--navy)] hover:border-[var(--mustard)]" : "cursor-not-allowed border-[var(--line)] bg-slate-50 text-slate-500"}`}>
+                                <span>{label.weekday}</span><strong className="text-lg leading-none">{label.day}</strong><small className="text-xs">{label.month}</small>
                             </button>
-                        </div>
-                    )}
+                        );
+                    })}
+                </div>
 
-                    <div className="availability-heading">
-                        <div>
-                            <span className="eyebrow">Step 2 of 2</span>
-                            <h2>
-                                {selectedDate
-                                    ? formatDate(selectedDate)
-                                    : "Select a date first"}
-                            </h2>
-                        </div>
+                {loading && <p role="status" className="my-3 text-sm text-[var(--muted)]">Loading consultation schedule…</p>}
+                {unavailable && <p role="alert" className="my-3 text-sm text-[var(--red)]">{scheduleError || loadError}</p>}
+                {!loading && !unavailable && !selectedDate && <div className="inline-empty"><Icon name="info" size={17} /><span>No available consultation dates in this range. Try the next eight days or <button type="button" className="text-button" onClick={() => navigate("/student/support")}>view support details.</button></span></div>}
+                <div className="availability-heading">
+                    <div>
+        <span className="eyebrow">
+            {selectedDate
+                ? formatDate(selectedDate)
+                : "No date selected"}
+        </span>
+
+                        <h2>Select a consultation time</h2>
                     </div>
-
-                    {activeBooking && (
-                        <div className="inline-empty active-booking-notice">
-                            <Icon name="info" size={17} />
-                            <span>
-                                Your group already has an active booking (
-                                {activeBooking.reference}). Review it before
-                                making another booking.
-                                <button
-                                    className="text-button"
-                                    type="button"
-                                    onClick={() =>
-                                        navigate(
-                                            "/student/bookings/" +
-                                                activeBooking.reference,
-                                        )
-                                    }
-                                >
-                                    View current booking{" "}
-                                    <Icon name="arrow" size={14} />
-                                </button>
-                            </span>
-                        </div>
-                    )}
-
-                    {slotsForDate.length > 0 ? (
-                        <div className="slot-columns">
-                            <div className="slot-column">
-                                <div className="slot-column-header">
-                                    Morning
-                                </div>
-                                <div className="slot-vertical-list">
-                                    {morningSlots.map((slot) => {
-                                        const remaining =
-                                            getRemainingSeats(slot);
-                                        const disabled =
-                                            remaining < 1 ||
-                                            slotHasPassed(slot) ||
-                                            Boolean(activeBooking);
+                </div>
+                {activeBooking && (
+                    <div className="inline-empty active-booking-notice">
+                        <Icon name="info" size={17} />
+                        <span>Your group already has an active booking ({activeBooking.reference}). Review it before making another booking. <button className="text-button" type="button" onClick={() => navigate("/student/bookings/" + encodeURIComponent(activeBooking.reference))}>View current booking <Icon name="arrow" size={14} /></button></span>
+                    </div>
+                )}
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                    {PERIODS.map((period) => {
+                        const periodSlots = dateSlots.filter((slot) => slot.startTime >= period.from && slot.startTime < period.to);
+                        return (
+                            <section key={period.label} className="min-w-0" aria-label={`${period.label} consultation times`}>
+                                <h3 className="slot-column-header">{period.label}</h3>
+                                <div className="slot-vertical-list h-64 overflow-y-auto overscroll-contain pr-1" tabIndex={0} aria-label={`${period.label} time list`}>
+                                    {periodSlots.length ? periodSlots.map((slot) => {
+                                        const selected = selectedSlotId === slot.id;
+                                        const expired = slotHasPassed(slot, now);
+                                        const eligible = canPick(slot);
+                                        const locked = modalOpen && !selected;
+                                        const disabled = loading || unavailable || !eligible || Boolean(activeBooking) || locked || checking;
+                                        const reason = expired ? "Expired" : !eligible ? "Unavailable" : activeBooking ? "Active booking" : locked ? "Another time is selected" : loading || unavailable ? "Checking availability" : "";
                                         return (
-                                            <button
-                                                type="button"
-                                                key={slot.id}
-                                                className={
-                                                    selectedSlotId === slot.id
-                                                        ? "selected"
-                                                        : ""
-                                                }
-                                                disabled={disabled}
-                                                aria-pressed={
-                                                    selectedSlotId === slot.id
-                                                }
-                                                onClick={() =>
-                                                    setSelectedSlotId(slot.id)
-                                                }
-                                            >
-                                                <Icon name="clock" size={16} />
-                                                <span className="slot-time-label">
-                                                    <strong>
-                                                        {formatTime(
-                                                            slot.startTime,
-                                                        )}
-                                                    </strong>
-                                                </span>
-                                                {selectedSlotId === slot.id && (
-                                                    <Icon
-                                                        name="check"
-                                                        size={16}
-                                                    />
-                                                )}
+                                            <button type="button" key={slot.id} className={`${selected && eligible ? "selected" : ""} shrink-0`} disabled={disabled} aria-pressed={selected && eligible} title={reason || undefined} onClick={() => selectSlot(slot)}>
+                                                <Icon name="clock" size={16} /><span className="slot-time-label"><strong>{formatTime(slot.startTime)}</strong>{reason && <small>{reason}</small>}</span>
+                                                {selected && eligible && <Icon name="check" size={16} />}
                                             </button>
                                         );
-                                    })}
+                                    }) : <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-center text-xs text-[var(--muted)]">{loading ? "Checking schedule…" : `No ${period.label.toLowerCase()} consultation times available.`}</p>}
+                                    {periodSlots.length > 0 && !periodSlots.some((slot) => canPick(slot)) && <p className="p-2 text-xs text-[var(--muted)]">No available times remain in this period.</p>}
                                 </div>
-                            </div>
-                            <div className="slot-column">
-                                <div className="slot-column-header">
-                                    Afternoon
-                                </div>
-                                <div className="slot-vertical-list">
-                                    {afternoonSlots.map((slot) => {
-                                        const remaining =
-                                            getRemainingSeats(slot);
-                                        const disabled =
-                                            remaining < 1 ||
-                                            slotHasPassed(slot) ||
-                                            Boolean(activeBooking);
-                                        return (
-                                            <button
-                                                type="button"
-                                                key={slot.id}
-                                                className={
-                                                    selectedSlotId === slot.id
-                                                        ? "selected"
-                                                        : ""
-                                                }
-                                                disabled={disabled}
-                                                aria-pressed={
-                                                    selectedSlotId === slot.id
-                                                }
-                                                onClick={() =>
-                                                    setSelectedSlotId(slot.id)
-                                                }
-                                            >
-                                                <Icon name="clock" size={16} />
-                                                <span className="slot-time-label">
-                                                    <strong>
-                                                        {formatTime(
-                                                            slot.startTime,
-                                                        )}
-                                                    </strong>
-                                                </span>
-                                                {selectedSlotId === slot.id && (
-                                                    <Icon
-                                                        name="check"
-                                                        size={16}
-                                                    />
-                                                )}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="inline-empty">
-                            <Icon name="info" size={17} />
-                            <span>
-                                No open times remain on this date. Please choose
-                                another date.
-                            </span>
-                        </div>
-                    )}
-
-                    <div className="availability-note">
-                        <Icon name="info" size={16} />
-                        <span>
-                            Bookings are reserved as pending until reviewed.
-                            Please double-check the date and time before
-                            continuing.
-                        </span>
-                    </div>
-                </section>
-
-                <aside className="panel selection-card">
-                    <span className="eyebrow">Booking summary</span>
-                    <h2>Your selected slot</h2>
-                    {selectedSlot ? (
-                        <>
-                            <div className="summary-calendar">
-                                <div>
-                                    <span>
-                                        {new Date(
-                                            selectedSlot.date + "T00:00:00",
-                                        )
-                                            .toLocaleDateString("en-PH", {
-                                                month: "short",
-                                            })
-                                            .toUpperCase()}
-                                    </span>
-                                    <strong>
-                                        {new Date(
-                                            selectedSlot.date + "T00:00:00",
-                                        ).getDate()}
-                                    </strong>
-                                </div>
-                                <p>
-                                    <strong>{selectedSlot.topic}</strong>
-                                    <span>
-                                        {formatDate(selectedSlot.date, {
-                                            weekday: "long",
-                                            year: undefined,
-                                        })}
-                                    </span>
-                                </p>
-                            </div>
-                            <div className="summary-list">
-                                <div>
-                                    <Icon name="clock" size={17} />
-                                    <span>
-                                        Time
-                                        <strong>
-                                            {formatTime(selectedSlot.startTime)}{" "}
-                                            – {formatTime(selectedSlot.endTime)}
-                                        </strong>
-                                    </span>
-                                </div>
-                                <div>
-                                    <Icon name="user" size={17} />
-                                    <span>
-                                        Facilitator
-                                        <strong>
-                                            {selectedSlot.instructor}
-                                        </strong>
-                                    </span>
-                                </div>
-                                <div>
-                                    <Icon name="grid" size={17} />
-                                    <span>
-                                        Location
-                                        <strong>{selectedSlot.location}</strong>
-                                    </span>
-                                </div>
-                            </div>
-                            <button
-                                className="primary-button full"
-                                type="button"
-                                disabled={
-                                    getRemainingSeats(selectedSlot) < 1 ||
-                                    slotHasPassed(selectedSlot)
-                                }
-                                onClick={() =>
-                                    navigate("/student/booking-confirmation", {
-                                        state: bookingDraft,
-                                    })
-                                }
-                            >
-                                Continue to booking
-                                <Icon name="arrow" size={17} />
-                            </button>
-                            <p className="selection-footnote">
-                                Your slot is not reserved until you submit the
-                                booking.
-                            </p>
-                        </>
-                    ) : (
-                        <div className="summary-placeholder">
-                            <div className="empty-state-icon">
-                                <Icon name="calendar" size={22} />
-                            </div>
-                            <p>
-                                Pick an available time to review the details
-                                here.
-                            </p>
-                            <button
-                                className="secondary-button full"
-                                type="button"
-                                onClick={() => navigate("/student/bookings")}
-                            >
-                                View my bookings
-                            </button>
-                        </div>
-                    )}
-                </aside>
-            </div>
+                            </section>
+                        );
+                    })}
+                </div>
+                <div className="availability-note"><Icon name="info" size={16} /><span>Bookings are submitted for review. Please double-check the date and time before continuing.</span></div>
+            </section>D
+            <BookingSummaryModal slot={selectedSlot ?? modalSlot} open={modalOpen} busy={checking} disabled={continueDisabled} error={selectionError} onDismiss={clearSelection} onContinue={continueToBooking} />
         </main>
     );
 }
