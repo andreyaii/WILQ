@@ -18,6 +18,10 @@ import cit.appdev.wilq.auth.service.AuthService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
+import cit.appdev.wilq.account.dto.response.AccountResponse;
+import cit.appdev.wilq.auth.dto.request.RegisterRequest;
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/auth")
 @RequiredArgsConstructor
@@ -26,6 +30,14 @@ public class AuthController {
     private final AuthService authService;
     @Value("${app.cookie.secure}")
     private boolean secureCookie;
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AccountResponse register(
+            @Valid @RequestBody RegisterRequest request) {
+
+        return authService.register(request);
+    }
 
     @PostMapping("/login")
     public AuthResponse login(@jakarta.validation.Valid @RequestBody LoginRequest req, HttpServletResponse response) {

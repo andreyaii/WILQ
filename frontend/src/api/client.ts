@@ -1,11 +1,12 @@
+
 const BASE_URL = "http://localhost:8080/api";
 
-// Access token lives in memory only (never localStorage).
-// The refresh token is an HttpOnly cookie the browser manages for us.
+// Store the access token in memory.
 let accessToken: string | null = null;
 
 export const tokenStore = {
     get: () => accessToken,
+
     set: (token: string | null) => {
         accessToken = token;
     },
@@ -13,6 +14,7 @@ export const tokenStore = {
 
 export class ApiError extends Error {
     status: number;
+
     constructor(status: number, message: string) {
         super(message);
         this.name = "ApiError";
@@ -21,13 +23,17 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-    method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+    method?: "GET" | "POST" | "PUT" | "DELETE";
     body?: unknown;
-    /** Attach the access token. Default true; login/register pass false. */
     auth?: boolean;
 };
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+type ApiOptions = Pick<RequestOptions, "auth">;
+
+async function send(
+    path: string,
+    init: RequestInit,
+): Promise<Response> {
     try {
         return await fetch(`${BASE_URL}${path}`, {
             ...init,
@@ -45,12 +51,19 @@ function fallbackMessage(status: number): string {
     switch (status) {
         case 400:
             return "Invalid request. Please check your input.";
+
         case 401:
-            return "Invalid username or password.";
+            return "Authentication failed or session expired.";
+
         case 403:
             return "You do not have permission to perform this action.";
+
+        case 404:
+            return "The requested resource was not found.";
+
         case 409:
-            return "That username is already taken.";
+            return "The request conflicts with an existing record.";
+
         default:
             return status >= 500
                 ? "The server ran into a problem. Please try again shortly."
@@ -60,117 +73,155 @@ function fallbackMessage(status: number): string {
 
 async function toApiError(response: Response): Promise<ApiError> {
     let message = fallbackMessage(response.status);
+
     try {
         const body: unknown = await response.json();
+
         if (body && typeof body === "object") {
             const record = body as Record<string, unknown>;
-            const detail = record.message ?? record.detail; // Spring default / ProblemDetail
-            if (typeof detail === "string" && detail) message = detail;
+            const detail = record.message ?? record.detail;
+
+            if (typeof detail === "string" && detail) {
+                message = detail;
+            }
         }
     } catch {
-        // Non-JSON body — keep the fallback.
+        // Use the fallback message for non-JSON responses.
     }
+
     return new ApiError(response.status, message);
 }
 
-// Single-flight: parallel 401s share one refresh call, so the backend's
-// rotating refresh token is never consumed twice.
+// Prevent simultaneous refresh token requests.
 let refreshInFlight: Promise<string> | null = null;
 
 export function refreshAccessToken(): Promise<string> {
-    refreshInFlight ??= send("/auth/refresh", { method: "POST" })
+    refreshInFlight ??= send("/auth/refresh", {
+        method: "POST",
+    })
         .then(async (response) => {
-            if (!response.ok) throw await toApiError(response);
-            const data = (await response.json()) as { accessToken: string };
+            if (!response.ok) {
+                throw await toApiError(response);
+            }
+
+            const data = (await response.json()) as {
+                accessToken: string;
+            };
+
             tokenStore.set(data.accessToken);
+
             return data.accessToken;
         })
         .finally(() => {
             refreshInFlight = null;
         });
+
     return refreshInFlight;
 }
 
-export async function api<T>(
-    path: string,
+async function request<T>(
+    endpoint: string,
     options: RequestOptions = {},
 ): Promise<T> {
-    const { method = "GET", body, auth = true } = options;
-    const headers: Record<string, string> = {};
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    const token = auth ? tokenStore.get() : null;
-    if (token) headers.Authorization = `Bearer ${token}`;
+    const {
+        method = "GET",
+        body,
+        auth = true,
+    } = options;
 
-    const init: RequestInit = {
+    const headers: Record<string, string> = {};
+
+    if (body !== undefined) {
+        headers["Content-Type"] = "application/json";
+    }
+
+    const token = auth ? tokenStore.get() : null;
+
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    const config: RequestInit = {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined
+            ? undefined
+            : JSON.stringify(body),
     };
 
-    let response = await send(path, init);
+    let response = await send(endpoint, config);
 
-    // Token expired mid-session: refresh once and retry.
+    // Refresh an expired access token and retry once.
     if (response.status === 401 && token) {
         try {
-            const fresh = await refreshAccessToken();
-            response = await send(path, {
-                ...init,
-                headers: { ...headers, Authorization: `Bearer ${fresh}` },
+            const currentToken = tokenStore.get();
+
+            const freshToken =
+                currentToken && currentToken !== token
+                    ? currentToken
+                    : await refreshAccessToken();
+
+            response = await send(endpoint, {
+                ...config,
+                headers: {
+                    ...headers,
+                    Authorization: `Bearer ${freshToken}`,
+                },
             });
         } catch {
-            // Refresh failed — surface the original 401 below.
+            // Surface the original authentication error.
         }
     }
 
-    if (!response.ok) throw await toApiError(response);
-    if (response.status === 204) return undefined as T;
+    if (!response.ok) {
+        throw await toApiError(response);
+    }
+
+    if (response.status === 204) {
+        return undefined as T;
+    }
+
     return (await response.json()) as T;
 }
 
-// ------------------------------
-
-async function request(endpoint, options = {}) {
-    const url = `${BASE_URL}${endpoint}`;
-
-    const headers = {
-        "Content-Type": "application/json",
-        ...options.headers,
-    };
-
-    const config = {
-        ...options,
-        headers,
-    };
-
-    const response = await fetch(url, config);
-
-    // If the response is not OK, throw a normalized error
-    if (!response.ok) {
-        const errorBody = await response.json().catch(() => ({}));
-        throw new Error(
-            errorBody.message ||
-                `Request failed with status ${response.status}`,
-        );
-    }
-
-    return response.json();
-}
-
 export const api = {
-    get: (endpoint, options) =>
-        request(endpoint, { method: "GET", ...options }),
-    post: (endpoint, body, options) =>
-        request(endpoint, {
+    get: <T>(
+        endpoint: string,
+        options: ApiOptions = {},
+    ) =>
+        request<T>(endpoint, {
+            ...options,
+            method: "GET",
+        }),
+
+    post: <T>(
+        endpoint: string,
+        body?: unknown,
+        options: ApiOptions = {},
+    ) =>
+        request<T>(endpoint, {
+            ...options,
             method: "POST",
-            body: JSON.stringify(body),
-            ...options,
+            body,
         }),
-    put: (endpoint, body, options) =>
-        request(endpoint, {
+
+    put: <T>(
+        endpoint: string,
+        body: unknown,
+        options: ApiOptions = {},
+    ) =>
+        request<T>(endpoint, {
+            ...options,
             method: "PUT",
-            body: JSON.stringify(body),
-            ...options,
+            body,
         }),
-    delete: (endpoint, options) =>
-        request(endpoint, { method: "DELETE", ...options }),
+
+    delete: <T>(
+        endpoint: string,
+        options: ApiOptions = {},
+    ) =>
+        request<T>(endpoint, {
+            ...options,
+            method: "DELETE",
+        }),
 };

@@ -1,5 +1,10 @@
 import Routing from "./routing/Routing";
+import { AuthProvider } from "./context/AuthContext";
 
 export default function App() {
-    return <Routing />;
+    return (
+        <AuthProvider>
+            <Routing />
+        </AuthProvider>
+    );
 }

@@ -30,7 +30,10 @@ public class SecurityConfig {
                 .cors(org.springframework.security.config.Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
+                                "/api/auth/register",
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout",
                                 "/swagger-ui/**", "/swagger-ui.html",
                                 "/api/v3/api-docs/**", "/v3/api-docs/**")
                         .permitAll()

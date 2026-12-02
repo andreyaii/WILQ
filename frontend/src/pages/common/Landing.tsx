@@ -1,70 +1,11 @@
-import { type ReactNode, type SubmitEvent, useState } from "react";
-import { useStudentData } from "../../context/StudentDataContext.tsx";
 
-type LandingProps = {
-    onLogin: () => void;
-};
+import { type SubmitEvent, useState } from "react";
+import { register } from "../../api/auth";
+import { Icon } from "../../components/Icon";
+import { useAuth } from "../../context/AuthContext";
+import type { LandingProps } from "../../types/landing";
 
-function FieldIcon({ children }: { children: ReactNode }) {
-    return <span className="landing-field-icon">{children}</span>;
-}
-
-function UserIcon() {
-    return (
-        <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            aria-hidden="true"
-        >
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21a8 8 0 0 1 16 0" />
-        </svg>
-    );
-}
-
-function UsersIcon() {
-    return (
-        <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-    );
-}
-
-function LockIcon() {
-    return (
-        <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            aria-hidden="true"
-        >
-            <rect x="4" y="10" width="16" height="11" rx="2" />
-            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-        </svg>
-    );
-}
+type AuthMode = "login" | "signup";
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
     return (
@@ -86,94 +27,87 @@ function EyeIcon({ hidden }: { hidden: boolean }) {
     );
 }
 
-function ArrowIcon() {
-    return (
-        <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            <path d="M5 12h14M13 6l6 6-6 6" />
-        </svg>
-    );
-}
-
 export default function Landing({ onLogin }: LandingProps) {
-    const { login, register, requestPasswordReset } = useStudentData();
-    const [mode, setMode] = useState<"login" | "signup" | "forgot-password">(
-        "login",
-    );
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const { login, isInitializing } = useAuth();
 
-    // Form fields
+    const [mode, setMode] = useState<AuthMode>("login");
+
+    const [groupName, setGroupName] = useState("");
+    const [projectType, setProjectType] = useState("");
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
-    const [groupName, setGroupName] = useState("");
-    const [forgotIdentifier, setForgotIdentifier] = useState("");
 
-    // Feedback
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+    const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
-    const [forgotSuccess, setForgotSuccess] = useState("");
-    const [signupSuccess, setSignupSuccess] = useState("");
+    const [success, setSuccess] = useState("");
 
-    const switchMode = (newMode: "login" | "signup" | "forgot-password") => {
+    const isSignup = mode === "signup";
+    const isBusy = isLoading || isInitializing;
+
+    const switchMode = (newMode: AuthMode) => {
         setMode(newMode);
         setError("");
-        setForgotSuccess("");
-        setSignupSuccess("");
+        setSuccess("");
+        setPassword("");
+        setConfirmPassword("");
+        setShowPassword(false);
+        setShowConfirmPassword(false);
     };
 
-    const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    const submit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
+
+        if (isBusy) {
+            return;
+        }
+
         setError("");
+        setSuccess("");
 
-        if (mode === "login") {
-            const result = login(username, password);
-            if (result.success) {
-                onLogin();
-            } else {
-                setError(result.error || "Failed to log in.");
-            }
-        } else if (mode === "signup") {
-            if (password !== confirmPassword) {
-                setError(
-                    "Passwords do not match. Please verify both password fields.",
-                );
-                return;
-            }
+        if (isSignup && password !== confirmPassword) {
+            setError("Passwords do not match.");
+            return;
+        }
 
-            const result = register({
-                username,
-                password,
-                groupName,
-            });
+        setIsLoading(true);
 
-            if (result.success) {
-                setSignupSuccess(
+        try {
+            if (isSignup) {
+                await register({
+                    groupName: groupName.trim(),
+                    projectType: projectType.trim(),
+                    username: username.trim(),
+                    password,
+                });
+
+                switchMode("login");
+
+                setGroupName("");
+                setProjectType("");
+
+                setSuccess(
                     "Account created successfully! Please log in to continue.",
                 );
-                setMode("login");
-                setPassword("");
-                setConfirmPassword("");
-                setError("");
             } else {
-                setError(result.error || "Registration failed.");
+                const account = await login({
+                    username: username.trim(),
+                    password,
+                });
+
+                onLogin(account.role);
             }
-        } else if (mode === "forgot-password") {
-            if (!forgotIdentifier.trim()) {
-                setError("Please enter your registered username or email.");
-                return;
-            }
-            const result = requestPasswordReset(forgotIdentifier);
-            setForgotSuccess(result.message);
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again.",
+            );
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -189,39 +123,40 @@ export default function Landing({ onLogin }: LandingProps) {
                         src="/WILQ-Logo-Square.svg"
                         alt="WILQ"
                     />
+
                     <h1 id="login-heading">
-                        {mode === "login"
-                            ? "Log in to your account"
-                            : mode === "signup"
-                              ? "Create your account"
-                              : "Reset your password"}
+                        {isSignup
+                            ? "Create your account"
+                            : "Log in to your account"}
                     </h1>
+
                     <p>
-                        {mode === "login"
-                            ? "Welcome back. Enter your group credentials to manage consultations and queue updates."
-                            : mode === "signup"
-                              ? "Create your studentgroup group account to begin managing consultation bookings."
-                              : "Enter your registered username or email address and we will help you recover access."}
+                        {isSignup
+                            ? "Create your student group account to begin managing consultation bookings."
+                            : "Welcome back. Enter your credentials to access your WILQ account."}
                     </p>
 
-                    {mode !== "forgot-password" && (
-                        <div className="landing-context-bar">
-                            <button
-                                type="button"
-                                className={mode === "signup" ? "active" : ""}
-                                onClick={() => switchMode("signup")}
-                            >
-                                Sign up
-                            </button>
-                            <button
-                                type="button"
-                                className={mode === "login" ? "active" : ""}
-                                onClick={() => switchMode("login")}
-                            >
-                                Log in
-                            </button>
-                        </div>
-                    )}
+                    <div className="landing-context-bar">
+                        <button
+                            type="button"
+                            className={isSignup ? "active" : ""}
+                            onClick={() => switchMode("signup")}
+                            aria-pressed={isSignup}
+                            disabled={isBusy}
+                        >
+                            Sign up
+                        </button>
+
+                        <button
+                            type="button"
+                            className={!isSignup ? "active" : ""}
+                            onClick={() => switchMode("login")}
+                            aria-pressed={!isSignup}
+                            disabled={isBusy}
+                        >
+                            Log in
+                        </button>
+                    </div>
 
                     {error && (
                         <div
@@ -232,258 +167,217 @@ export default function Landing({ onLogin }: LandingProps) {
                         </div>
                     )}
 
-                    {signupSuccess && mode === "login" && (
+                    {success && (
                         <div
                             className="landing-alert landing-alert-success"
                             role="status"
                         >
-                            <span>{signupSuccess}</span>
+                            <span>{success}</span>
                         </div>
                     )}
 
-                    {forgotSuccess && mode === "forgot-password" ? (
-                        <div
-                            className="landing-alert landing-alert-success"
-                            role="status"
-                        >
-                            <p>{forgotSuccess}</p>
+                    <form
+                        onSubmit={submit}
+                        aria-busy={isBusy}
+                    >
+                        {isSignup && (
+                            <>
+                                <label htmlFor="landing-groupname">
+                                    Group name *
+                                </label>
+
+                                <div className="landing-input">
+                                    <span className="landing-field-icon">
+                                        <Icon name="users" size={18} />
+                                    </span>
+
+                                    <input
+                                        id="landing-groupname"
+                                        name="groupName"
+                                        value={groupName}
+                                        onChange={(event) =>
+                                            setGroupName(event.target.value)
+                                        }
+                                        placeholder="e.g. Group Alpha"
+                                        maxLength={150}
+                                        disabled={isBusy}
+                                        required
+                                    />
+                                </div>
+
+                                <label htmlFor="landing-project-type">
+                                    Project type *
+                                </label>
+
+                                <div className="landing-input">
+                                    <span className="landing-field-icon">
+                                        <Icon name="file" size={18} />
+                                    </span>
+
+                                    <input
+                                        id="landing-project-type"
+                                        name="projectType"
+                                        value={projectType}
+                                        onChange={(event) =>
+                                            setProjectType(event.target.value)
+                                        }
+                                        placeholder="e.g. Capstone"
+                                        maxLength={100}
+                                        disabled={isBusy}
+                                        required
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        <label htmlFor="landing-username">
+                            Username *
+                        </label>
+
+                        <div className="landing-input">
+                            <span className="landing-field-icon">
+                                <Icon name="user" size={18} />
+                            </span>
+
+                            <input
+                                id="landing-username"
+                                name="username"
+                                autoComplete="username"
+                                value={username}
+                                onChange={(event) =>
+                                    setUsername(event.target.value)
+                                }
+                                placeholder="Enter your username"
+                                maxLength={isSignup ? 100 : undefined}
+                                disabled={isBusy}
+                                required
+                            />
+                        </div>
+
+                        <label htmlFor="landing-password">
+                            Password *
+                        </label>
+
+                        <div className="landing-input">
+                            <span className="landing-field-icon">
+                                <Icon name="lock" size={18} />
+                            </span>
+
+                            <input
+                                id="landing-password"
+                                name="password"
+                                type={showPassword ? "text" : "password"}
+                                autoComplete={
+                                    isSignup
+                                        ? "new-password"
+                                        : "current-password"
+                                }
+                                value={password}
+                                onChange={(event) =>
+                                    setPassword(event.target.value)
+                                }
+                                placeholder={
+                                    isSignup
+                                        ? "At least 8 characters"
+                                        : "Enter your password"
+                                }
+                                minLength={isSignup ? 8 : undefined}
+                                maxLength={isSignup ? 72 : undefined}
+                                disabled={isBusy}
+                                required
+                            />
+
                             <button
                                 type="button"
-                                className="landing-alert-action"
-                                onClick={() => switchMode("login")}
+                                className="landing-password-toggle"
+                                onClick={() =>
+                                    setShowPassword(!showPassword)
+                                }
+                                aria-label={
+                                    showPassword
+                                        ? "Hide password"
+                                        : "Show password"
+                                }
                             >
-                                Return to log in
+                                <EyeIcon hidden={showPassword} />
                             </button>
                         </div>
-                    ) : (
-                        <form onSubmit={submit}>
-                            {mode === "signup" && (
-                                <>
-                                    <label htmlFor="landing-groupname">
-                                        Group name *
-                                    </label>
-                                    <div className="landing-input">
-                                        <FieldIcon>
-                                            <UsersIcon />
-                                        </FieldIcon>
-                                        <input
-                                            id="landing-groupname"
-                                            name="groupname"
-                                            value={groupName}
-                                            onChange={(e) =>
-                                                setGroupName(e.target.value)
-                                            }
-                                            placeholder="e.g. Group Alpha"
-                                            required
-                                        />
-                                    </div>
-                                </>
-                            )}
 
-                            {mode !== "forgot-password" ? (
-                                <>
-                                    <label htmlFor="landing-username">
-                                        Username *
-                                    </label>
-                                    <div className="landing-input">
-                                        <FieldIcon>
-                                            <UserIcon />
-                                        </FieldIcon>
-                                        <input
-                                            id="landing-username"
-                                            name="username"
-                                            autoComplete="username"
-                                            value={username}
-                                            onChange={(e) =>
-                                                setUsername(e.target.value)
-                                            }
-                                            placeholder="Enter your username"
-                                            required
-                                        />
-                                    </div>
+                        {isSignup && (
+                            <>
+                                <label htmlFor="landing-confirm-password">
+                                    Confirm password *
+                                </label>
 
-                                    <label htmlFor="landing-password">
-                                        Password *
-                                    </label>
-                                    <div className="landing-input">
-                                        <FieldIcon>
-                                            <LockIcon />
-                                        </FieldIcon>
-                                        <input
-                                            id="landing-password"
-                                            name="password"
-                                            type={
-                                                showPassword
-                                                    ? "text"
-                                                    : "password"
-                                            }
-                                            autoComplete={
-                                                mode === "login"
-                                                    ? "current-password"
-                                                    : "new-password"
-                                            }
-                                            value={password}
-                                            onChange={(e) =>
-                                                setPassword(e.target.value)
-                                            }
-                                            placeholder={
-                                                mode === "login"
-                                                    ? "Enter your password"
-                                                    : "At least 6 characters"
-                                            }
-                                            required
-                                            minLength={
-                                                mode === "signup"
-                                                    ? 6
-                                                    : undefined
-                                            }
-                                        />
-                                        <button
-                                            type="button"
-                                            className="landing-password-toggle"
-                                            onClick={() =>
-                                                setShowPassword(!showPassword)
-                                            }
-                                            aria-label={
-                                                showPassword
-                                                    ? "Hide password"
-                                                    : "Show password"
-                                            }
-                                        >
-                                            <EyeIcon hidden={showPassword} />
-                                        </button>
-                                    </div>
+                                <div className="landing-input">
+                                    <span className="landing-field-icon">
+                                        <Icon name="lock" size={18} />
+                                    </span>
 
-                                    {mode === "signup" && (
-                                        <>
-                                            <label htmlFor="landing-confirm-password">
-                                                Confirm password *
-                                            </label>
-                                            <div className="landing-input">
-                                                <FieldIcon>
-                                                    <LockIcon />
-                                                </FieldIcon>
-                                                <input
-                                                    id="landing-confirm-password"
-                                                    name="confirm-password"
-                                                    type={
-                                                        showConfirmPassword
-                                                            ? "text"
-                                                            : "password"
-                                                    }
-                                                    autoComplete="new-password"
-                                                    value={confirmPassword}
-                                                    onChange={(e) =>
-                                                        setConfirmPassword(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="Confirm your password"
-                                                    required
-                                                />
-                                                <button
-                                                    type="button"
-                                                    className="landing-password-toggle"
-                                                    onClick={() =>
-                                                        setShowConfirmPassword(
-                                                            !showConfirmPassword,
-                                                        )
-                                                    }
-                                                    aria-label={
-                                                        showConfirmPassword
-                                                            ? "Hide password"
-                                                            : "Show password"
-                                                    }
-                                                >
-                                                    <EyeIcon
-                                                        hidden={
-                                                            showConfirmPassword
-                                                        }
-                                                    />
-                                                </button>
-                                            </div>
-                                        </>
-                                    )}
-
-                                    {mode === "login" && (
-                                        <div className="landing-options">
-                                            <label className="landing-checkbox">
-                                                <input
-                                                    type="checkbox"
-                                                    defaultChecked
-                                                />
-                                                <span>Remember me</span>
-                                            </label>
-                                            <button
-                                                type="button"
-                                                className="landing-link"
-                                                onClick={() =>
-                                                    switchMode(
-                                                        "forgot-password",
-                                                    )
-                                                }
-                                            >
-                                                Forgot password?
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    <button
-                                        className="landing-submit"
-                                        type="submit"
-                                    >
-                                        {mode === "login"
-                                            ? "Log in"
-                                            : "Create account"}
-                                        <ArrowIcon />
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    <label htmlFor="landing-forgot-id">
-                                        Username or Email *
-                                    </label>
-                                    <div className="landing-input">
-                                        <FieldIcon>
-                                            <UserIcon />
-                                        </FieldIcon>
-                                        <input
-                                            id="landing-forgot-id"
-                                            name="forgot-id"
-                                            value={forgotIdentifier}
-                                            onChange={(e) =>
-                                                setForgotIdentifier(
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="Enter your username or email"
-                                            required
-                                        />
-                                    </div>
-
-                                    <button
-                                        className="landing-submit"
-                                        type="submit"
-                                    >
-                                        Send reset instructions
-                                        <ArrowIcon />
-                                    </button>
+                                    <input
+                                        id="landing-confirm-password"
+                                        name="confirmPassword"
+                                        type={
+                                            showConfirmPassword
+                                                ? "text"
+                                                : "password"
+                                        }
+                                        autoComplete="new-password"
+                                        value={confirmPassword}
+                                        onChange={(event) =>
+                                            setConfirmPassword(
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="Confirm your password"
+                                        disabled={isBusy}
+                                        required
+                                    />
 
                                     <button
                                         type="button"
-                                        className="landing-back-link"
-                                        onClick={() => switchMode("login")}
+                                        className="landing-password-toggle"
+                                        onClick={() =>
+                                            setShowConfirmPassword(
+                                                !showConfirmPassword,
+                                            )
+                                        }
+                                        aria-label={
+                                            showConfirmPassword
+                                                ? "Hide confirmation password"
+                                                : "Show confirmation password"
+                                        }
                                     >
-                                        ← Back to log in
+                                        <EyeIcon
+                                            hidden={showConfirmPassword}
+                                        />
                                     </button>
-                                </>
-                            )}
-                        </form>
-                    )}
+                                </div>
+                            </>
+                        )}
+
+                        <button
+                            className="landing-submit"
+                            type="submit"
+                            disabled={isBusy}
+                        >
+                            {isInitializing
+                                ? "Checking session..."
+                                : isLoading
+                                    ? isSignup
+                                        ? "Creating account..."
+                                        : "Logging in..."
+                                    : isSignup
+                                        ? "Create account"
+                                        : "Log in"}
+
+                            <Icon name="arrow" size={18} />
+                        </button>
+                    </form>
 
                     <div className="landing-support">
-                        <span>Need help accessing your group account?</span>
-                        <button type="button">Contact the WIL office</button>
+                        <span>Need help accessing your account?</span>
+                        <strong>Contact the WIL office.</strong>
                     </div>
                 </section>
             </main>

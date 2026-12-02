@@ -1,3 +1,5 @@
+import type { RoleName } from "./account";
+
 export type LandingProps = {
-    onLogin: () => void;
+    onLogin: (role: RoleName) => void;
 };
