@@ -30,7 +30,14 @@ export default function BookingConfirmation({
         isLoading,
         loadError,
     } = useStudentData();
-    const slot = selectedSlotId ? getSlot(selectedSlotId) : undefined;
+    const routeSlotId =
+        location.state &&
+        typeof location.state === "object" &&
+        "slotId" in location.state &&
+        typeof location.state.slotId === "string"
+            ? location.state.slotId
+            : null;
+    const slot = getSlot(routeSlotId ?? selectedSlotId ?? "");
     const initialDraft = isBookingDraft(location.state)
         ? location.state
         : undefined;
@@ -73,7 +80,9 @@ export default function BookingConfirmation({
             return;
         }
         setError("");
-        navigate("/student/booking-confirmation/review", { state: draft });
+        navigate("/student/booking-confirmation/review", {
+            state: { ...draft, slotId: slot?.id },
+        });
     };
 
     const confirmBooking = async () => {
@@ -126,7 +135,7 @@ export default function BookingConfirmation({
         if (submittingRef.current) return;
         navigate(
             step === 1 ? "/student/slots" : "/student/booking-confirmation",
-            { state: draft },
+            { state: { ...draft, slotId: slot?.id } },
         );
     };
 

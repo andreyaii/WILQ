@@ -68,8 +68,8 @@ export const removeBooking = (id: number, reason: string) =>
         `/nas/bookings/${id}?reason=${encodeURIComponent(reason)}`,
     );
 
-export const reorderBookings = (sourceId: number, targetId: number) =>
-    api.post<ApiBooking[]>("/nas/bookings/reorder", { sourceId, targetId });
+export const swapBookingSlots = (sourceId: number, targetId: number) =>
+    api.post<ApiBooking[]>("/nas/bookings/swap", { sourceId, targetId });
 
 export const createSlot = (startTime: string, endTime: string) =>
     api.post<ApiSlot>("/instructor/slots", { startTime, endTime });

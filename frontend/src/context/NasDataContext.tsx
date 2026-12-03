@@ -24,6 +24,9 @@ export type NasBooking = {
     date: string;
     startTime: string;
     endTime: string;
+    scheduledDate: string;
+    scheduledStartTime: string;
+    scheduledEndTime: string;
     instructor: string;
     location: string;
     notes: string;
@@ -42,7 +45,7 @@ type Value = {
         reference: string,
         status: NasBookingStatus,
     ) => Promise<void>;
-    reorderBookings: (source: string, target: string) => Promise<void>;
+    swapBookingSlots: (source: string, target: string) => Promise<void>;
     deleteBooking: (reference: string) => Promise<void>;
     deleteBookings: (references: string[]) => Promise<void>;
 };
@@ -80,28 +83,46 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         updateBookingStatus,
         deleteBooking: removeBooking,
         deleteBookings: removeBookings,
-        reorderBookings,
+        swapBookingSlots,
     } = useStudentData();
 
     const value = useMemo<Value>(() => {
-        const sortedQueue = [...sourceBookings]
-            .filter(
-                (booking) =>
-                    booking.status === "Approved" &&
-                    booking.reviewResult === "VALID",
+        const slotsById = new Map(slots.map((slot) => [slot.id, slot]));
+        const queuedByInstructorAndDay = new Map<
+            string,
+            typeof sourceBookings
+        >();
+        for (const booking of sourceBookings) {
+            if (
+                booking.status !== "Approved" ||
+                booking.reviewResult !== "VALID"
             )
-            .sort(
-                (left, right) =>
-                    (left.queueOrder ?? Number.MAX_SAFE_INTEGER) -
-                        (right.queueOrder ?? Number.MAX_SAFE_INTEGER) ||
-                    left.createdAt.localeCompare(right.createdAt),
+                continue;
+            const slot = slotsById.get(booking.slotId);
+            if (!slot) continue;
+            const key = JSON.stringify([slot.instructor, slot.date]);
+            const rows = queuedByInstructorAndDay.get(key) ?? [];
+            rows.push(booking);
+            queuedByInstructorAndDay.set(key, rows);
+        }
+        const queuePosition = new Map<string, number>();
+        for (const rows of queuedByInstructorAndDay.values()) {
+            rows.sort((left, right) => {
+                const leftSlot = slotsById.get(left.slotId);
+                const rightSlot = slotsById.get(right.slotId);
+                return (
+                    (leftSlot?.startTime ?? "").localeCompare(
+                        rightSlot?.startTime ?? "",
+                    ) || left.reference.localeCompare(right.reference)
+                );
+            });
+            rows.forEach((booking, index) =>
+                queuePosition.set(booking.reference, index),
             );
-        const queuePosition = new Map(
-            sortedQueue.map((booking, index) => [booking.reference, index]),
-        );
+        }
 
         const bookings: NasBooking[] = sourceBookings.map((booking) => {
-            const slot = slots.find((item) => item.id === booking.slotId);
+            const slot = slotsById.get(booking.slotId);
             const schedule = getBookingSchedule(booking.reference);
             const session = sessions[booking.reference];
             const position = queuePosition.get(booking.reference);
@@ -120,6 +141,10 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                 date: schedule?.date ?? slot?.date ?? "",
                 startTime: schedule?.startTime ?? slot?.startTime ?? "",
                 endTime: schedule?.endTime ?? slot?.endTime ?? "",
+                scheduledDate: slot?.date ?? schedule?.date ?? "",
+                scheduledStartTime:
+                    slot?.startTime ?? schedule?.startTime ?? "",
+                scheduledEndTime: slot?.endTime ?? schedule?.endTime ?? "",
                 instructor: slot?.instructor ?? "Not assigned",
                 location: slot?.location ?? "Location not specified",
                 notes: booking.notes,
@@ -135,7 +160,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                           ? "Next"
                           : "Waiting",
                 queueOrder:
-                    booking.queueOrder ?? position ?? Number.MAX_SAFE_INTEGER,
+                    position ?? booking.queueOrder ?? Number.MAX_SAFE_INTEGER,
                 submittedAt: booking.createdAt,
             };
         });
@@ -150,7 +175,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                 }
                 await updateBookingStatus(reference, toStudentStatus(status));
             },
-            reorderBookings,
+            swapBookingSlots,
             deleteBooking: removeBooking,
             deleteBookings: removeBookings,
         };
@@ -162,7 +187,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         updateBookingStatus,
         removeBooking,
         removeBookings,
-        reorderBookings,
+        swapBookingSlots,
     ]);
 
     return <Context.Provider value={value}>{children}</Context.Provider>;

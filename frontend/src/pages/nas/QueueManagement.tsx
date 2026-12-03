@@ -1,5 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
+import { manilaDateKey } from "../../components/slotAvailability.ts";
 import { type NasBooking, useNasData } from "../../context/NasDataContext.tsx";
 import {
     BookingReviewModal,
@@ -8,19 +9,42 @@ import {
 } from "./NasComponents.tsx";
 
 export default function QueueManagement() {
-    const { bookings, reorderBookings } = useNasData();
+    const { bookings, swapBookingSlots } = useNasData();
     const [reviewReference, setReviewReference] = useState<string | null>(null);
-    const [dragReference, setDragReference] = useState<string | null>(null);
     const [movingReference, setMovingReference] = useState<string | null>(null);
     const [queueError, setQueueError] = useState("");
     const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
     const previousPositions = useRef<Map<string, number> | null>(null);
+    const todayKey = manilaDateKey();
+    const queueGroups = useMemo(() => {
+        const grouped = new Map<string, NasBooking[]>();
+        for (const booking of bookings) {
+            if (
+                booking.status !== "Valid" ||
+                booking.scheduledDate !== todayKey
+            )
+                continue;
+            const rows = grouped.get(booking.instructor) ?? [];
+            rows.push(booking);
+            grouped.set(booking.instructor, rows);
+        }
+        return [...grouped.entries()]
+            .map(([instructor, rows]) => ({
+                instructor,
+                bookings: rows.sort(
+                    (left, right) =>
+                        left.scheduledStartTime.localeCompare(
+                            right.scheduledStartTime,
+                        ) || left.reference.localeCompare(right.reference),
+                ),
+            }))
+            .sort((left, right) =>
+                left.instructor.localeCompare(right.instructor),
+            );
+    }, [bookings, todayKey]);
     const queue = useMemo(
-        () =>
-            bookings
-                .filter((booking) => booking.status === "Valid")
-                .sort((left, right) => left.queueOrder - right.queueOrder),
-        [bookings],
+        () => queueGroups.flatMap((group) => group.bookings),
+        [queueGroups],
     );
     const reviewBooking =
         bookings.find((booking) => booking.reference === reviewReference) ??
@@ -32,8 +56,10 @@ export default function QueueManagement() {
         previousPositions.current = null;
 
         const movedRows: HTMLTableRowElement[] = [];
-        for (const [reference, row] of rowRefs.current) {
-            const previousTop = previous.get(reference);
+        for (const booking of queue) {
+            const row = rowRefs.current.get(booking.reference);
+            if (!row) continue;
+            const previousTop = previous.get(booking.reference);
             if (previousTop === undefined) continue;
             const offset = previousTop - row.getBoundingClientRect().top;
             if (!offset) continue;
@@ -63,49 +89,45 @@ export default function QueueManagement() {
         };
     }, [queue]);
 
-    const reorder = async (
-        sourceReference: string,
-        targetReference: string,
-    ) => {
+    const swap = async (source: NasBooking, target: NasBooking) => {
         setQueueError("");
-        if (sourceReference === targetReference) return;
-        const sourceIndex = queue.findIndex(
-            (booking) => booking.reference === sourceReference,
-        );
-        const targetIndex = queue.findIndex(
-            (booking) => booking.reference === targetReference,
-        );
-        if (sourceIndex < 0 || targetIndex < 0) return;
+        if (
+            source.reference === target.reference ||
+            source.instructor !== target.instructor ||
+            source.scheduledDate !== target.scheduledDate
+        )
+            return;
         previousPositions.current = new Map(
             [...rowRefs.current].map(([reference, row]) => [
                 reference,
                 row.getBoundingClientRect().top,
             ]),
         );
-        setMovingReference(sourceReference);
+        setMovingReference(source.reference);
         try {
-            await reorderBookings(sourceReference, targetReference);
+            await swapBookingSlots(source.reference, target.reference);
         } catch (error) {
+            previousPositions.current = null;
             setMovingReference(null);
             setQueueError(
                 error instanceof Error
                     ? error.message
-                    : "The queue order could not be saved.",
+                    : "The scheduled time slots could not be swapped.",
             );
         }
     };
 
     const moveQueue = (booking: NasBooking, direction: -1 | 1) => {
-        const index = queue.findIndex(
-            (item) => item.reference === booking.reference,
+        const group = queueGroups.find(
+            (item) => item.instructor === booking.instructor,
         );
-        const target = queue[index + direction];
+        const index =
+            group?.bookings.findIndex(
+                (item) => item.reference === booking.reference,
+            ) ?? -1;
+        const target = group?.bookings[index + direction];
         if (!target) return;
-        void reorder(booking.reference, target.reference);
-    };
-    const dropOn = (sourceReference: string, targetReference: string) => {
-        void reorder(sourceReference, targetReference);
-        setDragReference(null);
+        void swap(booking, target);
     };
 
     return (
@@ -115,8 +137,9 @@ export default function QueueManagement() {
                     <span className="eyebrow">Queue operations</span>
                     <h1>Consultation queue</h1>
                     <p>
-                        Monitor queue order and identify invalid or suspicious
-                        entries.
+                        Bookings are ordered by scheduled time for each
+                        instructor. Swapping positions also swaps the groups’
+                        assigned time slots.
                     </p>
                 </div>
             </div>
@@ -129,7 +152,7 @@ export default function QueueManagement() {
                 <div className="nas-queue-heading">
                     <div>
                         <span>Centralized consultation queue</span>
-                        <strong>{queue.length} active entries</strong>
+                        <strong>{queue.length} bookings today</strong>
                     </div>
                     <div className="nas-queue-legend">
                         <span>
@@ -162,148 +185,162 @@ export default function QueueManagement() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {queue.map((booking, index) => (
-                                    <tr
-                                        key={booking.reference}
-                                        ref={(row) => {
-                                            if (row)
-                                                rowRefs.current.set(
-                                                    booking.reference,
-                                                    row,
-                                                );
-                                            else
-                                                rowRefs.current.delete(
-                                                    booking.reference,
-                                                );
-                                        }}
-                                        draggable
-                                        onDragStart={(event) => {
-                                            event.dataTransfer.effectAllowed =
-                                                "move";
-                                            event.dataTransfer.setData(
-                                                "text/plain",
-                                                booking.reference,
-                                            );
-                                            setDragReference(booking.reference);
-                                        }}
-                                        onDragEnd={() => setDragReference(null)}
-                                        onDragOver={(event) =>
-                                            event.preventDefault()
-                                        }
-                                        onDrop={(event) => {
-                                            event.preventDefault();
-                                            const sourceReference =
-                                                event.dataTransfer.getData(
-                                                    "text/plain",
-                                                ) || dragReference;
-                                            if (sourceReference)
-                                                dropOn(
-                                                    sourceReference,
-                                                    booking.reference,
-                                                );
-                                        }}
-                                        className={[
-                                            dragReference === booking.reference
-                                                ? "nas-queue-moving"
-                                                : "",
-                                            movingReference ===
-                                            booking.reference
-                                                ? "nas-queue-shifted"
-                                                : "",
-                                        ]
-                                            .filter(Boolean)
-                                            .join(" ")}
-                                    >
-                                        <td>
-                                            <span
-                                                className={
-                                                    "nas-position " +
-                                                    (index === 0 ? "first" : "")
-                                                }
-                                            >
-                                                {index + 1}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <strong>{booking.groupName}</strong>
-                                            <span>
-                                                {booking.program} ·{" "}
-                                                {booking.section}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <strong>{booking.reference}</strong>
-                                            <span>{booking.purpose}</span>
-                                        </td>
-                                        <td>
-                                            <strong>
-                                                {formatNasDate(booking.date)}
-                                            </strong>
-                                            <span>
-                                                {formatNasTime(
-                                                    booking.startTime,
-                                                )}
-                                                –
-                                                {formatNasTime(booking.endTime)}
-                                            </span>
-                                        </td>
-                                        <td className="nas-queue-status-cell">
-                                            <span
-                                                className={
-                                                    "status nas-queue-state state-" +
-                                                    booking.queueStatus
-                                                        .toLowerCase()
-                                                        .replace(" ", "-")
-                                                }
-                                            >
-                                                {booking.queueStatus}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <div className="nas-table-actions">
-                                                <button
-                                                    type="button"
-                                                    className="icon-action"
-                                                    aria-label="Move up"
-                                                    disabled={index === 0}
-                                                    onClick={() =>
-                                                        moveQueue(booking, -1)
+                                {queueGroups.map((group) => (
+                                    <Fragment key={group.instructor}>
+                                        <tr className="nas-queue-instructor-row">
+                                            <th colSpan={6} scope="rowgroup">
+                                                {group.instructor} queue
+                                            </th>
+                                        </tr>
+                                        {group.bookings.map(
+                                            (booking, index) => (
+                                                <tr
+                                                    key={booking.reference}
+                                                    ref={(row) => {
+                                                        if (row)
+                                                            rowRefs.current.set(
+                                                                booking.reference,
+                                                                row,
+                                                            );
+                                                        else
+                                                            rowRefs.current.delete(
+                                                                booking.reference,
+                                                            );
+                                                    }}
+                                                    className={
+                                                        movingReference ===
+                                                        booking.reference
+                                                            ? "nas-queue-shifted"
+                                                            : ""
                                                     }
                                                 >
-                                                    ↑
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="icon-action"
-                                                    aria-label="Move down"
-                                                    disabled={
-                                                        index ===
-                                                        queue.length - 1
-                                                    }
-                                                    onClick={() =>
-                                                        moveQueue(booking, 1)
-                                                    }
-                                                >
-                                                    ↓
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="view-button"
-                                                    onClick={() =>
-                                                        setReviewReference(
-                                                            booking.reference,
-                                                        )
-                                                    }
-                                                >
-                                                    Review{" "}
-                                                    <Icon
-                                                        name="arrow"
-                                                        size={14}
-                                                    />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                                    <td>
+                                                        <span
+                                                            className={
+                                                                "nas-position " +
+                                                                (index === 0
+                                                                    ? "first"
+                                                                    : "")
+                                                            }
+                                                        >
+                                                            {index + 1}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <strong>
+                                                            {booking.groupName}
+                                                        </strong>
+                                                        <span>
+                                                            {booking.program} ·{" "}
+                                                            {booking.section}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <strong>
+                                                            {booking.reference}
+                                                        </strong>
+                                                        <span>
+                                                            {booking.purpose}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <strong>
+                                                            {formatNasDate(
+                                                                booking.scheduledDate,
+                                                            )}
+                                                        </strong>
+                                                        <span>
+                                                            {formatNasTime(
+                                                                booking.scheduledStartTime,
+                                                            )}
+                                                            –
+                                                            {formatNasTime(
+                                                                booking.scheduledEndTime,
+                                                            )}
+                                                        </span>
+                                                    </td>
+                                                    <td className="nas-queue-status-cell">
+                                                        <span
+                                                            className={
+                                                                "status nas-queue-state state-" +
+                                                                booking.queueStatus
+                                                                    .toLowerCase()
+                                                                    .replace(
+                                                                        " ",
+                                                                        "-",
+                                                                    )
+                                                            }
+                                                        >
+                                                            {
+                                                                booking.queueStatus
+                                                            }
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <div className="nas-table-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="icon-action"
+                                                                aria-label={`Swap ${booking.groupName} with the previous scheduled group`}
+                                                                title="Swap assigned time slots with the previous group"
+                                                                disabled={
+                                                                    movingReference !==
+                                                                        null ||
+                                                                    index === 0
+                                                                }
+                                                                onClick={() =>
+                                                                    moveQueue(
+                                                                        booking,
+                                                                        -1,
+                                                                    )
+                                                                }
+                                                            >
+                                                                ↑
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="icon-action"
+                                                                aria-label={`Swap ${booking.groupName} with the next scheduled group`}
+                                                                title="Swap assigned time slots with the next group"
+                                                                disabled={
+                                                                    movingReference !==
+                                                                        null ||
+                                                                    index ===
+                                                                        group
+                                                                            .bookings
+                                                                            .length -
+                                                                            1
+                                                                }
+                                                                onClick={() =>
+                                                                    moveQueue(
+                                                                        booking,
+                                                                        1,
+                                                                    )
+                                                                }
+                                                            >
+                                                                ↓
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="view-button"
+                                                                onClick={() =>
+                                                                    setReviewReference(
+                                                                        booking.reference,
+                                                                    )
+                                                                }
+                                                            >
+                                                                Review{" "}
+                                                                <Icon
+                                                                    name="arrow"
+                                                                    size={14}
+                                                                />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ),
+                                        )}
+                                    </Fragment>
                                 ))}
                             </tbody>
                         </table>
@@ -314,7 +351,9 @@ export default function QueueManagement() {
                             <Icon name="users" size={23} />
                         </div>
                         <h2>The queue is empty</h2>
-                        <p>Valid submitted bookings will appear here.</p>
+                        <p>
+                            Valid bookings scheduled for today will appear here.
+                        </p>
                     </div>
                 )}
             </section>

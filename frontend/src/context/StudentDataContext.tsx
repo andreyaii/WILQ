@@ -21,9 +21,9 @@ import {
     getStudentBookings,
     getStudentSlots,
     removeBooking as removeBookingRequest,
-    reorderBookings as reorderBookingsRequest,
     reviewBooking,
     setSlotOpen as setSlotOpenRequest,
+    swapBookingSlots as swapBookingSlotsRequest,
     transitionBooking,
 } from "../api/booking";
 import {
@@ -146,7 +146,7 @@ type StudentDataValue = WorkspaceState & {
     ) => Promise<void>;
     deleteBooking: (reference: string) => Promise<void>;
     deleteBookings: (references: string[]) => Promise<void>;
-    reorderBookings: (
+    swapBookingSlots: (
         sourceReference: string,
         targetReference: string,
     ) => Promise<void>;
@@ -546,6 +546,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             const slot = getSlot(booking.slotId);
             const session = state.sessions[booking.reference];
             const duration = getDurationMs(slot);
+            const currentTime = sessionClock || Date.now();
             let startAt = booking.expectedStartAt;
             let endAt: string | undefined;
             let computedEnd: ReturnType<typeof formatLocalDateTime> | undefined;
@@ -560,13 +561,14 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                     (session.status === "Paused" && session.pausedAt
                         ? Math.max(
                               0,
-                              Date.now() - new Date(session.pausedAt).getTime(),
+                              currentTime -
+                                  new Date(session.pausedAt).getTime(),
                           )
                         : 0);
                 computedEnd = formatLocalDateTime(
                     new Date(
                         Math.max(
-                            Date.now(),
+                            currentTime,
                             new Date(session.actualStartAt).getTime() +
                                 duration +
                                 pausedFor,
@@ -699,7 +701,9 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                 applyBooking(
                     await removeBookingRequest(
                         Number(booking.id),
-                        "Invalid booking removed by NAS moderator",
+                        booking.status === "Cancelled"
+                            ? "Cancelled booking deleted by NAS moderator"
+                            : "Invalid booking removed by NAS moderator",
                     ),
                 );
             }
@@ -709,7 +713,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
         const deleteBooking = async (reference: string) =>
             deleteBookings([reference]);
 
-        const reorderBookings = async (
+        const swapBookingSlots = async (
             sourceReference: string,
             targetReference: string,
         ) => {
@@ -720,7 +724,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                     "The selected queue booking could not be found.",
                 );
             }
-            const updated = await reorderBookingsRequest(
+            const updated = await swapBookingSlotsRequest(
                 Number(source.id),
                 Number(target.id),
             );
@@ -801,7 +805,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             updateBookingStatus,
             deleteBooking,
             deleteBookings,
-            reorderBookings,
+            swapBookingSlots,
             updateProfile,
             addGroupMember,
             resetPassword,
@@ -813,6 +817,9 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
         isInitializing,
         loadError,
         refresh,
+        applyBooking,
+        applySlot,
+        refreshAfterMutation,
         sessionClock,
     ]);
 

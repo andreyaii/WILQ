@@ -4043,18 +4043,12 @@ td.status-cell {
     opacity: 0.35;
     cursor: not-allowed;
 }
-.nas-queue-panel tbody tr[draggable="true"] {
-    cursor: grab;
-}
-.nas-queue-panel tbody tr[draggable="true"]:active {
-    cursor: grabbing;
-}
-.nas-queue-panel tbody tr.nas-queue-moving {
-    background: #fffaf0;
-    box-shadow: inset 3px 0 #d7b84b;
-}
-.nas-queue-panel tbody tr.nas-queue-moving td {
-    opacity: 0.72;
+.nas-queue-panel tbody .nas-queue-instructor-row th {
+    padding: 10px 12px;
+    background: #f7f5f8;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: left;
 }
 .nas-queue-panel tbody tr.nas-queue-shifted {
     background: #fffaf0;
@@ -4528,29 +4522,6 @@ td.status-cell {
     background: var(--red-soft);
     color: var(--red);
 }
-.succeeding-schedule {
-    margin-top: 17px;
-}
-.instructor-auto-update {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--green);
-    font-size: 10px;
-    font-weight: 700;
-}
-.instructor-schedule-table {
-    min-width: 820px;
-}
-.instructor-schedule-table td strong,
-.instructor-schedule-table td span {
-    display: block;
-}
-.instructor-schedule-table td span {
-    margin-top: 3px;
-    color: var(--muted);
-    font-size: 10px;
-}
 .instructor-empty-state {
     padding: 25px 12px;
 }
@@ -4562,7 +4533,7 @@ td.status-cell {
     margin-bottom: 12px;
     transition: max-width 0.32s ease;
 }
-.nas-bulk-panel.is-selecting-invalid {
+.nas-bulk-panel.is-selecting-deletable {
     max-width: 100%;
 }
 .nas-bulk-toolbar {
@@ -4575,7 +4546,7 @@ td.status-cell {
     background: #fbfafc;
     transition: gap 0.16s ease 0.32s;
 }
-.nas-bulk-toolbar:not(.is-selecting-invalid) {
+.nas-bulk-toolbar:not(.is-selecting-deletable) {
     gap: 0;
     transition-delay: 0s;
 }
@@ -4584,7 +4555,7 @@ td.status-cell {
     align-items: center;
     gap: 12px;
 }
-.nas-bulk-toolbar:not(.is-selecting-invalid) > div {
+.nas-bulk-toolbar:not(.is-selecting-deletable) > div {
     margin-left: auto;
 }
 .nas-select-all {
@@ -4608,7 +4579,7 @@ td.status-cell {
         transform 0.24s ease,
         visibility 0s linear 0.24s;
 }
-.nas-bulk-panel.is-selecting-invalid .nas-select-all {
+.nas-bulk-panel.is-selecting-deletable .nas-select-all {
     max-width: 260px;
     opacity: 1;
     transform: translateX(0);
@@ -4666,8 +4637,8 @@ td.status-cell {
         width 0.18s ease,
         padding 0.18s ease;
 }
-.nas-bookings-panel.is-selecting-invalid th:first-child,
-.nas-bookings-panel.is-selecting-invalid .nas-booking-select-cell {
+.nas-bookings-panel.is-selecting-deletable th:first-child,
+.nas-bookings-panel.is-selecting-deletable .nas-booking-select-cell {
     width: 31px;
     padding-left: 8px;
     padding-right: 8px;
@@ -4684,7 +4655,7 @@ td.status-cell {
         transform 0.18s ease,
         visibility 0s linear 0.18s;
 }
-.nas-bookings-panel.is-selecting-invalid input.nas-booking-select-checkbox {
+.nas-bookings-panel.is-selecting-deletable input.nas-booking-select-checkbox {
     width: 15px;
     opacity: 1;
     transform: translateX(0);

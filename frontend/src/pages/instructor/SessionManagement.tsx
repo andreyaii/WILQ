@@ -1,21 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
+import { manilaDateKey } from "../../components/slotAvailability.ts";
 import {
-    type Booking,
     type ConsultationSessionStatus,
     type ConsultationSlot,
     formatDate,
     formatTime,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
-
-function compareQueueOrder(left: Booking, right: Booking) {
-    return (
-        (left.queueOrder ?? Number.MAX_SAFE_INTEGER) -
-            (right.queueOrder ?? Number.MAX_SAFE_INTEGER) ||
-        left.createdAt.localeCompare(right.createdAt)
-    );
-}
 
 function isFutureSlot(slot: ConsultationSlot) {
     return new Date(`${slot.date}T${slot.startTime}:00`).getTime() > Date.now();
@@ -57,16 +49,30 @@ export default function SessionManagement() {
         message: string;
     } | null>(null);
 
+    const slotsById = useMemo(
+        () => new Map(slots.map((slot) => [slot.id, slot])),
+        [slots],
+    );
+    const todayKey = manilaDateKey();
     const approvedQueue = useMemo(
         () =>
             bookings
                 .filter(
                     (booking) =>
                         booking.status === "Approved" &&
-                        booking.reviewResult === "VALID",
+                        booking.reviewResult === "VALID" &&
+                        slotsById.get(booking.slotId)?.date === todayKey,
                 )
-                .sort(compareQueueOrder),
-        [bookings],
+                .sort((left, right) => {
+                    const leftSlot = slotsById.get(left.slotId);
+                    const rightSlot = slotsById.get(right.slotId);
+                    return (
+                        `${leftSlot?.date ?? ""}${leftSlot?.startTime ?? ""}`.localeCompare(
+                            `${rightSlot?.date ?? ""}${rightSlot?.startTime ?? ""}`,
+                        ) || left.reference.localeCompare(right.reference)
+                    );
+                }),
+        [bookings, slotsById, todayKey],
     );
     const activeSessionEntry = Object.entries(sessions).find(
         ([, session]) =>
@@ -84,10 +90,6 @@ export default function SessionManagement() {
     const currentSchedule = currentBooking
         ? getBookingSchedule(currentBooking.reference)
         : undefined;
-    const succeedingBookings = approvedQueue.filter(
-        (booking) => booking.reference !== currentBooking?.reference,
-    );
-
     const futureSlots = useMemo(
         () =>
             slots
@@ -452,92 +454,6 @@ export default function SessionManagement() {
                         </div>
                     )}
                 </article>
-            </section>
-
-            <section className="panel instructor-panel succeeding-schedule">
-                <div className="instructor-panel-heading">
-                    <div>
-                        <span className="eyebrow">Queue projection</span>
-                        <h2>Update succeeding schedule</h2>
-                    </div>
-                    <span className="instructor-auto-update">
-                        <Icon name="check" size={14} />
-                        Updates automatically
-                    </span>
-                </div>
-                <p className="instructor-panel-description">
-                    Succeeding groups follow the approved queue. Schedule
-                    projections recalculate from the original slot durations and
-                    recorded session times without changing shared slots.
-                </p>
-                {succeedingBookings.length > 0 ? (
-                    <div className="table-scroll">
-                        <table className="instructor-schedule-table">
-                            <thead>
-                                <tr>
-                                    <th>Position</th>
-                                    <th>Student group</th>
-                                    <th>Booking reference</th>
-                                    <th>Purpose</th>
-                                    <th>Updated schedule</th>
-                                    <th>Location</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {succeedingBookings.map((booking, index) => {
-                                    const schedule = getBookingSchedule(
-                                        booking.reference,
-                                    );
-                                    const slot = slots.find(
-                                        (item) => item.id === booking.slotId,
-                                    );
-                                    return (
-                                        <tr key={booking.reference}>
-                                            <td>{index + 1}</td>
-                                            <td>
-                                                <strong>
-                                                    {booking.groupName}
-                                                </strong>
-                                                <span>
-                                                    {booking.program} ·{" "}
-                                                    {booking.section}
-                                                </span>
-                                            </td>
-                                            <td>{booking.reference}</td>
-                                            <td>{booking.purpose}</td>
-                                            <td>
-                                                <strong>
-                                                    {schedule
-                                                        ? formatDate(
-                                                              schedule.date,
-                                                          )
-                                                        : "Unavailable"}
-                                                </strong>
-                                                <span>
-                                                    {schedule
-                                                        ? `${formatTime(schedule.startTime)}–${formatTime(schedule.endTime)}`
-                                                        : ""}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                {slot?.location ??
-                                                    "Not assigned"}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : (
-                    <div className="empty-state instructor-empty-state">
-                        <h3>No succeeding groups</h3>
-                        <p>
-                            Approved bookings behind the current group will
-                            appear here.
-                        </p>
-                    </div>
-                )}
             </section>
         </main>
     );

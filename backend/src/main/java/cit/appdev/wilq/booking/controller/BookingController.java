@@ -2,7 +2,7 @@ package cit.appdev.wilq.booking.controller;
 
 import cit.appdev.wilq.booking.dto.request.BookingRequest;
 import cit.appdev.wilq.booking.dto.request.ReviewRequest;
-import cit.appdev.wilq.booking.dto.request.QueueReorderRequest;
+import cit.appdev.wilq.booking.dto.request.QueueSwapRequest;
 import cit.appdev.wilq.slot.dto.request.SlotRequest;
 import cit.appdev.wilq.booking.dto.response.BookingResponse;
 import cit.appdev.wilq.slot.dto.response.SlotResponse;
@@ -56,9 +56,9 @@ public class BookingController {
         return service.remove(a.id(), id, reason);
     }
 
-    @PostMapping("/nas/bookings/reorder")
-    public List<BookingResponse> reorder(@Valid @RequestBody QueueReorderRequest request) {
-        return service.reorder(request.sourceId(), request.targetId());
+    @PostMapping("/nas/bookings/swap")
+    public List<BookingResponse> swap(@Valid @RequestBody QueueSwapRequest request) {
+        return service.swapScheduledSlots(request.sourceId(), request.targetId());
     }
 
     @PostMapping("/instructor/slots")

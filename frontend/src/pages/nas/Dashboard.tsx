@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
+import { manilaDateKey } from "../../components/slotAvailability.ts";
 import { type NasBooking, useNasData } from "../../context/NasDataContext.tsx";
 import {
     formatNasDate,
@@ -139,13 +140,17 @@ export default function NasDashboard({
     const recent = instructorView
         ? orderedBookings
         : orderedBookings.slice(0, 8);
+    const calendarBookings = recent.filter(
+        (booking) =>
+            booking.status !== "Cancelled" && booking.status !== "Invalid",
+    );
     const selectedBooking =
         bookings.find(
             (booking) => booking.reference === selectedBookingReference,
         ) ?? null;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const todayKey = manilaDateKey();
+    const today = new Date(`${todayKey}T00:00:00`);
     const start = new Date(today);
     start.setDate(
         today.getDate() - ((today.getDay() + 6) % 7) + weekOffset * 7,
@@ -158,7 +163,6 @@ export default function NasDashboard({
     const end = weekDays[6];
     const dateKey = (date: Date) =>
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    const todayKey = dateKey(today);
     const weekLabel = `${start.toLocaleDateString("en-PH", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}`;
     const hours = Array.from({ length: 12 }, (_, index) => index + 7);
     const hourHeight = 58;
@@ -210,7 +214,7 @@ export default function NasDashboard({
                     {
                         label: "Total submitted",
                         value: bookings.length,
-                        note: "All mock submissions",
+                        note: "All submissions",
                         icon: "file" as const,
                         tone: "blue",
                     },
@@ -413,9 +417,11 @@ export default function NasDashboard({
                                     </div>
                                     {weekDays.map((day) => {
                                         const key = dateKey(day);
-                                        const dayBookings = recent.filter(
-                                            (booking) => booking.date === key,
-                                        );
+                                        const dayBookings =
+                                            calendarBookings.filter(
+                                                (booking) =>
+                                                    booking.date === key,
+                                            );
                                         return (
                                             <div
                                                 className={
@@ -525,10 +531,15 @@ export default function NasDashboard({
                     </div>
                     <div className="nas-queue-preview">
                         {bookings
-                            .filter((booking) => booking.status === "Valid")
-                            .sort(
-                                (left, right) =>
-                                    left.queueOrder - right.queueOrder,
+                            .filter(
+                                (booking) =>
+                                    booking.status === "Valid" &&
+                                    booking.scheduledDate === todayKey,
+                            )
+                            .sort((left, right) =>
+                                `${left.scheduledDate}${left.scheduledStartTime}${left.instructor}`.localeCompare(
+                                    `${right.scheduledDate}${right.scheduledStartTime}${right.instructor}`,
+                                ),
                             )
                             .slice(0, 4)
                             .map((booking, index) => (

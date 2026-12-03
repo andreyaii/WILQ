@@ -24,7 +24,7 @@ export default function SubmittedBookings() {
     const [selectedReferences, setSelectedReferences] = useState<Set<string>>(
         new Set(),
     );
-    const [selectingInvalid, setSelectingInvalid] = useState(false);
+    const [selectingDeletable, setSelectingDeletable] = useState(false);
     const [bulkError, setBulkError] = useState("");
     const [reviewReference, setReviewReference] = useState<string | null>(null);
     const [highlightedReference, setHighlightedReference] = useState<
@@ -92,26 +92,27 @@ export default function SubmittedBookings() {
     const reviewBooking =
         bookings.find((booking) => booking.reference === reviewReference) ??
         null;
-    const deletableInvalidReferences = bookings
+    const deletableReferences = bookings
         .filter(
             (booking) =>
-                booking.status === "Invalid" &&
-                booking.sessionStatus === "Not Started",
+                booking.status === "Cancelled" ||
+                (booking.status === "Invalid" &&
+                    booking.sessionStatus === "Not Started"),
         )
         .map((booking) => booking.reference);
-    const deletableInvalidSet = new Set(deletableInvalidReferences);
-    const selectedInvalidReferences = [...selectedReferences].filter(
-        (reference) => deletableInvalidSet.has(reference),
+    const deletableSet = new Set(deletableReferences);
+    const selectedDeletableReferences = [...selectedReferences].filter(
+        (reference) => deletableSet.has(reference),
     );
-    const allInvalidSelected =
-        deletableInvalidReferences.length > 0 &&
-        deletableInvalidReferences.every((reference) =>
+    const allDeletableSelected =
+        deletableReferences.length > 0 &&
+        deletableReferences.every((reference) =>
             selectedReferences.has(reference),
         );
 
-    const toggleSelectAllInvalid = (checked: boolean) => {
+    const toggleSelectAllDeletable = (checked: boolean) => {
         setSelectedReferences(
-            checked ? new Set(deletableInvalidReferences) : new Set(),
+            checked ? new Set(deletableReferences) : new Set(),
         );
     };
 
@@ -124,24 +125,24 @@ export default function SubmittedBookings() {
         });
     };
 
-    const deleteSelectedInvalid = async () => {
+    const deleteSelectedBookings = async () => {
         setBulkError("");
-        if (!selectingInvalid) {
-            setSelectingInvalid(true);
+        if (!selectingDeletable) {
+            setSelectingDeletable(true);
             return;
         }
-        if (selectedInvalidReferences.length === 0) return;
+        if (selectedDeletableReferences.length === 0) return;
         if (
             !window.confirm(
-                `Delete ${selectedInvalidReferences.length} selected invalid booking${selectedInvalidReferences.length === 1 ? "" : "s"}? This cannot be undone.`,
+                `Delete ${selectedDeletableReferences.length} selected booking${selectedDeletableReferences.length === 1 ? "" : "s"}? This cannot be undone.`,
             )
         ) {
             return;
         }
         try {
-            await deleteBookings(selectedInvalidReferences);
+            await deleteBookings(selectedDeletableReferences);
             setSelectedReferences(new Set());
-            setSelectingInvalid(false);
+            setSelectingDeletable(false);
         } catch (error) {
             setBulkError(
                 error instanceof Error
@@ -178,48 +179,49 @@ export default function SubmittedBookings() {
             </div>
             <section
                 className={
-                    selectingInvalid
-                        ? "panel nas-bulk-panel is-selecting-invalid"
+                    selectingDeletable
+                        ? "panel nas-bulk-panel is-selecting-deletable"
                         : "panel nas-bulk-panel"
                 }
-                aria-label="Invalid booking bulk actions"
+                aria-label="Invalid and cancelled booking bulk actions"
             >
                 <div
                     className={
-                        selectingInvalid
-                            ? "nas-bulk-toolbar is-selecting-invalid"
+                        selectingDeletable
+                            ? "nas-bulk-toolbar is-selecting-deletable"
                             : "nas-bulk-toolbar"
                     }
                 >
                     <label
                         className="nas-select-all"
-                        aria-hidden={!selectingInvalid}
+                        aria-hidden={!selectingDeletable}
                     >
                         <input
                             type="checkbox"
-                            checked={allInvalidSelected}
+                            checked={allDeletableSelected}
                             disabled={
-                                !selectingInvalid ||
-                                deletableInvalidReferences.length === 0
+                                !selectingDeletable ||
+                                deletableReferences.length === 0
                             }
                             onChange={(event) =>
-                                toggleSelectAllInvalid(event.target.checked)
+                                toggleSelectAllDeletable(event.target.checked)
                             }
                         />
-                        Select all invalid bookings (
-                        {deletableInvalidReferences.length})
+                        Select all invalid or cancelled bookings (
+                        {deletableReferences.length})
                     </label>
                     <div>
-                        {selectingInvalid && (
+                        {selectingDeletable && (
                             <>
                                 <span>
-                                    {selectedInvalidReferences.length} selected
+                                    {selectedDeletableReferences.length}{" "}
+                                    selected
                                 </span>
                                 <button
                                     type="button"
                                     className="nas-bulk-cancel"
                                     onClick={() => {
-                                        setSelectingInvalid(false);
+                                        setSelectingDeletable(false);
                                         setSelectedReferences(new Set());
                                     }}
                                 >
@@ -227,18 +229,18 @@ export default function SubmittedBookings() {
                                 </button>
                             </>
                         )}
-                        {(!selectingInvalid ||
-                            selectedInvalidReferences.length > 0) && (
+                        {(!selectingDeletable ||
+                            selectedDeletableReferences.length > 0) && (
                             <button
                                 type="button"
                                 className="nas-bulk-delete"
                                 disabled={
-                                    !selectingInvalid &&
-                                    deletableInvalidReferences.length === 0
+                                    !selectingDeletable &&
+                                    deletableReferences.length === 0
                                 }
-                                onClick={deleteSelectedInvalid}
+                                onClick={deleteSelectedBookings}
                             >
-                                Delete selected invalid
+                                Delete selected bookings
                             </button>
                         )}
                     </div>
@@ -251,8 +253,8 @@ export default function SubmittedBookings() {
             )}
             <section
                 className={
-                    selectingInvalid
-                        ? "panel booking-list-panel nas-bookings-panel is-selecting-invalid"
+                    selectingDeletable
+                        ? "panel booking-list-panel nas-bookings-panel is-selecting-deletable"
                         : "panel booking-list-panel nas-bookings-panel"
                 }
             >
@@ -326,17 +328,19 @@ export default function SubmittedBookings() {
                                             }
                                         >
                                             <td className="nas-booking-select-cell">
-                                                {booking.status ===
-                                                    "Invalid" && (
+                                                {(booking.status ===
+                                                    "Invalid" ||
+                                                    booking.status ===
+                                                        "Cancelled") && (
                                                     <input
                                                         className="nas-booking-select-checkbox"
                                                         type="checkbox"
-                                                        aria-label={`Select invalid booking ${booking.reference}`}
+                                                        aria-label={`Select ${booking.status.toLowerCase()} booking ${booking.reference}`}
                                                         aria-hidden={
-                                                            !selectingInvalid
+                                                            !selectingDeletable
                                                         }
                                                         tabIndex={
-                                                            selectingInvalid
+                                                            selectingDeletable
                                                                 ? 0
                                                                 : -1
                                                         }
@@ -344,8 +348,8 @@ export default function SubmittedBookings() {
                                                             booking.reference,
                                                         )}
                                                         disabled={
-                                                            !selectingInvalid ||
-                                                            !deletableInvalidSet.has(
+                                                            !selectingDeletable ||
+                                                            !deletableSet.has(
                                                                 booking.reference,
                                                             )
                                                         }

@@ -118,7 +118,7 @@ export default function Slots() {
         return () => {
             cancelled = true;
         };
-    }, [refresh]);
+    }, [refresh, reload]);
 
     useEffect(
         () => () => {
@@ -218,7 +218,9 @@ export default function Slots() {
                 return;
             }
             setModalOpen(false);
-            navigate("/student/booking-confirmation", { state: bookingDraft });
+            navigate("/student/booking-confirmation", {
+                state: { ...(bookingDraft ?? {}), slotId: slot.id },
+            });
         } catch {
             if (version === requestVersion.current)
                 setSelectionError(

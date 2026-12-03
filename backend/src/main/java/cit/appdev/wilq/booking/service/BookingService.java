@@ -25,6 +25,8 @@ import cit.appdev.wilq.slot.dto.response.SlotResponse;
 import cit.appdev.wilq.booking.mapper.BookingMapper;
 import cit.appdev.wilq.slot.mapper.SlotMapper;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -34,7 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-import javax.xml.datatype.Duration;
+import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -64,6 +66,8 @@ public class BookingService {
     private BookingReviewRepository reviews;
     @Autowired
     private GroupMemberRepository groupMembers;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private LocalDateTime now() {
         return LocalDateTime.now(ZoneId.of("Asia/Manila"));
@@ -110,9 +114,7 @@ public class BookingService {
     private List<Booking> queue(UUID instructor) {
         List<Booking> rows = new ArrayList<>(bookings.findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(instructor));
         rows.sort(Comparator
-                .comparing((Booking b) -> b.getSlot().getStartTime().toLocalDate())
-                .thenComparing(b -> b.getQueueOrder() == null ? Integer.MAX_VALUE : b.getQueueOrder())
-                .thenComparing(b -> b.getSlot().getStartTime())
+                .comparing((Booking b) -> b.getSlot().getStartTime())
                 .thenComparing(Booking::getId));
         return rows;
     }
@@ -185,15 +187,13 @@ public class BookingService {
             throw error(HttpStatus.CONFLICT, "Group already has a booking on this day");
         }
 
-        normalizeQueue(s.getInstructor().getId(), s.getStartTime().toLocalDate());
         Booking b = BookingMapper.toEntity(req, g, s, status("Approved"));
         b.setReference("WILQ-" + UUID.randomUUID());
         b.setSubmittedAt(now());
         b.setExpectedStartTime(s.getStartTime());
-        b.setQueueOrder((int) queue(s.getInstructor().getId()).stream()
-                .filter(row -> row.getSlot().getStartTime().toLocalDate().equals(s.getStartTime().toLocalDate()))
-                .count());
+        b.setQueueOrder(0);
         bookings.saveAndFlush(b);
+        normalizeQueue(s.getInstructor().getId(), s.getStartTime().toLocalDate());
         recalculate(s.getInstructor().getId(), s.getStartTime().toLocalDate(), "Booking created");
         return response(b);
     }
@@ -241,39 +241,65 @@ public class BookingService {
         return SlotMapper.toResponse(slot, open);
     }
 
-    public List<BookingResponse> reorder(Long sourceId, Long targetId) {
+    public List<BookingResponse> swapScheduledSlots(Long sourceId, Long targetId) {
         if (sourceId == null || targetId == null || sourceId.equals(targetId))
             throw error(HttpStatus.BAD_REQUEST, "Choose two different bookings");
-        Booking source = lock(sourceId);
-        Booking target = lock(targetId);
-        UUID instructor = source.getSlot().getInstructor().getId();
-        LocalDate day = source.getSlot().getStartTime().toLocalDate();
-        if (!target.getSlot().getInstructor().getId().equals(instructor)
-                || !target.getSlot().getStartTime().toLocalDate().equals(day))
+
+        Booking sourceInitial = bookings.findById(sourceId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Booking not found"));
+        Booking targetInitial = bookings.findById(targetId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Booking not found"));
+        UUID instructor = sourceInitial.getSlot().getInstructor().getId();
+        LocalDate day = sourceInitial.getSlot().getStartTime().toLocalDate();
+        if (!targetInitial.getSlot().getInstructor().getId().equals(instructor)
+                || !targetInitial.getSlot().getStartTime().toLocalDate().equals(day))
+            throw error(HttpStatus.BAD_REQUEST, "Bookings must be in the same instructor queue and day");
+
+        accounts.lockById(instructor).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Instructor not found"));
+        Long firstBookingId = Math.min(sourceId, targetId);
+        Long secondBookingId = Math.max(sourceId, targetId);
+        Booking firstBooking = lock(firstBookingId);
+        Booking secondBooking = lock(secondBookingId);
+        entityManager.refresh(firstBooking);
+        entityManager.refresh(secondBooking);
+        Booking source = sourceId.equals(firstBookingId) ? firstBooking : secondBooking;
+        Booking target = targetId.equals(firstBookingId) ? firstBooking : secondBooking;
+        UUID lockedInstructor = source.getSlot().getInstructor().getId();
+        LocalDate lockedDay = source.getSlot().getStartTime().toLocalDate();
+        if (!lockedInstructor.equals(instructor) || !lockedDay.equals(day)
+                || !target.getSlot().getInstructor().getId().equals(lockedInstructor)
+                || !target.getSlot().getStartTime().toLocalDate().equals(lockedDay))
             throw error(HttpStatus.BAD_REQUEST, "Bookings must be in the same instructor queue and day");
         if (!state(source).equals("Approved") || !state(target).equals("Approved")
                 || !"VALID".equals(reviewResult(source)) || !"VALID".equals(reviewResult(target)))
-            throw error(HttpStatus.CONFLICT, "Only waiting bookings can be reordered");
+            throw error(HttpStatus.CONFLICT, "Only waiting bookings can swap scheduled time slots");
 
-        List<Booking> waiting = new ArrayList<>(queue(instructor).stream()
+        Long sourceSlotId = source.getSlot().getId();
+        Long targetSlotId = target.getSlot().getId();
+        if (sourceSlotId.equals(targetSlotId))
+            throw error(HttpStatus.CONFLICT, "Bookings already use the same time slot");
+        Long firstSlotId = Math.min(sourceSlotId, targetSlotId);
+        Long secondSlotId = Math.max(sourceSlotId, targetSlotId);
+        Slot firstSlot = slots.lockById(firstSlotId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Consultation slot not found"));
+        Slot secondSlot = slots.lockById(secondSlotId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Consultation slot not found"));
+        Slot sourceSlot = sourceSlotId.equals(firstSlotId) ? firstSlot : secondSlot;
+        Slot targetSlot = targetSlotId.equals(firstSlotId) ? firstSlot : secondSlot;
+
+        source.setSlot(targetSlot);
+        target.setSlot(sourceSlot);
+        normalizeQueue(lockedInstructor, lockedDay);
+        recalculate(lockedInstructor, lockedDay, "Queue time slots swapped");
+        return queue(lockedInstructor).stream()
                 .filter(b -> !b.isDeleted() && active(b) && queueEligible(b)
-                        && b.getSlot().getStartTime().toLocalDate().equals(day))
-                .toList());
-        int sourceIndex = waiting.indexOf(source);
-        int targetIndex = waiting.indexOf(target);
-        if (sourceIndex < 0 || targetIndex < 0)
-            throw error(HttpStatus.CONFLICT, "Bookings are not in the active queue");
-        waiting.remove(sourceIndex);
-        waiting.add(targetIndex, source);
-        for (int i = 0; i < waiting.size(); i++)
-            waiting.get(i).setQueueOrder(i);
-        recalculate(instructor, day, "Queue reordered");
-        return waiting.stream().map(this::response).toList();
+                        && b.getSlot().getStartTime().toLocalDate().equals(lockedDay))
+                .map(this::response).toList();
     }
 
     private void normalizeQueue(UUID instructor, LocalDate day) {
         List<Booking> rows = queue(instructor).stream()
-                .filter(b -> b.getSlot().getStartTime().toLocalDate().equals(day))
+                .filter(b -> !b.isDeleted() && b.getSlot().getStartTime().toLocalDate().equals(day))
                 .toList();
         for (int i = 0; i < rows.size(); i++)
             rows.get(i).setQueueOrder(i);
@@ -305,19 +331,29 @@ public class BookingService {
         UUID instructor = initial.getSlot().getInstructor().getId();
         accounts.lockById(instructor).orElseThrow();
         Booking b = lock(id);
-        if (!state(b).equals("Approved"))
-            throw error(HttpStatus.CONFLICT, "Only waiting bookings may be removed");
-        var previous = reviews.findByBooking_IdOrderByReviewedAtDesc(id);
-        if (previous.isEmpty() || previous.getFirst().getReviewResult().equals("VALID"))
-            throw error(HttpStatus.CONFLICT, "Review the booking as invalid first");
+        String currentState = state(b);
+        if (!currentState.equals("Cancelled")) {
+            if (!currentState.equals("Approved"))
+                throw error(HttpStatus.CONFLICT, "Only invalid or cancelled bookings may be removed");
+            var previous = reviews.findByBooking_IdOrderByReviewedAtDesc(id);
+            if (previous.isEmpty() || previous.getFirst().getReviewResult().equals("VALID"))
+                throw error(HttpStatus.CONFLICT, "Review the booking as invalid first");
+        }
         if (reason == null || reason.isBlank() || reason.length() > 255)
             throw error(HttpStatus.BAD_REQUEST, "Removal reason required (maximum 255 characters)");
         b.setStatus(status("Removed"));
         b.setDeleted(true);
         b.setDeletedAt(now());
         b.setDeletionReason(reason);
-        recalculate(instructor, b.getSlot().getStartTime().toLocalDate(), "Invalid booking removed");
-        return response(b);
+        recalculate(instructor, b.getSlot().getStartTime().toLocalDate(),
+                currentState.equals("Cancelled") ? "Cancelled booking deleted" : "Invalid booking removed");
+        BookingResponse result = response(b);
+        if (currentState.equals("Cancelled")) {
+            reviews.deleteByBooking_Id(id);
+            updates.deleteByBooking_Id(id);
+            bookings.delete(b);
+        }
+        return result;
     }
 
     public BookingResponse transition(UUID instructor, Long id, String action) {
