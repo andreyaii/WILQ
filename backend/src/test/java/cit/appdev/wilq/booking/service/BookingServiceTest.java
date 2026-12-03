@@ -1,0 +1,28 @@
+package cit.appdev.wilq.booking.service;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class BookingServiceTest {
+    @Test
+    void rejectedReviewsDoNotReserveSlots() {
+        assertFalse(BookingService.reservesSlot("Approved", "INVALID", false));
+        assertFalse(BookingService.reservesSlot("Approved", "FAKE", false));
+        assertFalse(BookingService.reservesSlot("Approved", "DUPLICATE", false));
+    }
+
+    @Test
+    void pendingAndValidBookingsStillReserveSlots() {
+        assertTrue(BookingService.reservesSlot("Approved", null, false));
+        assertTrue(BookingService.reservesSlot("Approved", "VALID", false));
+        assertTrue(BookingService.reservesSlot("Ongoing", null, false));
+    }
+
+    @Test
+    void completedAndDeletedBookingsDoNotReserveSlots() {
+        assertFalse(BookingService.reservesSlot("Completed", "VALID", false));
+        assertFalse(BookingService.reservesSlot("Approved", "VALID", true));
+    }
+}

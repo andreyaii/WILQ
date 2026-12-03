@@ -1396,6 +1396,9 @@ td span:not(.status) {
     line-height: 1.5;
     margin-top: 5px;
 }
+.security-card > p.group-account-description {
+    margin-bottom: 16px;
+}
 .queue-number {
     text-align: center;
     margin: 18px 0 15px;
@@ -1480,6 +1483,9 @@ td span:not(.status) {
     flex-direction: column;
     height: auto;
     align-self: start;
+}
+.nas-profile-layout > .profile-card {
+    align-self: stretch;
 }
 .profile-card form {
     display: flex;
@@ -3761,6 +3767,10 @@ td.status-cell {
     min-height: 300px;
     padding: 20px;
 }
+.nas-queue-preview-panel {
+    display: flex;
+    flex-direction: column;
+}
 .nas-recent-list {
     border-top: 1px solid var(--line);
 }
@@ -3841,6 +3851,16 @@ td.status-cell {
 .nas-queue-preview {
     display: flex;
     flex-direction: column;
+}
+.nas-queue-preview-panel .nas-queue-preview {
+    flex: 1;
+}
+.nas-queue-preview-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
 }
 .nas-queue-preview-row {
     display: grid;

@@ -141,6 +141,18 @@ export default function NasDashboard({
     const recent = instructorView
         ? orderedBookings
         : orderedBookings.slice(0, 8);
+    const queuePreview = bookings
+        .filter(
+            (booking) =>
+                booking.status === "Valid" &&
+                booking.scheduledDate === todayKey,
+        )
+        .sort((left, right) =>
+            `${left.scheduledDate}${left.scheduledStartTime}${left.instructor}`.localeCompare(
+                `${right.scheduledDate}${right.scheduledStartTime}${right.instructor}`,
+            ),
+        )
+        .slice(0, 4);
     const calendarBookings = recent.filter(
         (booking) =>
             booking.status !== "Cancelled" && booking.status !== "Invalid",
@@ -526,7 +538,7 @@ export default function NasDashboard({
                         </div>
                     )}
                 </article>
-                <article className="panel nas-panel">
+                <article className="panel nas-panel nas-queue-preview-panel">
                     <div className="panel-heading">
                         <div>
                             <span className="eyebrow">Queue preview</span>
@@ -543,19 +555,8 @@ export default function NasDashboard({
                         )}
                     </div>
                     <div className="nas-queue-preview">
-                        {bookings
-                            .filter(
-                                (booking) =>
-                                    booking.status === "Valid" &&
-                                    booking.scheduledDate === todayKey,
-                            )
-                            .sort((left, right) =>
-                                `${left.scheduledDate}${left.scheduledStartTime}${left.instructor}`.localeCompare(
-                                    `${right.scheduledDate}${right.scheduledStartTime}${right.instructor}`,
-                                ),
-                            )
-                            .slice(0, 4)
-                            .map((booking, index) => (
+                        {queuePreview.length > 0 ? (
+                            queuePreview.map((booking, index) => (
                                 <div
                                     className="nas-queue-preview-row"
                                     key={booking.reference}
@@ -583,7 +584,15 @@ export default function NasDashboard({
                                         {booking.queueStatus}
                                     </span>
                                 </div>
-                            ))}
+                            ))
+                        ) : (
+                            <div className="empty-state compact-empty nas-queue-preview-empty">
+                                <h3>No current queue</h3>
+                                <p>
+                                    No valid bookings are scheduled for today.
+                                </p>
+                            </div>
+                        )}
                     </div>
                 </article>
             </section>

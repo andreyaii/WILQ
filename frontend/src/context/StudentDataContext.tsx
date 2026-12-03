@@ -609,9 +609,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             const reserved = state.bookings.filter(
                 (booking) =>
                     booking.slotId === slot.id &&
-                    (["Pending", "Approved"].includes(booking.status) ||
-                        (booking.status === "Rejected" &&
-                            Boolean(booking.reviewResult))),
+                    ["Pending", "Approved"].includes(booking.status),
             ).length;
             return Math.max(0, slot.capacity - reserved);
         };

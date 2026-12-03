@@ -44,7 +44,7 @@ function BookingSummaryContent({
                 <div>
                     <Icon name="user" size={17} />
                     <span>
-                        Facilitator<strong>{slot.instructor}</strong>
+                        Facilitator<strong>Instructor</strong>
                     </span>
                 </div>
             </div>

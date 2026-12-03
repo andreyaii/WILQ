@@ -97,7 +97,7 @@ export default function NasProfile({
                     </p>
                 </div>
             </div>
-            <div className="profile-layout">
+            <div className="profile-layout nas-profile-layout">
                 <section className="panel profile-card">
                     <div className="profile-hero">
                         <div className="avatar large">

@@ -24,7 +24,6 @@ export default function Profile() {
         profile,
         updateProfile,
         addGroupMember,
-        bookings,
         resetPassword,
         isInitialLoading,
     } = useStudentData();
@@ -512,19 +511,11 @@ export default function Profile() {
                             <Icon name="shield" size={21} />
                         </div>
                         <h2>Group account</h2>
-                        <p>
+                        <p className="group-account-description">
                             Use the group account supplied by your
                             administrator. Do not share its password outside
                             your team.
                         </p>
-                        <div>
-                            <span>Consultation bookings</span>
-                            <strong>
-                                {bookings.length} record
-                                {bookings.length === 1 ? "" : "s"} in this
-                                workspace
-                            </strong>
-                        </div>
                         <button
                             className="secondary-button full"
                             type="button"

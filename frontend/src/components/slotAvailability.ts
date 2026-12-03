@@ -46,9 +46,7 @@ export function slotHasPassed(
 export function isActiveBooking(booking: Booking) {
     return (
         !booking.deleted &&
-        (booking.status === "Pending" ||
-            booking.status === "Approved" ||
-            (booking.status === "Rejected" && Boolean(booking.reviewResult)))
+        (booking.status === "Pending" || booking.status === "Approved")
     );
 }
 
@@ -66,7 +64,7 @@ function isActiveApiBooking(booking: ApiBooking) {
         booking.status === "Removed" ||
         ["INVALID", "FAKE", "DUPLICATE"].includes(booking.reviewResult ?? "")
     ) {
-        return Boolean(booking.reviewResult);
+        return false;
     }
     return true;
 }

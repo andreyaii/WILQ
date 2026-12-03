@@ -44,7 +44,7 @@ export default function BookingConfirmation({
         ? location.state
         : undefined;
     const [purpose, setPurpose] = useState(
-        initialDraft?.purpose ?? "Capstone Consultation",
+        initialDraft?.purpose ?? "Project Consultation",
     );
     const [notes, setNotes] = useState(initialDraft?.notes ?? "");
     const [error, setError] = useState("");
@@ -61,22 +61,21 @@ export default function BookingConfirmation({
 
     // StudentDataContext fetches only the signed-in group's bookings here.
     const activeBooking = bookings.some(isActiveBooking);
-    const validationError = isLoading
-        ? "Checking your booking information…"
-        : loadError
-          ? "Your booking information could not be refreshed. Return to available slots and try again."
-          : activeBooking
-            ? "Your group already has an active booking. Review it before making another booking."
-            : !slot
-              ? "Please choose an available slot before continuing."
-              : slot.isOpen === false ||
-                  slotHasPassed(slot) ||
-                  getRemainingSeats(slot) < 1
-                ? "This consultation time is no longer available. Please choose another time."
-                : "";
+    const validationError = loadError
+        ? "Your booking information could not be refreshed. Return to available slots and try again."
+        : activeBooking
+          ? "Your group already has an active booking. Review it before making another booking."
+          : !slot
+            ? "Please choose an available slot before continuing."
+            : slot.isOpen === false ||
+                slotHasPassed(slot) ||
+                getRemainingSeats(slot) < 1
+              ? "This consultation time is no longer available. Please choose another time."
+              : "";
 
     const continueToReview = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (isLoading) return;
         if (validationError) {
             setError(validationError);
             return;
@@ -89,6 +88,7 @@ export default function BookingConfirmation({
 
     const confirmBooking = async () => {
         if (submittingRef.current) return;
+        if (isLoading) return;
         if (!slot || validationError || slotHasPassed(slot)) {
             setError(
                 validationError || "This consultation time has already passed.",
@@ -213,12 +213,12 @@ export default function BookingConfirmation({
                         </div>
                         <div className="detail-grid">
                             <div>
-                                <span>Consultation type</span>
+                                <span>Booking type</span>
                                 <strong>{purpose}</strong>
                             </div>
                             <div>
                                 <span>Facilitator</span>
-                                <strong>{slot.instructor}</strong>
+                                <strong>Instructor</strong>
                             </div>
                             <div>
                                 <span>Location</span>
@@ -260,6 +260,7 @@ export default function BookingConfirmation({
                                         type="button"
                                         disabled={
                                             submitting ||
+                                            isLoading ||
                                             Boolean(validationError)
                                         }
                                         onClick={confirmBooking}
@@ -275,7 +276,7 @@ export default function BookingConfirmation({
                             <form onSubmit={continueToReview}>
                                 <div className="notes-field">
                                     <label htmlFor="booking-purpose">
-                                        Consultation type
+                                        Booking type
                                     </label>
                                     <select
                                         id="booking-purpose"
@@ -285,12 +286,10 @@ export default function BookingConfirmation({
                                         }
                                         required
                                     >
-                                        <option>Capstone Consultation</option>
-                                        <option>
-                                            Capstone Proposal Review
-                                        </option>
+                                        <option>Project Consultation</option>
+                                        <option>Proposal Review</option>
                                         <option>Progress Review</option>
-                                        <option>Technical Issue</option>
+                                        <option>Technical Consultation</option>
                                         <option>Other</option>
                                     </select>
                                 </div>
@@ -323,7 +322,10 @@ export default function BookingConfirmation({
                                     <button
                                         className="primary-button"
                                         type="submit"
-                                        disabled={Boolean(validationError)}
+                                        disabled={
+                                            isLoading ||
+                                            Boolean(validationError)
+                                        }
                                     >
                                         Continue to confirmation
                                         <Icon name="arrow" size={16} />

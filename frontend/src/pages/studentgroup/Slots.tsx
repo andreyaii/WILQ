@@ -532,7 +532,7 @@ export default function Slots() {
                     </span>
                 </div>
             </section>
-            D
+            
             <BookingSummaryModal
                 slot={selectedSlot ?? modalSlot}
                 open={modalOpen}

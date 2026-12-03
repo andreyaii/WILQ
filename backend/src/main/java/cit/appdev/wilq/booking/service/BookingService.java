@@ -97,7 +97,24 @@ public class BookingService {
     }
 
     private boolean active(Booking b) {
-        return ACTIVE.contains(state(b));
+        if (b.isDeleted())
+            return false;
+        String bookingState = state(b);
+        String result = bookingState.equals("Approved") ? reviewResult(b) : null;
+        return reservesSlot(bookingState, result, false);
+    }
+
+    static boolean reservesSlot(String bookingState, String reviewResult, boolean deleted) {
+        if (deleted || !ACTIVE.contains(bookingState))
+            return false;
+        return !bookingState.equals("Approved")
+                || (!"INVALID".equals(reviewResult)
+                        && !"FAKE".equals(reviewResult)
+                        && !"DUPLICATE".equals(reviewResult));
+    }
+
+    private boolean hasActiveBookingInSlot(Long slotId) {
+        return bookings.findBySlot_Id(slotId).stream().anyMatch(this::active);
     }
 
     private String reviewResult(Booking b) {
@@ -144,7 +161,7 @@ public class BookingService {
 
     public List<SlotResponse> available() {
         return slots.findByOpenTrueAndStartTimeAfterOrderByStartTimeAsc(now()).stream()
-                .filter(s -> !bookings.existsBySlot_IdAndStatus_StatusNameIn(s.getId(), ACTIVE))
+                .filter(s -> !hasActiveBookingInSlot(s.getId()))
                 .map(s -> SlotMapper.toResponse(s, true)).toList();
     }
 
@@ -165,7 +182,7 @@ public class BookingService {
 
     public List<SlotResponse> instructorSlots(UUID id) {
         return slots.findByInstructor_IdOrderByStartTimeAsc(id).stream().map(s -> SlotMapper.toResponse(s,
-                s.isOpen() && !bookings.existsBySlot_IdAndStatus_StatusNameIn(s.getId(), ACTIVE))).toList();
+                s.isOpen() && !hasActiveBookingInSlot(s.getId()))).toList();
     }
 
     public BookingResponse book(UUID accountId, BookingRequest req) {
@@ -177,7 +194,7 @@ public class BookingService {
         Slot s = slots.lockById(req.getSlotId()).orElseThrow();
 
         if (!s.isOpen() || !s.getStartTime().isAfter(now())
-                || bookings.existsBySlot_IdAndStatus_StatusNameIn(s.getId(), ACTIVE)) {
+                || hasActiveBookingInSlot(s.getId())) {
             throw error(HttpStatus.CONFLICT, "Slot unavailable");
         }
 
@@ -234,7 +251,7 @@ public class BookingService {
             throw error(HttpStatus.FORBIDDEN, "Not your consultation slot");
         if (!slot.getStartTime().isAfter(now()))
             throw error(HttpStatus.CONFLICT, "Past consultation slots cannot be changed");
-        if (!open && bookings.existsBySlot_IdAndStatus_StatusNameIn(slot.getId(), ACTIVE))
+        if (!open && hasActiveBookingInSlot(slot.getId()))
             throw error(HttpStatus.CONFLICT, "A booked consultation slot cannot be closed");
         slot.setOpen(open);
         return SlotMapper.toResponse(slot, open);
