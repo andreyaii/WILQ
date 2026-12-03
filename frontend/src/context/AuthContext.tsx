@@ -91,10 +91,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const logout = async (): Promise<void> => {
-        await logoutRequest();
-
-        tokenStore.set(null);
-        setCurrentUser(null);
+        try {
+            await logoutRequest();
+        } finally {
+            tokenStore.set(null);
+            setCurrentUser(null);
+        }
     };
 
     return (

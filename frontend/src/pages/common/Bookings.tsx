@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     type BookingStatus,
     formatDate,
@@ -22,7 +23,8 @@ function StatusBadge({ status }: { status: BookingStatus }) {
 
 export default function Bookings() {
     const navigate = useNavigate();
-    const { myBookings, getSlot, getBookingSchedule } = useStudentData();
+    const { myBookings, getSlot, getBookingSchedule, isInitialLoading } =
+        useStudentData();
     const [filter, setFilter] = useState<FilterStatus>("All");
     const [query, setQuery] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
@@ -79,6 +81,8 @@ export default function Bookings() {
         "Completed",
         "Cancelled",
     ];
+
+    if (isInitialLoading) return <PageSkeleton kind="bookings" />;
 
     return (
         <main className="student-page">

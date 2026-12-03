@@ -123,6 +123,7 @@ type StudentDataValue = WorkspaceState & {
     selectedSlotId: string | null;
     setSelectedSlotId: (slotId: string | null) => void;
     isLoading: boolean;
+    isInitialLoading: boolean;
     loadError: string;
     getSlot: (slotId: string) => ConsultationSlot | undefined;
     getBooking: (reference: string) => Booking | undefined;
@@ -370,6 +371,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
     const [state, setState] = useState<WorkspaceState>(EMPTY_STATE);
     const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
     const [loadError, setLoadError] = useState("");
     const [sessionClock, setSessionClock] = useState(0);
     const requestVersion = useRef(0);
@@ -389,6 +391,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
         const requestId = ++requestVersion.current;
         if (!currentUser) {
             setState(EMPTY_STATE);
+            setLoadedUserId(null);
             setLoadError("");
             setIsLoading(false);
             return;
@@ -458,7 +461,10 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             if (requestId !== requestVersion.current) return;
             throw error;
         } finally {
-            if (requestId === requestVersion.current) setIsLoading(false);
+            if (requestId === requestVersion.current) {
+                setIsLoading(false);
+                setLoadedUserId(currentUser.id);
+            }
         }
     }, [currentUser]);
 
@@ -779,12 +785,17 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             await changePassword(currentPassword, newPassword);
         };
 
+        const isInitialLoading =
+            isInitializing ||
+            Boolean(currentUser && loadedUserId !== currentUser.id);
+
         return {
             ...state,
             myBookings,
             selectedSlotId,
             setSelectedSlotId,
             isLoading: isLoading || isInitializing,
+            isInitialLoading,
             loadError,
             getSlot,
             getBooking,
@@ -815,6 +826,8 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
         selectedSlotId,
         isLoading,
         isInitializing,
+        currentUser,
+        loadedUserId,
         loadError,
         refresh,
         applyBooking,
@@ -834,11 +847,6 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                     >
                         Retry
                     </button>
-                </div>
-            )}
-            {isLoading && (
-                <div className="notice-banner" role="status">
-                    Loading account data from the server…
                 </div>
             )}
             {children}

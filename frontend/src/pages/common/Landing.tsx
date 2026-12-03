@@ -1,4 +1,5 @@
 import { type SubmitEvent, useState } from "react";
+import { useLocation } from "react-router";
 import { register } from "../../api/auth";
 import wilqlogo from "../../assets/wilqlogo.png";
 import ContactOfficeCard from "../../components/ContactOfficeCard";
@@ -30,6 +31,30 @@ function EyeIcon({ hidden }: { hidden: boolean }) {
 
 export default function Landing({ onLogin }: LandingProps) {
     const { login, isInitializing } = useAuth();
+    const location = useLocation();
+
+    const initialAuthNotice = (() => {
+        const state = location.state;
+        if (
+            typeof state !== "object" ||
+            state === null ||
+            !("authNotice" in state)
+        ) {
+            return null;
+        }
+        const notice = state.authNotice;
+        if (
+            typeof notice !== "object" ||
+            notice === null ||
+            !("type" in notice) ||
+            !("message" in notice) ||
+            (notice.type !== "success" && notice.type !== "error") ||
+            typeof notice.message !== "string"
+        ) {
+            return null;
+        }
+        return { type: notice.type, message: notice.message };
+    })();
 
     const [mode, setMode] = useState<AuthMode>("login");
     const [showContact, setShowContact] = useState(false);
@@ -42,10 +67,16 @@ export default function Landing({ onLogin }: LandingProps) {
 
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [passwordInvalid, setPasswordInvalid] = useState(false);
+    const [shakePassword, setShakePassword] = useState(false);
 
     const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const [error, setError] = useState(
+        initialAuthNotice?.type === "error" ? initialAuthNotice.message : "",
+    );
+    const [success, setSuccess] = useState(
+        initialAuthNotice?.type === "success" ? initialAuthNotice.message : "",
+    );
 
     const isSignup = mode === "signup";
     const isBusy = isLoading || isInitializing;
@@ -58,6 +89,8 @@ export default function Landing({ onLogin }: LandingProps) {
         setConfirmPassword("");
         setShowPassword(false);
         setShowConfirmPassword(false);
+        setPasswordInvalid(false);
+        setShakePassword(false);
     };
 
     const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -69,6 +102,8 @@ export default function Landing({ onLogin }: LandingProps) {
 
         setError("");
         setSuccess("");
+        setPasswordInvalid(false);
+        setShakePassword(false);
 
         if (isSignup && password !== confirmPassword) {
             setError("Passwords do not match.");
@@ -103,11 +138,19 @@ export default function Landing({ onLogin }: LandingProps) {
                 onLogin(account.role);
             }
         } catch (error) {
-            setError(
+            const message =
                 error instanceof Error
                     ? error.message
-                    : "Something went wrong. Please try again.",
-            );
+                    : "Something went wrong. Please try again.";
+            if (
+                !isSignup &&
+                message.trim().toLowerCase() === "invalid credentials"
+            ) {
+                setPasswordInvalid(true);
+                window.requestAnimationFrame(() => setShakePassword(true));
+            } else {
+                setError(message);
+            }
         } finally {
             setIsLoading(false);
         }
@@ -292,9 +335,11 @@ export default function Landing({ onLogin }: LandingProps) {
                                 name="username"
                                 autoComplete="username"
                                 value={username}
-                                onChange={(event) =>
-                                    setUsername(event.target.value)
-                                }
+                                onChange={(event) => {
+                                    setUsername(event.target.value);
+                                    setPasswordInvalid(false);
+                                    setShakePassword(false);
+                                }}
                                 placeholder="Enter your username"
                                 maxLength={isSignup ? 100 : undefined}
                                 disabled={isBusy}
@@ -304,7 +349,15 @@ export default function Landing({ onLogin }: LandingProps) {
 
                         <label htmlFor="landing-password">Password *</label>
 
-                        <div className="landing-input">
+                        <div
+                            className={[
+                                "landing-input",
+                                passwordInvalid && "landing-input-invalid",
+                                shakePassword && "landing-input-shake",
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                        >
                             <span className="landing-field-icon">
                                 <Icon name="lock" size={18} />
                             </span>
@@ -313,15 +366,23 @@ export default function Landing({ onLogin }: LandingProps) {
                                 id="landing-password"
                                 name="password"
                                 type={showPassword ? "text" : "password"}
+                                aria-invalid={passwordInvalid}
+                                aria-describedby={
+                                    passwordInvalid
+                                        ? "landing-password-error"
+                                        : undefined
+                                }
                                 autoComplete={
                                     isSignup
                                         ? "new-password"
                                         : "current-password"
                                 }
                                 value={password}
-                                onChange={(event) =>
-                                    setPassword(event.target.value)
-                                }
+                                onChange={(event) => {
+                                    setPassword(event.target.value);
+                                    setPasswordInvalid(false);
+                                    setShakePassword(false);
+                                }}
                                 placeholder={
                                     isSignup
                                         ? "At least 8 characters"
@@ -346,6 +407,16 @@ export default function Landing({ onLogin }: LandingProps) {
                                 <EyeIcon hidden={showPassword} />
                             </button>
                         </div>
+                        {passwordInvalid && (
+                            <span
+                                id="landing-password-error"
+                                className="landing-password-error-message"
+                                role="alert"
+                            >
+                                Invalid credentials. Check your username and
+                                password.
+                            </span>
+                        )}
 
                         {isSignup && (
                             <>

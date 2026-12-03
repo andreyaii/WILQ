@@ -41,6 +41,7 @@ export type NasBooking = {
 
 type Value = {
     bookings: NasBooking[];
+    isInitialLoading: boolean;
     setBookingStatus: (
         reference: string,
         status: NasBookingStatus,
@@ -79,6 +80,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         bookings: sourceBookings,
         slots,
         sessions,
+        isInitialLoading,
         getBookingSchedule,
         updateBookingStatus,
         deleteBooking: removeBooking,
@@ -167,6 +169,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
 
         return {
             bookings,
+            isInitialLoading,
             setBookingStatus: async (reference, status) => {
                 if (status !== "Valid" && status !== "Invalid") {
                     throw new Error(
@@ -183,6 +186,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         sourceBookings,
         slots,
         sessions,
+        isInitialLoading,
         getBookingSchedule,
         updateBookingStatus,
         removeBooking,

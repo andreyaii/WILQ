@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     type NasBookingStatus,
     useNasData,
@@ -16,7 +17,7 @@ type FilterStatus = "All" | NasBookingStatus;
 const PAGE_SIZE = 8;
 
 export default function SubmittedBookings() {
-    const { bookings, deleteBookings } = useNasData();
+    const { bookings, deleteBookings, isInitialLoading } = useNasData();
     const [searchParams] = useSearchParams();
     const [filter, setFilter] = useState<FilterStatus>("All");
     const [query, setQuery] = useState("");
@@ -164,6 +165,8 @@ export default function SubmittedBookings() {
         value === "All"
             ? bookings.length
             : bookings.filter((booking) => booking.status === value).length;
+
+    if (isInitialLoading) return <PageSkeleton kind="submitted-bookings" />;
 
     return (
         <main className="student-page">

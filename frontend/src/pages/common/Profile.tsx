@@ -1,6 +1,8 @@
 import { type SubmitEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
+import { useAuth } from "../../context/AuthContext.tsx";
 import {
     getInitials,
     type StudentMember,
@@ -17,8 +19,15 @@ type EditableStudentProfileField =
 
 export default function Profile() {
     const navigate = useNavigate();
-    const { profile, updateProfile, addGroupMember, bookings, resetPassword } =
-        useStudentData();
+    const { logout } = useAuth();
+    const {
+        profile,
+        updateProfile,
+        addGroupMember,
+        bookings,
+        resetPassword,
+        isInitialLoading,
+    } = useStudentData();
     const [draft, setDraft] = useState<StudentProfile>(profile);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState("");
@@ -147,19 +156,34 @@ export default function Profile() {
 
         try {
             await resetPassword(currentPassword, newPassword);
-            setResetSuccess(
-                "Group account password has been updated successfully.",
-            );
-            setCurrentPassword("");
-            setNewPassword("");
-            setConfirmNewPassword("");
         } catch (reason) {
             setResetError(
                 reason instanceof Error
                     ? reason.message
                     : "Failed to update password.",
             );
+            return;
         }
+
+        setResetSuccess("Password updated. Signing you out...");
+        let authNotice: { type: "success" | "error"; message: string } = {
+            type: "success",
+            message: "Password updated. Sign in again with your new password.",
+        };
+        try {
+            await logout();
+        } catch (reason) {
+            console.error(
+                "Could not complete server sign-out after the password changed.",
+                reason,
+            );
+            authNotice = {
+                type: "error",
+                message:
+                    "Password updated, but server sign-out could not be confirmed. Please sign in again.",
+            };
+        }
+        navigate("/login", { replace: true, state: { authNotice } });
     };
 
     const openResetModal = () => {
@@ -170,6 +194,8 @@ export default function Profile() {
         setConfirmNewPassword("");
         setIsResetModalOpen(true);
     };
+
+    if (isInitialLoading) return <PageSkeleton kind="student-profile" />;
 
     return (
         <main className="student-page">
@@ -654,6 +680,7 @@ export default function Profile() {
                                 <button
                                     type="button"
                                     className="text-button"
+                                    aria-pressed={showPasswords}
                                     onClick={() =>
                                         setShowPasswords(!showPasswords)
                                     }

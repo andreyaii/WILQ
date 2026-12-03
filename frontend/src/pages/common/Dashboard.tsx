@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     type BookingStatus,
     formatDate,
@@ -18,12 +19,17 @@ function StatusBadge({ status }: { status: BookingStatus }) {
     );
 }
 
+function formatKpi(value: number) {
+    return value === 0 ? "--" : String(value).padStart(2, "0");
+}
+
 export default function Dashboard() {
     const navigate = useNavigate();
     const {
         myBookings,
         slots,
         profile,
+        isInitialLoading,
         getSlot,
         getRemainingSeats,
         getBookingSchedule,
@@ -85,6 +91,8 @@ export default function Dashboard() {
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, 3);
 
+    if (isInitialLoading) return <PageSkeleton kind="student-dashboard" />;
+
     return (
         <main className="student-page dashboard-page">
             <div className="page-header">
@@ -110,36 +118,36 @@ export default function Dashboard() {
                 {[
                     {
                         label: "Total bookings",
-                        value: String(myBookings.length).padStart(2, "0"),
+                        value: formatKpi(myBookings.length),
                         note: "All requests in this workspace",
                         icon: "file" as const,
                         tone: "blue",
                     },
                     {
                         label: "Pending review",
-                        value: String(
+                        value: formatKpi(
                             myBookings.filter(
                                 (booking) => booking.status === "Pending",
                             ).length,
-                        ).padStart(2, "0"),
+                        ),
                         note: "Awaiting a decision",
                         icon: "clock" as const,
                         tone: "amber",
                     },
                     {
                         label: "Approved",
-                        value: String(
+                        value: formatKpi(
                             myBookings.filter(
                                 (booking) => booking.status === "Approved",
                             ).length,
-                        ).padStart(2, "0"),
+                        ),
                         note: "Upcoming consultations",
                         icon: "check" as const,
                         tone: "green",
                     },
                     {
                         label: "Completed",
-                        value: String(completed).padStart(2, "0"),
+                        value: formatKpi(completed),
                         note: "Marked as completed",
                         icon: "trend" as const,
                         tone: "violet",
@@ -151,7 +159,15 @@ export default function Dashboard() {
                         </div>
                         <div>
                             <span>{stat.label}</span>
-                            <strong>{stat.value}</strong>
+                            <strong
+                                className={
+                                    stat.value === "--"
+                                        ? "stat-kpi-empty"
+                                        : undefined
+                                }
+                            >
+                                {stat.value}
+                            </strong>
                             <small>{stat.note}</small>
                         </div>
                     </article>

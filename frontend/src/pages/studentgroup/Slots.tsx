@@ -4,6 +4,7 @@ import { getStudentSlots } from "../../api/booking";
 import BookingStepper from "../../components/BookingStepper.tsx";
 import BookingSummaryModal from "../../components/BookingSummaryModal.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     addCalendarDays,
     availableSlotIds,
@@ -49,6 +50,7 @@ export default function Slots() {
         getSlot,
         refresh,
         isLoading,
+        isInitialLoading,
         loadError,
     } = useStudentData();
     const bookingDraft = isBookingDraft(location.state)
@@ -244,6 +246,9 @@ export default function Slots() {
         clearSelection();
         setReload((value) => value + 1);
     };
+
+    if (scheduleLoading || isInitialLoading)
+        return <PageSkeleton kind="slots" />;
 
     return (
         <main className="student-page">

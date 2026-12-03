@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     type BookingStatus,
     formatDate,
@@ -30,8 +31,13 @@ function timestamp(value: string) {
 export default function BookingDetails() {
     const navigate = useNavigate();
     const { bookingId = "" } = useParams();
-    const { getSlot, getBooking, getBookingSchedule, cancelBooking } =
-        useStudentData();
+    const {
+        getSlot,
+        getBooking,
+        getBookingSchedule,
+        cancelBooking,
+        isInitialLoading,
+    } = useStudentData();
     const booking = getBooking(decodeURIComponent(bookingId));
     const slot = booking ? getSlot(booking.slotId) : undefined;
     const schedule = booking
@@ -39,6 +45,8 @@ export default function BookingDetails() {
         : undefined;
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+
+    if (isInitialLoading) return <PageSkeleton kind="booking-details" />;
 
     if (!booking) {
         return (

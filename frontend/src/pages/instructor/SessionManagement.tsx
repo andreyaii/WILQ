@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import { manilaDateKey } from "../../components/slotAvailability.ts";
 import {
     type ConsultationSessionStatus,
@@ -42,6 +43,7 @@ export default function SessionManagement() {
         pauseConsultation,
         resumeConsultation,
         endConsultation,
+        isInitialLoading,
     } = useStudentData();
     const [selectedDate, setSelectedDate] = useState("");
     const [feedback, setFeedback] = useState<{
@@ -181,6 +183,8 @@ export default function SessionManagement() {
             );
         }
     };
+
+    if (isInitialLoading) return <PageSkeleton kind="session-management" />;
 
     return (
         <main className="student-page instructor-page">

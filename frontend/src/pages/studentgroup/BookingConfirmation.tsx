@@ -2,6 +2,7 @@ import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import BookingStepper from "../../components/BookingStepper.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     isActiveBooking,
     slotHasPassed,
@@ -28,6 +29,7 @@ export default function BookingConfirmation({
         bookings,
         getRemainingSeats,
         isLoading,
+        isInitialLoading,
         loadError,
     } = useStudentData();
     const routeSlotId =
@@ -138,6 +140,8 @@ export default function BookingConfirmation({
             { state: { ...draft, slotId: slot?.id } },
         );
     };
+
+    if (isInitialLoading) return <PageSkeleton kind="confirmation" />;
 
     return (
         <main className="student-page">

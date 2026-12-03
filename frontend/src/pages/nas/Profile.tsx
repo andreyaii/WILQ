@@ -1,7 +1,10 @@
 import { type SubmitEvent, useState } from "react";
+import { useNavigate } from "react-router";
 import { changePassword } from "../../api/account.ts";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
+import { useStudentData } from "../../context/StudentDataContext.tsx";
 
 type ProfileMode = "moderator" | "instructor";
 
@@ -10,11 +13,14 @@ export default function NasProfile({
 }: {
     mode?: ProfileMode;
 }) {
-    const { currentUser } = useAuth();
+    const navigate = useNavigate();
+    const { currentUser, logout } = useAuth();
+    const { isInitialLoading } = useStudentData();
     const [passwordOpen, setPasswordOpen] = useState(false);
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
+    const [showPasswords, setShowPasswords] = useState(false);
     const [passwordError, setPasswordError] = useState("");
     const [passwordSuccess, setPasswordSuccess] = useState("");
     const [isSavingPassword, setIsSavingPassword] = useState(false);
@@ -30,6 +36,7 @@ export default function NasProfile({
         setNewPassword("");
         setConfirmPassword("");
         setPasswordError("");
+        setShowPasswords(false);
     };
 
     const submitPassword = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -44,20 +51,39 @@ export default function NasProfile({
         setIsSavingPassword(true);
         try {
             await changePassword(currentPassword, newPassword);
-            setPasswordSuccess("Password updated successfully.");
-            setCurrentPassword("");
-            setNewPassword("");
-            setConfirmPassword("");
         } catch (error) {
             setPasswordError(
                 error instanceof Error
                     ? error.message
                     : "The password could not be updated.",
             );
-        } finally {
             setIsSavingPassword(false);
+            return;
         }
+
+        setPasswordSuccess("Password updated. Signing you out...");
+        setIsSavingPassword(false);
+        let authNotice: { type: "success" | "error"; message: string } = {
+            type: "success",
+            message: "Password updated. Sign in again with your new password.",
+        };
+        try {
+            await logout();
+        } catch (error) {
+            console.error(
+                "Could not complete server sign-out after the password changed.",
+                error,
+            );
+            authNotice = {
+                type: "error",
+                message:
+                    "Password updated, but server sign-out could not be confirmed. Please sign in again.",
+            };
+        }
+        navigate("/login", { replace: true, state: { authNotice } });
     };
+
+    if (isInitialLoading) return <PageSkeleton kind="staff-profile" />;
 
     return (
         <main className="student-page">
@@ -233,7 +259,9 @@ export default function NasProfile({
                                     <Icon name="lock" size={16} />
                                     <input
                                         id={`${prefix}-current-password`}
-                                        type="password"
+                                        type={
+                                            showPasswords ? "text" : "password"
+                                        }
                                         value={currentPassword}
                                         onChange={(event) =>
                                             setCurrentPassword(
@@ -252,7 +280,9 @@ export default function NasProfile({
                                     <Icon name="lock" size={16} />
                                     <input
                                         id={`${prefix}-new-password`}
-                                        type="password"
+                                        type={
+                                            showPasswords ? "text" : "password"
+                                        }
                                         value={newPassword}
                                         onChange={(event) =>
                                             setNewPassword(event.target.value)
@@ -271,7 +301,9 @@ export default function NasProfile({
                                     <Icon name="lock" size={16} />
                                     <input
                                         id={`${prefix}-confirm-password`}
-                                        type="password"
+                                        type={
+                                            showPasswords ? "text" : "password"
+                                        }
                                         value={confirmPassword}
                                         onChange={(event) =>
                                             setConfirmPassword(
@@ -283,6 +315,23 @@ export default function NasProfile({
                                         required
                                     />
                                 </div>
+                            </div>
+                            <div className="reset-toggle-wrap">
+                                <button
+                                    type="button"
+                                    className="text-button"
+                                    aria-pressed={showPasswords}
+                                    onClick={() =>
+                                        setShowPasswords((shown) => !shown)
+                                    }
+                                >
+                                    <Icon name="eye" size={14} />
+                                    <span>
+                                        {showPasswords
+                                            ? "Hide passwords"
+                                            : "Show passwords"}
+                                    </span>
+                                </button>
                             </div>
                             {passwordError && (
                                 <div className="form-error" role="alert">

@@ -27,6 +27,7 @@ import cit.appdev.wilq.slot.mapper.SlotMapper;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -35,8 +36,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-
-import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -419,7 +418,10 @@ public class BookingService {
                     cursor = t;
                 continue;
             }
-            LocalDateTime next = cursor == null ? b.getSlot().getStartTime() : cursor;
+            LocalDateTime scheduledStart = b.getSlot().getStartTime();
+            LocalDateTime next = cursor == null || cursor.isBefore(scheduledStart)
+                    ? scheduledStart
+                    : cursor;
             if (day.equals(t.toLocalDate()) && next.isBefore(t))
                 next = t;
             if (!next.equals(b.getExpectedStartTime())) {

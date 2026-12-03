@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import { manilaDateKey } from "../../components/slotAvailability.ts";
 import { type NasBooking, useNasData } from "../../context/NasDataContext.tsx";
 import {
@@ -9,7 +10,7 @@ import {
 } from "./NasComponents.tsx";
 
 export default function QueueManagement() {
-    const { bookings, swapBookingSlots } = useNasData();
+    const { bookings, swapBookingSlots, isInitialLoading } = useNasData();
     const [reviewReference, setReviewReference] = useState<string | null>(null);
     const [movingReference, setMovingReference] = useState<string | null>(null);
     const [queueError, setQueueError] = useState("");
@@ -129,6 +130,8 @@ export default function QueueManagement() {
         if (!target) return;
         void swap(booking, target);
     };
+
+    if (isInitialLoading) return <PageSkeleton kind="queue" />;
 
     return (
         <main className="student-page">

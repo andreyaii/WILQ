@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
+import PageSkeleton from "../../components/PageSkeleton.tsx";
 import { manilaDateKey } from "../../components/slotAvailability.ts";
 import { type NasBooking, useNasData } from "../../context/NasDataContext.tsx";
 import {
@@ -116,7 +117,7 @@ export default function NasDashboard({
     mode?: "moderator" | "instructor";
 }) {
     const navigate = useNavigate();
-    const { bookings } = useNasData();
+    const { bookings, isInitialLoading } = useNasData();
     const [submissionView, setSubmissionView] = useState<"list" | "calendar">(
         "calendar",
     );
@@ -167,6 +168,15 @@ export default function NasDashboard({
     const hours = Array.from({ length: 12 }, (_, index) => index + 7);
     const hourHeight = 58;
 
+    if (isInitialLoading)
+        return (
+            <PageSkeleton
+                kind={
+                    instructorView ? "instructor-dashboard" : "staff-dashboard"
+                }
+            />
+        );
+
     return (
         <main
             className={
@@ -203,11 +213,6 @@ export default function NasDashboard({
                         View submitted bookings
                     </button>
                 )}
-            </div>
-            <div className="nas-mock-note">
-                <Icon name="info" size={15} />
-                Student bookings and moderator updates are shared in this
-                browser’s local storage; they are not saved to the database.
             </div>
             <section className="stats-grid" aria-label="NAS booking summary">
                 {[
@@ -246,8 +251,16 @@ export default function NasDashboard({
                         </div>
                         <div>
                             <span>{stat.label}</span>
-                            <strong>
-                                {String(stat.value).padStart(2, "0")}
+                            <strong
+                                className={
+                                    stat.value === 0
+                                        ? "stat-kpi-empty"
+                                        : undefined
+                                }
+                            >
+                                {stat.value === 0
+                                    ? "--"
+                                    : String(stat.value).padStart(2, "0")}
                             </strong>
                             <small>{stat.note}</small>
                         </div>
