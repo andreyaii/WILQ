@@ -314,7 +314,7 @@ export default function Landing({ onLogin }: LandingProps) {
                                         </option>
                                         <option
                                             value="Others"
-                                            className="text-[var(--ink)]"
+                                            className="text-(--ink)"
                                         >
                                             Others
                                         </option>

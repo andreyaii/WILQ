@@ -11,7 +11,7 @@ export type NasBookingStatus =
     | "Invalid"
     | "Cancelled"
     | "Completed";
-export type QueueStatus = "Waiting" | "Next" | "In progress";
+type QueueStatus = "Waiting" | "Next" | "In progress";
 
 export type NasBooking = {
     id: string;

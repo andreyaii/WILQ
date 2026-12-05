@@ -92,6 +92,7 @@ export default function Slots() {
         return () => window.clearInterval(timer);
     }, []);
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: The dependencies are correct; we only want to refresh when the reload counter changes.
     useEffect(() => {
         let cancelled = false;
         setScheduleLoading(true);
@@ -337,7 +338,7 @@ export default function Slots() {
                                         clearSelection();
                                     setRequestedDate(date);
                                 }}
-                                className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border py-3 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-[var(--navy)] ${selected ? "border-[var(--mustard)] bg-[var(--mustard)] text-[var(--navy)] shadow-sm" : enabled ? "border-[var(--line)] bg-white text-[var(--navy)] hover:border-[var(--mustard)]" : "cursor-not-allowed border-[var(--line)] bg-slate-50 text-slate-500"}`}
+                                className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border py-3 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-(--navy) ${selected ? "border-(--mustard) bg-(--mustard) text-(--navy) shadow-sm" : enabled ? "border-(--line) bg-white text-(--navy) hover:border-(--mustard)" : "cursor-not-allowed border-(--line) bg-slate-50 text-slate-500"}`}
                             >
                                 <span>{label.weekday}</span>
                                 <strong className="text-lg leading-none">
@@ -350,15 +351,12 @@ export default function Slots() {
                 </div>
 
                 {loading && (
-                    <p
-                        role="status"
-                        className="my-3 text-sm text-[var(--muted)]"
-                    >
+                    <p role="status" className="my-3 text-sm text-(--muted)">
                         Loading consultation schedule…
                     </p>
                 )}
                 {unavailable && (
-                    <p role="alert" className="my-3 text-sm text-[var(--red)]">
+                    <p role="alert" className="my-3 text-sm text-(--red)">
                         {scheduleError || loadError}
                     </p>
                 )}
@@ -504,7 +502,7 @@ export default function Slots() {
                                             );
                                         })
                                     ) : (
-                                        <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-center text-xs text-[var(--muted)]">
+                                        <p className="rounded-lg border border-dashed border-(--line) p-4 text-center text-xs text-(--muted)">
                                             {loading
                                                 ? "Checking schedule…"
                                                 : `No ${period.label.toLowerCase()} consultation times available.`}
@@ -514,7 +512,7 @@ export default function Slots() {
                                         !periodSlots.some((slot) =>
                                             canPick(slot),
                                         ) && (
-                                            <p className="p-2 text-xs text-[var(--muted)]">
+                                            <p className="p-2 text-xs text-(--muted)">
                                                 No available times remain in
                                                 this period.
                                             </p>
@@ -532,7 +530,7 @@ export default function Slots() {
                     </span>
                 </div>
             </section>
-            
+
             <BookingSummaryModal
                 slot={selectedSlot ?? modalSlot}
                 open={modalOpen}

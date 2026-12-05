@@ -35,7 +35,8 @@ async function send(path: string, init: RequestInit): Promise<Response> {
             ...init,
             credentials: "include",
         });
-    } catch  {
+    } catch {
+        // biome-ignore lint/style/useErrorCause: The cause is not needed here, as the error is always the same.
         throw new ApiError(
             0,
             "Cannot reach the server. Check your connection and try again.",
