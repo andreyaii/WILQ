@@ -33,9 +33,14 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -117,6 +122,41 @@ public class BookingService {
         return bookings.findBySlot_Id(slotId).stream().anyMatch(this::active);
     }
 
+    private Set<Long> activeBookedSlotIds(List<Slot> candidateSlots) {
+        if (candidateSlots.isEmpty()) {
+            return Set.of();
+        }
+
+        List<Long> slotIds = candidateSlots.stream().map(Slot::getId).toList();
+        List<Booking> candidates = bookings.findActiveBySlotIds(slotIds, ACTIVE);
+        List<Long> approvedBookingIds = candidates.stream()
+                .filter(booking -> state(booking).equals("Approved"))
+                .map(Booking::getId)
+                .toList();
+        Map<Long, String> latestReviewResults = new HashMap<>();
+
+        if (!approvedBookingIds.isEmpty()) {
+            Set<Long> seenBookingIds = new HashSet<>();
+            for (BookingReview review : reviews.findByBookingIdsOrderByLatestReview(approvedBookingIds)) {
+                Long bookingId = review.getBooking().getId();
+                if (seenBookingIds.add(bookingId)) {
+                    latestReviewResults.put(bookingId, review.getReviewResult());
+                }
+            }
+        }
+
+        return candidates.stream()
+                .filter(booking -> {
+                    String bookingState = state(booking);
+                    String reviewResult = bookingState.equals("Approved")
+                            ? latestReviewResults.get(booking.getId())
+                            : null;
+                    return reservesSlot(bookingState, reviewResult, booking.isDeleted());
+                })
+                .map(booking -> booking.getSlot().getId())
+                .collect(Collectors.toSet());
+    }
+
     private String reviewResult(Booking b) {
         return reviews.findByBooking_IdOrderByReviewedAtDesc(b.getId()).stream()
                 .findFirst().map(BookingReview::getReviewResult).orElse(null);
@@ -160,8 +200,10 @@ public class BookingService {
     }
 
     public List<SlotResponse> available() {
-        return slots.findByOpenTrueAndStartTimeAfterOrderByStartTimeAsc(now()).stream()
-                .filter(s -> !hasActiveBookingInSlot(s.getId()))
+        List<Slot> availableSlots = slots.findByOpenTrueAndStartTimeAfterOrderByStartTimeAsc(now());
+        Set<Long> bookedSlotIds = activeBookedSlotIds(availableSlots);
+        return availableSlots.stream()
+                .filter(slot -> !bookedSlotIds.contains(slot.getId()))
                 .map(s -> SlotMapper.toResponse(s, true)).toList();
     }
 
@@ -181,8 +223,13 @@ public class BookingService {
     }
 
     public List<SlotResponse> instructorSlots(UUID id) {
-        return slots.findByInstructor_IdOrderByStartTimeAsc(id).stream().map(s -> SlotMapper.toResponse(s,
-                s.isOpen() && !hasActiveBookingInSlot(s.getId()))).toList();
+        List<Slot> instructorSlots = slots.findByInstructor_IdOrderByStartTimeAsc(id);
+        Set<Long> bookedSlotIds = activeBookedSlotIds(instructorSlots);
+        return instructorSlots.stream()
+                .map(slot -> SlotMapper.toResponse(
+                        slot,
+                        slot.isOpen() && !bookedSlotIds.contains(slot.getId())))
+                .toList();
     }
 
     public BookingResponse book(UUID accountId, BookingRequest req) {

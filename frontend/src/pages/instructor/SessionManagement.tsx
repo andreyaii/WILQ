@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
-import { manilaDateKey } from "../../components/slotAvailability.ts";
+import {
+    manilaDateKey,
+    slotHasPassed,
+} from "../../components/slotAvailability.ts";
 import {
     type ConsultationSessionStatus,
     type ConsultationSlot,
@@ -11,7 +14,7 @@ import {
 } from "../../context/StudentDataContext.tsx";
 
 function isFutureSlot(slot: ConsultationSlot) {
-    return new Date(`${slot.date}T${slot.startTime}:00`).getTime() > Date.now();
+    return !slotHasPassed(slot);
 }
 
 function SessionBadge({
@@ -37,6 +40,7 @@ export default function SessionManagement() {
         bookings,
         slots,
         sessions,
+        refresh,
         getBookingSchedule,
         setSlotOpen,
         startConsultation,
@@ -116,6 +120,15 @@ export default function SessionManagement() {
             setSelectedDate(slotDates[0] ?? "");
         }
     }, [selectedDate, slotDates]);
+
+    useEffect(() => {
+        const refreshData = () => {
+            void refresh().catch(() => undefined);
+        };
+        refreshData();
+        window.addEventListener("focus", refreshData);
+        return () => window.removeEventListener("focus", refreshData);
+    }, [refresh]);
 
     const runControl = async (
         action: (reference: string) =>

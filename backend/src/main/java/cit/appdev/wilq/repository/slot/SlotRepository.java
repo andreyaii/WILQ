@@ -3,6 +3,7 @@ package cit.appdev.wilq.repository.slot;
 import cit.appdev.wilq.entity.slot.Slot;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,8 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
     List<Slot> findByOpenTrueAndStartTimeAfterOrderByStartTimeAsc(LocalDateTime now);
 
     List<Slot> findByInstructor_IdOrderByStartTimeAsc(UUID id);
+
+    List<Slot> findByInstructor_IdAndStartTimeIn(UUID id, Collection<LocalDateTime> startTimes);
 
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Slot s where s.id=:id")

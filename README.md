@@ -33,6 +33,7 @@ Allow the system to update queue information when session schedules change.
 **4. Key Features**
 Group Login – Allows student groups to access the system using shared credentials.
 Schedule Viewing – Displays available consultation dates and time slots.
+Automatic Schedule Generation – Persists the next eight weekday schedules for each instructor using Manila time.
 Consultation Booking – Allows groups to book available slots while preventing double-booking.
 Real-Time Queue Tracking – Displays queue positions and estimated waiting times.
 Queue Updates – Adjusts queue information when consultations are delayed, paused, resumed, or ended early.

@@ -122,6 +122,7 @@ export default function NasDashboard({
         "calendar",
     );
     const [weekOffset, setWeekOffset] = useState(0);
+    const todayKey = manilaDateKey();
     const [selectedBookingReference, setSelectedBookingReference] = useState<
         string | null
     >(null);
@@ -162,7 +163,6 @@ export default function NasDashboard({
             (booking) => booking.reference === selectedBookingReference,
         ) ?? null;
 
-    const todayKey = manilaDateKey();
     const today = new Date(`${todayKey}T00:00:00`);
     const start = new Date(today);
     start.setDate(

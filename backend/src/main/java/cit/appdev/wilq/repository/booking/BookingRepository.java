@@ -2,6 +2,7 @@ package cit.appdev.wilq.repository.booking;
 import cit.appdev.wilq.entity.booking.Booking;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,11 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
     List<Booking> findByStudentGroup_IdOrderBySubmittedAtDesc(Long id);
     List<Booking> findBySlot_Id(Long id);
     List<Booking> findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(UUID id);
+    @Query("select b from Booking b join fetch b.status where b.slot.id in :slotIds "
+            + "and b.deleted = false and b.status.statusName in :statusNames")
+    List<Booking> findActiveBySlotIds(
+            @Param("slotIds") Collection<Long> slotIds,
+            @Param("statusNames") Collection<String> statusNames);
     List<Booking> findAllByOrderBySubmittedAtDesc();
     List<Booking> findBySlot_Instructor_IdAndSlot_StartTimeBetweenOrderBySlot_StartTimeAsc(UUID id, LocalDateTime start, LocalDateTime end);
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
