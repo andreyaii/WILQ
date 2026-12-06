@@ -23,12 +23,12 @@ public class StudentGroupController {
 
     @GetMapping
     public StudentGroupResponse getProfile(@AuthenticationPrincipal AuthenticatedAccount account) {
-        return studentGroupService.mine(account.id());
+        return studentGroupService.getMyGroup(account.id());
     }
 
     @PutMapping
     public StudentGroupResponse updateProfile(@AuthenticationPrincipal AuthenticatedAccount account,
             @Valid @RequestBody StudentGroupRequest request) {
-        return studentGroupService.updateMine(account.id(), request);
+        return studentGroupService.updateMyGroup(account.id(), request);
     }
 }

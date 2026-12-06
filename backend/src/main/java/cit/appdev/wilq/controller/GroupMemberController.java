@@ -29,13 +29,13 @@ public class GroupMemberController {
 
     @GetMapping
     public List<GroupMemberResponse> getMembers(@AuthenticationPrincipal AuthenticatedAccount account) {
-        return studentGroupService.mine(account.id()).members();
+        return studentGroupService.getMyGroup(account.id()).members();
     }
 
     @PostMapping
     public GroupMemberResponse addMember(@AuthenticationPrincipal AuthenticatedAccount account,
             @Valid @RequestBody GroupMemberRequest request) {
-        Long groupId = studentGroupService.mine(account.id()).id();
+        Long groupId = studentGroupService.getMyGroup(account.id()).id();
         return groupMemberService.add(groupId, request);
     }
 

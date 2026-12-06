@@ -32,7 +32,7 @@ public class GroupMemberService {
 
 
     private StudentGroup lock(Long groupId) {
-        StudentGroup group = groups.find(groupId);
+        StudentGroup group = groups.findGroupById(groupId);
         accounts.lockById(group.getAccount().getId()).orElseThrow();
         return group;
     }
@@ -41,7 +41,7 @@ public class GroupMemberService {
         StudentGroup group = lock(groupId);
         if (members.findByStudentGroup_Id(groupId).stream().filter(member -> !member.isLeader()).count() >= 4)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A group can have at most four additional members");
-        Student student = students.find(request.getStudentNumber());
+        Student student = students.findStudentByNumber(request.getStudentNumber());
         if (members.existsByStudent_StudentNumber(student.getStudentNumber()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Student already belongs to a group");
         if (request.isLeader() && members.findByStudentGroup_IdAndIsLeaderTrue(groupId).isPresent())

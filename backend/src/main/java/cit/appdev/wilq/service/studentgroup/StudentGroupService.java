@@ -28,7 +28,7 @@ public class StudentGroupService {
     @Autowired
     private AccountRepository accounts;
 
-    public StudentGroup find(Long id) {
+    public StudentGroup findGroupById(Long id) {
         return groups.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -36,15 +36,15 @@ public class StudentGroupService {
                 ));
     }
 
-    private StudentGroupResponse response(StudentGroup group) {
+    private StudentGroupResponse buildResponse(StudentGroup group) {
         return StudentGroupMapper.toResponse(
                 group,
                 members.findByStudentGroup_Id(group.getId())
         );
     }
 
-    public StudentGroupResponse mine(UUID id) {
-        return response(
+    public StudentGroupResponse getMyGroup(UUID id) {
+        return buildResponse(
                 groups.findByAccount_Id(id)
                         .orElseThrow(() -> new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
@@ -53,7 +53,7 @@ public class StudentGroupService {
         );
     }
 
-    public StudentGroupResponse updateMine(UUID id, StudentGroupRequest request) {
+    public StudentGroupResponse updateMyGroup(UUID id, StudentGroupRequest request) {
 
         accounts.lockById(id).orElseThrow();
 
@@ -63,7 +63,7 @@ public class StudentGroupService {
                         "Group not found"
                 ));
 
-        return response(
+        return buildResponse(
                 groups.save(StudentGroupMapper.updateEntity(group, request))
         );
     }

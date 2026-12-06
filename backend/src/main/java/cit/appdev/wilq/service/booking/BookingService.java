@@ -109,7 +109,7 @@ public class BookingService {
         return reservesSlot(bookingState, result, false);
     }
 
-    static boolean reservesSlot(String bookingState, String reviewResult, boolean deleted) {
+    public static boolean reservesSlot(String bookingState, String reviewResult, boolean deleted) {
         if (deleted || !ACTIVE.contains(bookingState))
             return false;
         return !bookingState.equals("Approved")

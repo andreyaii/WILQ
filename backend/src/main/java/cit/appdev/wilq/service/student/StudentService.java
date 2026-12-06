@@ -20,7 +20,7 @@ public class StudentService {
     @Autowired
     private GroupMemberRepository members;
 
-    public Student find(String number) {
+    public Student findStudentByNumber(String number) {
         return students.findById(number)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
