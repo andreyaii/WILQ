@@ -1,0 +1,92 @@
+package cit.appdev.wilq.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import cit.appdev.wilq.dto.request.auth.LoginRequest;
+import cit.appdev.wilq.dto.request.auth.RefreshRequest;
+import cit.appdev.wilq.dto.response.AuthResponse;
+import cit.appdev.wilq.service.auth.AuthService;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+
+import cit.appdev.wilq.dto.response.AccountResponse;
+import cit.appdev.wilq.dto.request.auth.RegisterRequest;
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final AuthService authService;
+    @Value("${app.cookie.secure}")
+    private boolean secureCookie;
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AccountResponse register(
+            @Valid @RequestBody RegisterRequest request) {
+
+        return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@jakarta.validation.Valid @RequestBody LoginRequest req, HttpServletResponse response) {
+        AuthResponse tokens = authService.login(req);
+
+        ResponseCookie cookie = ResponseCookie.from("refreshToken", tokens.refreshToken())
+                .httpOnly(true)
+                .secure(secureCookie)
+                .path("/api/auth")
+                .maxAge(7 * 24 * 60 * 60) // 7 days
+                .sameSite("Strict")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+
+        return new AuthResponse(tokens.accessToken(), null);
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponse refresh(@CookieValue(name = "refreshToken", required = false) String refreshToken,
+            HttpServletResponse response) {
+        if (refreshToken == null) {
+            throw new IllegalArgumentException("Refresh token is required");
+        }
+        AuthResponse tokens = authService.refresh(new RefreshRequest(refreshToken));
+        ResponseCookie cookie = ResponseCookie.from("refreshToken", tokens.refreshToken())
+                .httpOnly(true)
+                .secure(secureCookie)
+                .path("/api/auth")
+                .maxAge(7 * 24 * 60 * 60) // 7 days
+                .sameSite("Strict")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        return new AuthResponse(tokens.accessToken(), null);
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@CookieValue(name = "refreshToken", required = false) String refreshToken,
+            HttpServletResponse response) {
+        if (refreshToken != null) {
+            authService.logout(new RefreshRequest(refreshToken));
+        }
+        ResponseCookie clear = ResponseCookie.from("refreshToken", "")
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite("Strict")
+                .path("/api/auth")
+                .maxAge(0)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, clear.toString());
+    }
+}

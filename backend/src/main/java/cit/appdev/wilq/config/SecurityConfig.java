@@ -12,7 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import cit.appdev.wilq.account.entity.RoleName;
+import cit.appdev.wilq.entity.account.RoleName;
 import cit.appdev.wilq.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 

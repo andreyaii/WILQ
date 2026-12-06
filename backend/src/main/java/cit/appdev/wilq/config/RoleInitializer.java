@@ -9,12 +9,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import cit.appdev.wilq.account.entity.Role;
-import cit.appdev.wilq.account.entity.RoleName;
-import cit.appdev.wilq.account.repository.RoleRepository;
-import cit.appdev.wilq.account.service.AccountProvisioningService;
-import cit.appdev.wilq.booking.entity.BookingStatus;
-import cit.appdev.wilq.booking.repository.BookingStatusRepository;
+import cit.appdev.wilq.entity.account.Role;
+import cit.appdev.wilq.entity.account.RoleName;
+import cit.appdev.wilq.repository.account.RoleRepository;
+import cit.appdev.wilq.service.account.AccountProvisioningService;
+import cit.appdev.wilq.entity.booking.BookingStatus;
+import cit.appdev.wilq.repository.booking.BookingStatusRepository;
 
 @Configuration
 public class RoleInitializer {

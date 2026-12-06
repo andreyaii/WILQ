@@ -3,6 +3,7 @@ package cit.appdev.wilq.booking.service;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import cit.appdev.wilq.service.booking.BookingService;
 import org.junit.jupiter.api.Test;
 
 class BookingServiceTest {
