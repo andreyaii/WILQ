@@ -114,8 +114,8 @@ public class BookingService {
             return false;
         return !bookingState.equals("Approved")
                 || (!"INVALID".equals(reviewResult)
-                        && !"FAKE".equals(reviewResult)
-                        && !"DUPLICATE".equals(reviewResult));
+                && !"FAKE".equals(reviewResult)
+                && !"DUPLICATE".equals(reviewResult));
     }
 
     private boolean hasActiveBookingInSlot(Long slotId) {

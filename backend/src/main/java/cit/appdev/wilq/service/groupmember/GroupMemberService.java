@@ -1,4 +1,5 @@
 package cit.appdev.wilq.service.groupmember;
+
 import cit.appdev.wilq.service.studentgroup.StudentGroupService;
 import cit.appdev.wilq.service.student.StudentService;
 import cit.appdev.wilq.dto.request.groupmember.GroupMemberRequest;
@@ -14,34 +15,61 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+
 import java.util.*;
+
 @Service
 @Transactional
 public class GroupMemberService {
-    @Autowired private GroupMemberRepository members;
-    @Autowired private StudentGroupService groups;
-    @Autowired private StudentService students;
-    @Autowired private AccountRepository accounts;
-    public List<GroupMemberResponse> all(Long groupId){groups.find(groupId);return members.findByStudentGroup_Id(groupId).stream().map(GroupMemberMapper::toResponse).toList();}
-    private StudentGroup lock(Long groupId){StudentGroup group=groups.find(groupId);accounts.lockById(group.getAccount().getId()).orElseThrow();return group;}
-    public GroupMemberResponse add(Long groupId,GroupMemberRequest request){
-        StudentGroup group=lock(groupId);
-        if(members.findByStudentGroup_Id(groupId).stream().filter(member->!member.isLeader()).count()>=4)
-            throw new ResponseStatusException(HttpStatus.CONFLICT,"A group can have at most four additional members");
-        Student student=students.find(request.getStudentNumber());
-        if(members.existsByStudent_StudentNumber(student.getStudentNumber()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Student already belongs to a group");
-        if(request.isLeader()&&members.findByStudentGroup_IdAndIsLeaderTrue(groupId).isPresent())throw new ResponseStatusException(HttpStatus.CONFLICT,"Group already has a leader");
-        return GroupMemberMapper.toResponse(members.save(GroupMemberMapper.toEntity(group,student,request.isLeader())));
+    @Autowired
+    private GroupMemberRepository members;
+    @Autowired
+    private StudentGroupService groups;
+    @Autowired
+    private StudentService students;
+    @Autowired
+    private AccountRepository accounts;
+
+    public List<GroupMemberResponse> all(Long groupId) {
+        groups.find(groupId);
+        return members.findByStudentGroup_Id(groupId).stream().map(GroupMemberMapper::toResponse).toList();
     }
-    private GroupMember find(Long groupId,Long memberId){
-        GroupMember member=members.findById(memberId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Member not found"));
-        if(!member.getStudentGroup().getId().equals(groupId))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Member not found");
+
+    private StudentGroup lock(Long groupId) {
+        StudentGroup group = groups.find(groupId);
+        accounts.lockById(group.getAccount().getId()).orElseThrow();
+        return group;
+    }
+
+    public GroupMemberResponse add(Long groupId, GroupMemberRequest request) {
+        StudentGroup group = lock(groupId);
+        if (members.findByStudentGroup_Id(groupId).stream().filter(member -> !member.isLeader()).count() >= 4)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A group can have at most four additional members");
+        Student student = students.find(request.getStudentNumber());
+        if (members.existsByStudent_StudentNumber(student.getStudentNumber()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student already belongs to a group");
+        if (request.isLeader() && members.findByStudentGroup_IdAndIsLeaderTrue(groupId).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Group already has a leader");
+        return GroupMemberMapper.toResponse(members.save(GroupMemberMapper.toEntity(group, student, request.isLeader())));
+    }
+
+    private GroupMember find(Long groupId, Long memberId) {
+        GroupMember member = members.findById(memberId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found"));
+        if (!member.getStudentGroup().getId().equals(groupId))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found");
         return member;
     }
-    public GroupMemberResponse leader(Long groupId,Long memberId){
-        lock(groupId);GroupMember next=find(groupId,memberId);
-        members.findByStudentGroup_IdAndIsLeaderTrue(groupId).ifPresent(m->m.setLeader(false));
-        next.setLeader(true);return GroupMemberMapper.toResponse(next);
+
+    public GroupMemberResponse leader(Long groupId, Long memberId) {
+        lock(groupId);
+        GroupMember next = find(groupId, memberId);
+        members.findByStudentGroup_IdAndIsLeaderTrue(groupId).ifPresent(m -> m.setLeader(false));
+        next.setLeader(true);
+        return GroupMemberMapper.toResponse(next);
     }
-    public void remove(Long groupId,Long memberId){lock(groupId);members.delete(find(groupId,memberId));}
+
+    public void remove(Long groupId, Long memberId) {
+        lock(groupId);
+        members.delete(find(groupId, memberId));
+    }
 }
