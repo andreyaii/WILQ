@@ -30,10 +30,6 @@ public class GroupMemberService {
     @Autowired
     private AccountRepository accounts;
 
-    public List<GroupMemberResponse> all(Long groupId) {
-        groups.find(groupId);
-        return members.findByStudentGroup_Id(groupId).stream().map(GroupMemberMapper::toResponse).toList();
-    }
 
     private StudentGroup lock(Long groupId) {
         StudentGroup group = groups.find(groupId);
@@ -53,23 +49,4 @@ public class GroupMemberService {
         return GroupMemberMapper.toResponse(members.save(GroupMemberMapper.toEntity(group, student, request.isLeader())));
     }
 
-    private GroupMember find(Long groupId, Long memberId) {
-        GroupMember member = members.findById(memberId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found"));
-        if (!member.getStudentGroup().getId().equals(groupId))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found");
-        return member;
-    }
-
-    public GroupMemberResponse leader(Long groupId, Long memberId) {
-        lock(groupId);
-        GroupMember next = find(groupId, memberId);
-        members.findByStudentGroup_IdAndIsLeaderTrue(groupId).ifPresent(m -> m.setLeader(false));
-        next.setLeader(true);
-        return GroupMemberMapper.toResponse(next);
-    }
-
-    public void remove(Long groupId, Long memberId) {
-        lock(groupId);
-        members.delete(find(groupId, memberId));
-    }
 }
