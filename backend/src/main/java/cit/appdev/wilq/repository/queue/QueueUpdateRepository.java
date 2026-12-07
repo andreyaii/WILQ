@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.stereotype.Repository;
 @Repository
 public interface QueueUpdateRepository extends JpaRepository<QueueUpdate,Long> {
+    // Find a booking's queue updates, newest update first
     List<QueueUpdate> findByBooking_IdOrderByUpdatedAtDesc(Long id);
+
+    // Delete all queue updates associated with a booking
     void deleteByBooking_Id(Long id);
 }

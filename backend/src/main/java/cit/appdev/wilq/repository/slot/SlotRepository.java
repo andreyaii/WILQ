@@ -17,20 +17,25 @@ import org.springframework.stereotype.Repository;
 public interface SlotRepository
         extends JpaRepository<Slot, Long> {
 
+    // Find open slots starting after the given time, earliest first
     @EntityGraph(attributePaths = {"instructor"})
     List<Slot> findByOpenTrueAndStartTimeAfterOrderByStartTimeAsc(
             LocalDateTime now);
 
+    // Find an instructor's slots, earliest first
     @EntityGraph(attributePaths = {"instructor"})
     List<Slot> findByInstructor_IdOrderByStartTimeAsc(
             UUID id);
 
+    // Find an instructor's slots matching the given start times
     List<Slot> findByInstructor_IdAndStartTimeIn(UUID id, Collection<LocalDateTime> startTimes);
 
+    // Lock a slot while it is being modified to prevent concurrent updates
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Slot s where s.id=:id")
     Optional<Slot> lockById(@Param("id") Long id);
 
+    // Check whether an instructor has a slot overlapping the given time range
     boolean existsByInstructor_IdAndStartTimeLessThanAndEndTimeGreaterThan(
             UUID id,
             LocalDateTime end,

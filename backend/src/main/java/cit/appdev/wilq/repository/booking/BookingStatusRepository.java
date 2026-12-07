@@ -7,5 +7,6 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.stereotype.Repository;
 @Repository
 public interface BookingStatusRepository extends JpaRepository<BookingStatus,Long> {
+    // Find a booking status by its name
     Optional<BookingStatus> findByStatusName(String name);
 }
