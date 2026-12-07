@@ -61,9 +61,7 @@ function toNasStatus(
     if (status === "Cancelled") return "Cancelled";
     if (
         status === "Rejected" ||
-        reviewResult === "INVALID" ||
-        reviewResult === "FAKE" ||
-        reviewResult === "DUPLICATE"
+        reviewResult === "INVALID"
     ) {
         return "Invalid";
     }

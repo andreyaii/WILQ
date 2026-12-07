@@ -62,7 +62,7 @@ function isActiveApiBooking(booking: ApiBooking) {
     if (
         booking.status === "Rejected" ||
         booking.status === "Removed" ||
-        ["INVALID", "FAKE", "DUPLICATE"].includes(booking.reviewResult ?? "")
+        booking.reviewResult === "INVALID"
     ) {
         return false;
     }
