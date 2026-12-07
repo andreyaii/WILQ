@@ -1,4 +1,6 @@
 package cit.appdev.wilq.dto.request.studentgroup;
+import cit.appdev.wilq.dto.request.student.StudentRequest;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.Getter;
 @Getter
@@ -10,4 +12,5 @@ public class StudentGroupRequest {
     @Email @Size(max=255) private String email;
     @Size(max=30) private String contactNumber;
     @Size(max=100) private String representative;
+    @NotNull @Valid private StudentRequest leader;
 }

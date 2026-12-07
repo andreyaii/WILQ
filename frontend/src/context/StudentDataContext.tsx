@@ -29,6 +29,7 @@ import {
 import {
     addStudentGroupMember,
     getStudentGroup,
+    type StudentDetails,
     updateStudentGroup,
 } from "../api/studentGroup";
 import { useAuth } from "./AuthContext";
@@ -68,9 +69,8 @@ export type BookingSchedule = {
     endTime: string;
 };
 
-export type StudentMember = {
+export type StudentMember = StudentDetails & {
     id?: string;
-    studentNumber: string;
     fullName: string;
 };
 
@@ -106,6 +106,7 @@ export type StudentProfile = {
     representative: string;
     email: string;
     contactNumber?: string;
+    leader: StudentDetails;
     members: StudentMember[];
 };
 
@@ -152,7 +153,7 @@ type StudentDataValue = WorkspaceState & {
         targetReference: string,
     ) => Promise<void>;
     updateProfile: (updates: Partial<StudentProfile>) => Promise<void>;
-    addGroupMember: (member: StudentMember) => Promise<void>;
+    addGroupMember: (member: StudentDetails) => Promise<void>;
     resetPassword: (
         currentPassword: string,
         newPassword: string,
@@ -168,6 +169,12 @@ const EMPTY_PROFILE: StudentProfile = {
     representative: "",
     email: "",
     contactNumber: "",
+    leader: {
+        studentNumber: "",
+        firstName: "",
+        lastName: "",
+        email: "",
+    },
     members: [],
 };
 
@@ -307,6 +314,7 @@ function mapApiSession(booking: ApiBooking): ConsultationSession | undefined {
 function mapApiProfile(
     profile: Awaited<ReturnType<typeof getStudentGroup>>,
 ): StudentProfile {
+    const leader = profile.members.find((member) => member.leader)?.student;
     return {
         groupName: profile.groupName,
         groupCode: profile.groupCode,
@@ -316,11 +324,22 @@ function mapApiProfile(
         representative: profile.representative ?? "",
         email: profile.email ?? "",
         contactNumber: profile.contactNumber ?? "",
+        leader: leader
+            ? {
+                  studentNumber: leader.studentNumber,
+                  firstName: leader.firstName,
+                  lastName: leader.lastName,
+                  email: leader.email,
+              }
+            : EMPTY_PROFILE.leader,
         members: profile.members
             .filter((member) => !member.leader)
             .map((member) => ({
                 id: String(member.id),
                 studentNumber: member.student.studentNumber,
+                firstName: member.student.firstName,
+                lastName: member.student.lastName,
+                email: member.student.email,
                 fullName: [member.student.firstName, member.student.lastName]
                     .filter(Boolean)
                     .join(" "),
@@ -744,6 +763,12 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                 email: profile.email.trim(),
                 contactNumber: profile.contactNumber?.trim() ?? "",
                 representative: profile.representative.trim(),
+                leader: {
+                    studentNumber: profile.leader.studentNumber.trim(),
+                    firstName: profile.leader.firstName.trim(),
+                    lastName: profile.leader.lastName.trim(),
+                    email: profile.leader.email.trim(),
+                },
             });
             setState((current) => ({
                 ...current,
@@ -751,13 +776,19 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             }));
         };
 
-        const addGroupMember = async (member: StudentMember) => {
-            const response = await addStudentGroupMember(
-                member.studentNumber.trim(),
-            );
+        const addGroupMember = async (member: StudentDetails) => {
+            const response = await addStudentGroupMember({
+                studentNumber: member.studentNumber.trim(),
+                firstName: member.firstName.trim(),
+                lastName: member.lastName.trim(),
+                email: member.email.trim(),
+            });
             const addedMember: StudentMember = {
                 id: String(response.id),
                 studentNumber: response.student.studentNumber,
+                firstName: response.student.firstName,
+                lastName: response.student.lastName,
+                email: response.student.email,
                 fullName: [
                     response.student.firstName,
                     response.student.lastName,

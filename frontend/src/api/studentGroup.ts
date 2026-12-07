@@ -7,8 +7,16 @@ export type ApiGroupMember = {
         studentNumber: string;
         firstName: string;
         lastName: string;
+        email: string;
     };
     leader: boolean;
+};
+
+export type StudentDetails = {
+    studentNumber: string;
+    firstName: string;
+    lastName: string;
+    email: string;
 };
 
 export type ApiStudentGroup = {
@@ -36,7 +44,8 @@ export const updateStudentGroup = (profile: {
     email: string;
     contactNumber: string;
     representative: string;
+    leader: StudentDetails;
 }) => api.put<ApiStudentGroup>("/student/profile", profile);
 
-export const addStudentGroupMember = (studentNumber: string) =>
-    api.post<ApiGroupMember>("/student/members", { studentNumber });
+export const addStudentGroupMember = (student: StudentDetails) =>
+    api.post<ApiGroupMember>("/student/members", student);

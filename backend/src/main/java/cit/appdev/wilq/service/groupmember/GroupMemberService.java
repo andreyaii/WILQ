@@ -39,13 +39,15 @@ public class GroupMemberService {
 
     public GroupMemberResponse add(Long groupId, GroupMemberRequest request) {
         StudentGroup group = lock(groupId);
-        if (members.findByStudentGroup_Id(groupId).stream().filter(member -> !member.isLeader()).count() >= 4)
+        if (!request.isLeader()
+                && members.findByStudentGroup_Id(groupId).stream().filter(member -> !member.isLeader()).count() >= 4)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A group can have at most four additional members");
-        Student student = students.findStudentByNumber(request.getStudentNumber());
-        if (members.existsByStudent_StudentNumber(student.getStudentNumber()))
+        String studentNumber = request.getStudentNumber().trim().toUpperCase(Locale.ROOT);
+        if (members.existsByStudent_StudentNumber(studentNumber))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Student already belongs to a group");
         if (request.isLeader() && members.findByStudentGroup_IdAndIsLeaderTrue(groupId).isPresent())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Group already has a leader");
+        Student student = students.saveProfile(request);
         return GroupMemberMapper.toResponse(members.save(GroupMemberMapper.toEntity(group, student, request.isLeader())));
     }
 

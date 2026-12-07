@@ -2,17 +2,23 @@ package cit.appdev.wilq.service.studentgroup;
 
 import cit.appdev.wilq.dto.request.studentgroup.StudentGroupRequest;
 import cit.appdev.wilq.dto.response.StudentGroupResponse;
+import cit.appdev.wilq.entity.groupmember.GroupMember;
+import cit.appdev.wilq.entity.student.Student;
 import cit.appdev.wilq.entity.studentgroup.StudentGroup;
+import cit.appdev.wilq.mapper.GroupMemberMapper;
 import cit.appdev.wilq.mapper.StudentGroupMapper;
 import cit.appdev.wilq.repository.account.AccountRepository;
 import cit.appdev.wilq.repository.groupmember.GroupMemberRepository;
 import cit.appdev.wilq.repository.studentgroup.StudentGroupRepository;
+import cit.appdev.wilq.service.student.StudentService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -27,6 +33,9 @@ public class StudentGroupService {
 
     @Autowired
     private AccountRepository accounts;
+
+    @Autowired
+    private StudentService students;
 
     public StudentGroup findGroupById(Long id) {
         return groups.findById(id)
@@ -63,8 +72,28 @@ public class StudentGroupService {
                         "Group not found"
                 ));
 
-        return buildResponse(
-                groups.save(StudentGroupMapper.updateEntity(group, request))
-        );
+        StudentGroup updatedGroup = groups.save(StudentGroupMapper.updateEntity(group, request));
+        saveLeader(updatedGroup, request);
+        return buildResponse(updatedGroup);
+    }
+
+    private void saveLeader(StudentGroup group, StudentGroupRequest request) {
+        String studentNumber = request.getLeader().getStudentNumber().trim().toUpperCase(Locale.ROOT);
+        var existingLeader = members.findByStudentGroup_IdAndIsLeaderTrue(group.getId());
+
+        if (existingLeader.isPresent()) {
+            String currentStudentNumber = existingLeader.get().getStudent().getStudentNumber();
+            if (!currentStudentNumber.equals(studentNumber))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "The group leader's student number cannot be changed");
+        } else if (members.existsByStudent_StudentNumber(studentNumber)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student already belongs to a group");
+        }
+
+        Student student = students.saveProfile(request.getLeader());
+        if (existingLeader.isEmpty()) {
+            GroupMember leader = GroupMemberMapper.toEntity(group, student, true);
+            members.save(leader);
+        }
     }
 }

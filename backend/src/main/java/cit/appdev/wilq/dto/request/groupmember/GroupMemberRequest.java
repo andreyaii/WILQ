@@ -1,8 +1,7 @@
 package cit.appdev.wilq.dto.request.groupmember;
-import jakarta.validation.constraints.*;
+import cit.appdev.wilq.dto.request.student.StudentRequest;
 import lombok.Getter;
 @Getter
-public class GroupMemberRequest {
-    @NotBlank private String studentNumber;
+public class GroupMemberRequest extends StudentRequest {
     private boolean leader;
 }

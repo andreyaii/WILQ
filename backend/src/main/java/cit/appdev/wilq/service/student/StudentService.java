@@ -1,6 +1,8 @@
 package cit.appdev.wilq.service.student;
 
+import cit.appdev.wilq.dto.request.student.StudentRequest;
 import cit.appdev.wilq.entity.student.Student;
+import cit.appdev.wilq.mapper.StudentMapper;
 import cit.appdev.wilq.repository.groupmember.GroupMemberRepository;
 import cit.appdev.wilq.repository.student.StudentRepository;
 
@@ -9,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+
+import java.util.Locale;
 
 @Service
 @Transactional
@@ -26,5 +30,24 @@ public class StudentService {
                         HttpStatus.NOT_FOUND,
                         "Student not found"
                 ));
+    }
+
+    public Student saveProfile(StudentRequest request) {
+        String studentNumber = request.getStudentNumber().trim().toUpperCase(Locale.ROOT);
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+
+        students.findByEmailIgnoreCase(email)
+                .filter(existing -> !existing.getStudentNumber().equals(studentNumber))
+                .ifPresent(existing -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already belongs to another student");
+                });
+
+        Student student = students.findById(studentNumber)
+                .orElseGet(() -> StudentMapper.toEntity(request));
+        student.setStudentNumber(studentNumber);
+        student.setFirstName(request.getFirstName().trim());
+        student.setLastName(request.getLastName().trim());
+        student.setEmail(email);
+        return students.save(student);
     }
 }

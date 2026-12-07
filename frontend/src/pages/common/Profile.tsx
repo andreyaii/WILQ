@@ -1,11 +1,11 @@
 import { type SubmitEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import type { StudentDetails } from "../../api/studentGroup.ts";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 import {
     getInitials,
-    type StudentMember,
     type StudentProfile,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
@@ -14,8 +14,14 @@ type EditableStudentProfileField =
     | "groupName"
     | "program"
     | "section"
-    | "representative"
     | "email";
+
+const EMPTY_STUDENT_DETAILS: StudentDetails = {
+    studentNumber: "",
+    firstName: "",
+    lastName: "",
+    email: "",
+};
 
 export default function Profile() {
     const navigate = useNavigate();
@@ -32,7 +38,9 @@ export default function Profile() {
     const [error, setError] = useState("");
     const [isAddingMember, setIsAddingMember] = useState(false);
     const [membersExpanded, setMembersExpanded] = useState(false);
-    const [memberStudentNumber, setMemberStudentNumber] = useState("");
+    const [memberDraft, setMemberDraft] = useState<StudentDetails>(
+        EMPTY_STUDENT_DETAILS,
+    );
     const [memberError, setMemberError] = useState("");
 
     // Password reset modal state
@@ -66,9 +74,23 @@ export default function Profile() {
         setError("");
     };
 
+    const updateLeader = (field: keyof StudentDetails, value: string) => {
+        setDraft((current) => ({
+            ...current,
+            leader: { ...current.leader, [field]: value },
+        }));
+        setSaved(false);
+        setError("");
+    };
+
     const addMember = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const studentNumber = memberStudentNumber.trim();
+        const newMember: StudentDetails = {
+            studentNumber: memberDraft.studentNumber.trim(),
+            firstName: memberDraft.firstName.trim(),
+            lastName: memberDraft.lastName.trim(),
+            email: memberDraft.email.trim(),
+        };
         const members = profile.members ?? [];
 
         if (members.length >= 4) {
@@ -77,15 +99,22 @@ export default function Profile() {
             );
             return;
         }
-        if (!studentNumber) {
-            setMemberError("Enter the student number.");
+        if (
+            !newMember.studentNumber ||
+            !newMember.firstName ||
+            !newMember.lastName ||
+            !newMember.email
+        ) {
+            setMemberError("Complete all student details.");
             return;
         }
         if (
+            profile.leader.studentNumber.toLowerCase() ===
+                newMember.studentNumber.toLowerCase() ||
             members.some(
                 (member) =>
                     member.studentNumber.toLowerCase() ===
-                    studentNumber.toLowerCase(),
+                    newMember.studentNumber.toLowerCase(),
             )
         ) {
             setMemberError(
@@ -94,10 +123,9 @@ export default function Profile() {
             return;
         }
 
-        const newMember: StudentMember = { studentNumber, fullName: "" };
         try {
             await addGroupMember(newMember);
-            setMemberStudentNumber("");
+            setMemberDraft(EMPTY_STUDENT_DETAILS);
             setMemberError("");
             setIsAddingMember(false);
             setMembersExpanded(true);
@@ -117,8 +145,23 @@ export default function Profile() {
         const groupCode = draft.groupCode.trim();
         const program = draft.program.trim();
         const section = draft.section.trim();
+        const leader = {
+            studentNumber: draft.leader.studentNumber.trim(),
+            firstName: draft.leader.firstName.trim(),
+            lastName: draft.leader.lastName.trim(),
+            email: draft.leader.email.trim(),
+        };
         if (!groupName || !program || !section) {
             setError("Group name, program, and section are required.");
+            return;
+        }
+        if (
+            !leader.studentNumber ||
+            !leader.firstName ||
+            !leader.lastName ||
+            !leader.email
+        ) {
+            setError("Complete all group leader details before saving.");
             return;
         }
         try {
@@ -128,6 +171,8 @@ export default function Profile() {
                 groupCode,
                 program,
                 section,
+                leader,
+                representative: `${leader.firstName} ${leader.lastName}`,
             });
             setSaved(true);
             setError("");
@@ -211,7 +256,11 @@ export default function Profile() {
 
             <div className="notice-banner">
                 <Icon name="info" size={17} />
-                <span>Profile changes are saved to your WILQ account.</span>
+                <span>
+                    Profile changes are saved to your WILQ account. Student
+                    details are self-reported and are not verified against an
+                    official student list.
+                </span>
             </div>
 
             <div className="profile-layout">
@@ -303,21 +352,91 @@ export default function Profile() {
                                     />
                                 </div>
                             </label>
-                            <label htmlFor="profile-group-leader">
-                                Group leader
+                            <label htmlFor="profile-leader-student-number">
+                                Leader student number *
+                                <div
+                                    className={
+                                        profile.leader.studentNumber
+                                            ? "readonly-field"
+                                            : undefined
+                                    }
+                                    title={
+                                        profile.leader.studentNumber
+                                            ? "Student number cannot be changed after it is saved"
+                                            : undefined
+                                    }
+                                >
+                                    <Icon name="hash" size={16} />
+                                    <input
+                                        id="profile-leader-student-number"
+                                        value={draft.leader.studentNumber}
+                                        onChange={(event) =>
+                                            updateLeader(
+                                                "studentNumber",
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={50}
+                                        required
+                                        readOnly={Boolean(
+                                            profile.leader.studentNumber,
+                                        )}
+                                    />
+                                </div>
+                            </label>
+                            <label htmlFor="profile-leader-first-name">
+                                Leader first name *
                                 <div>
                                     <Icon name="user" size={16} />
                                     <input
-                                        id="profile-group-leader"
-                                        value={draft.representative}
+                                        id="profile-leader-first-name"
+                                        value={draft.leader.firstName}
                                         onChange={(event) =>
-                                            update(
-                                                "representative",
+                                            updateLeader(
+                                                "firstName",
                                                 event.target.value,
                                             )
                                         }
                                         maxLength={100}
-                                        placeholder="Full name"
+                                        required
+                                    />
+                                </div>
+                            </label>
+                            <label htmlFor="profile-leader-last-name">
+                                Leader last name *
+                                <div>
+                                    <Icon name="user" size={16} />
+                                    <input
+                                        id="profile-leader-last-name"
+                                        value={draft.leader.lastName}
+                                        onChange={(event) =>
+                                            updateLeader(
+                                                "lastName",
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={100}
+                                        required
+                                    />
+                                </div>
+                            </label>
+                            <label htmlFor="profile-leader-email">
+                                Leader email *
+                                <div>
+                                    <Icon name="mail" size={16} />
+                                    <input
+                                        id="profile-leader-email"
+                                        type="email"
+                                        value={draft.leader.email}
+                                        onChange={(event) =>
+                                            updateLeader(
+                                                "email",
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={255}
+                                        required
+                                        placeholder="name@example.com"
                                     />
                                 </div>
                             </label>
@@ -408,23 +527,75 @@ export default function Profile() {
                                     onSubmit={addMember}
                                 >
                                     <label htmlFor="member-student-number">
-                                        Student number
+                                        Student number *
                                         <input
                                             id="member-student-number"
-                                            value={memberStudentNumber}
+                                            value={memberDraft.studentNumber}
                                             onChange={(event) =>
-                                                setMemberStudentNumber(
-                                                    event.target.value,
-                                                )
+                                                setMemberDraft((current) => ({
+                                                    ...current,
+                                                    studentNumber:
+                                                        event.target.value,
+                                                }))
                                             }
-                                            maxLength={40}
+                                            maxLength={50}
                                             autoComplete="off"
                                             required
                                         />
                                     </label>
+                                    <label htmlFor="member-first-name">
+                                        First name *
+                                        <input
+                                            id="member-first-name"
+                                            value={memberDraft.firstName}
+                                            onChange={(event) =>
+                                                setMemberDraft((current) => ({
+                                                    ...current,
+                                                    firstName:
+                                                        event.target.value,
+                                                }))
+                                            }
+                                            maxLength={100}
+                                            required
+                                        />
+                                    </label>
+                                    <label htmlFor="member-last-name">
+                                        Last name *
+                                        <input
+                                            id="member-last-name"
+                                            value={memberDraft.lastName}
+                                            onChange={(event) =>
+                                                setMemberDraft((current) => ({
+                                                    ...current,
+                                                    lastName:
+                                                        event.target.value,
+                                                }))
+                                            }
+                                            maxLength={100}
+                                            required
+                                        />
+                                    </label>
+                                    <label htmlFor="member-email">
+                                        Email *
+                                        <input
+                                            id="member-email"
+                                            type="email"
+                                            value={memberDraft.email}
+                                            onChange={(event) =>
+                                                setMemberDraft((current) => ({
+                                                    ...current,
+                                                    email: event.target.value,
+                                                }))
+                                            }
+                                            maxLength={255}
+                                            required
+                                            placeholder="name@example.com"
+                                        />
+                                    </label>
                                     <p className="profile-member-help">
-                                        The student number must match a student
-                                        record in the system.
+                                        Student details are self-reported and
+                                        are not checked against an official
+                                        student list.
                                     </p>
                                     {memberError && (
                                         <div
@@ -441,6 +612,9 @@ export default function Profile() {
                                             type="button"
                                             onClick={() => {
                                                 setIsAddingMember(false);
+                                                setMemberDraft(
+                                                    EMPTY_STUDENT_DETAILS,
+                                                );
                                                 setMemberError("");
                                             }}
                                         >
@@ -476,6 +650,7 @@ export default function Profile() {
                                                 <span>
                                                     {member.studentNumber}
                                                 </span>
+                                                <span>{member.email}</span>
                                             </div>
                                         </article>
                                     ))
