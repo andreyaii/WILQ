@@ -11,6 +11,6 @@ public class PasswordRequest {
     private String currentPassword;
 
     @NotBlank(message = "New password is required")
-    @Size(min = 8, max = 72)
+    @Size(min = 8, max = 64)
     private String newPassword;
 }
