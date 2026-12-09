@@ -143,7 +143,7 @@ class SlotScheduleGeneratorTest {
                 .thenReturn(List.of(instructorId));
         when(accounts.lockById(instructorId)).thenReturn(Optional.of(instructor));
         when(slots.findByInstructor_IdAndStartTimeIn(instructorId, schedule.stream()
-                .map(ScheduledPeriod::startTime)
+                .map(scheduledPeriod -> scheduledPeriod.startTime())
                 .toList()))
                 .thenReturn(existing);
 
@@ -183,7 +183,7 @@ class SlotScheduleGeneratorTest {
                 .thenReturn(List.of(instructorId));
         when(accounts.lockById(instructorId)).thenReturn(Optional.of(instructor));
         when(slots.findByInstructor_IdAndStartTimeIn(instructorId, schedule.stream()
-                .map(ScheduledPeriod::startTime)
+                .map(scheduledPeriod -> scheduledPeriod.startTime())
                 .toList()))
                 .thenReturn(existing);
 

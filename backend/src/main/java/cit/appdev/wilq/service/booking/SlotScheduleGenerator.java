@@ -55,7 +55,7 @@ public class SlotScheduleGenerator {
     int generateUpcomingSchedules(LocalDate today) {
         List<ScheduledPeriod> schedule = upcomingPeriods(today);
         List<LocalDateTime> startTimes = schedule.stream()
-                .map(ScheduledPeriod::startTime)
+                .map(scheduledPeriods -> scheduledPeriods.startTime())
                 .toList();
         int createdCount = 0;
 
@@ -66,7 +66,7 @@ public class SlotScheduleGenerator {
             Set<LocalDateTime> existingStartTimes = slots
                     .findByInstructor_IdAndStartTimeIn(instructorId, startTimes)
                     .stream()
-                    .map(Slot::getStartTime)
+                    .map(slot -> slot.getStartTime())
                     .collect(Collectors.toSet());
 
             List<Slot> missingSlots = new ArrayList<>();
@@ -116,7 +116,9 @@ public class SlotScheduleGenerator {
         return new DailyPeriod(LocalTime.parse(start), LocalTime.parse(end));
     }
 
-    record ScheduledPeriod(LocalDateTime startTime, LocalDateTime endTime) {}
+    record ScheduledPeriod(LocalDateTime startTime, LocalDateTime endTime) {
+    }
 
-    private record DailyPeriod(LocalTime startTime, LocalTime endTime) {}
+    private record DailyPeriod(LocalTime startTime, LocalTime endTime) {
+    }
 }

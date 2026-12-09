@@ -10,7 +10,7 @@
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",
         "knip": "knip",
-        "ci": "pnpm lint && pnpm typecheck && pnpm knip"
+        "ci": "nub run lint && nub run typecheck && nub run knip"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.3.5",

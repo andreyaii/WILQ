@@ -17,13 +17,21 @@ import org.springframework.stereotype.Repository;
 public interface SlotRepository
         extends JpaRepository<Slot, Long> {
 
-    // Find open slots starting after the given time, earliest first
-    @EntityGraph(attributePaths = {"instructor"})
-    List<Slot> findByOpenTrueAndStartTimeAfterOrderByStartTimeAsc(
-            LocalDateTime now);
+    @Query("""
+            select s from Slot s
+            join fetch s.instructor
+            where s.open = true
+              and s.startTime > :now
+              and not exists (
+                select 1 from Booking b
+                where b.slot = s and b.reservesSlot = true
+              )
+            order by s.startTime asc
+            """)
+    List<Slot> findAvailableSlots(@Param("now") LocalDateTime now);
 
     // Find an instructor's slots, earliest first
-    @EntityGraph(attributePaths = {"instructor"})
+    @EntityGraph(attributePaths = { "instructor" })
     List<Slot> findByInstructor_IdOrderByStartTimeAsc(
             UUID id);
 

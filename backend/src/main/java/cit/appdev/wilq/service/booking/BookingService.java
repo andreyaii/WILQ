@@ -104,7 +104,7 @@ public class BookingService {
         return reservesSlot(bookingState, result, false);
     }
 
-    static boolean reservesSlot(String bookingState, String reviewResult, boolean deleted) {
+    public static boolean reservesSlot(String bookingState, String reviewResult, boolean deleted) {
         if (deleted || !ACTIVE.contains(bookingState))
             return false;
         return !bookingState.equals("Approved")
@@ -119,7 +119,7 @@ public class BookingService {
 
     private String reviewResult(Booking b) {
         return reviews.findByBooking_IdOrderByReviewedAtDesc(b.getId()).stream()
-                .findFirst().map(BookingReview::getReviewResult).orElse(null);
+                .findFirst().map(book -> book.getReviewResult()).orElse(null);
     }
 
     private boolean queueEligible(Booking b) {
@@ -131,7 +131,7 @@ public class BookingService {
         List<Booking> rows = new ArrayList<>(bookings.findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(instructor));
         rows.sort(Comparator
                 .comparing((Booking b) -> b.getSlot().getStartTime())
-                .thenComparing(Booking::getId));
+                .thenComparing(book -> book.getId()));
         return rows;
     }
 
@@ -160,19 +160,21 @@ public class BookingService {
     }
 
     public List<SlotResponse> available() {
-        return slots.findByOpenTrueAndStartTimeAfterOrderByStartTimeAsc(now()).stream()
-                .filter(s -> !hasActiveBookingInSlot(s.getId()))
-                .map(s -> SlotMapper.toResponse(s, true)).toList();
+        return slots.findAvailableSlots(now()).stream()
+                .map(s -> SlotMapper.toResponse(s, true))
+                .toList();
     }
 
     public SlotResponse openSlot(UUID instructor, SlotRequest req) {
         accounts.lockById(instructor).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Instructor not found"));
         if (!req.getEndTime().isAfter(req.getStartTime()) || !req.getStartTime().isAfter(now())
-                || !req.getStartTime().toLocalDate().equals(req.getEndTime().toLocalDate()))
+                || !req.getStartTime().toLocalDate().equals(req.getEndTime().toLocalDate())) {
             throw error(HttpStatus.BAD_REQUEST, "Invalid consultation period");
+        }
         if (slots.existsByInstructor_IdAndStartTimeLessThanAndEndTimeGreaterThan(instructor, req.getEndTime(),
-                req.getStartTime()))
+                req.getStartTime())) {
             throw error(HttpStatus.CONFLICT, "Consultation period overlaps");
+        }
         Slot s = new Slot();
         s.setInstructor(account(instructor));
         s.setStartTime(req.getStartTime());
@@ -258,8 +260,9 @@ public class BookingService {
     }
 
     public List<BookingResponse> swapScheduledSlots(Long sourceId, Long targetId) {
-        if (sourceId == null || targetId == null || sourceId.equals(targetId))
+        if (sourceId == null || targetId == null || sourceId.equals(targetId)) {
             throw error(HttpStatus.BAD_REQUEST, "Choose two different bookings");
+        }
 
         Booking sourceInitial = bookings.findById(sourceId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Booking not found"));
@@ -267,9 +270,11 @@ public class BookingService {
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Booking not found"));
         UUID instructor = sourceInitial.getSlot().getInstructor().getId();
         LocalDate day = sourceInitial.getSlot().getStartTime().toLocalDate();
+
         if (!targetInitial.getSlot().getInstructor().getId().equals(instructor)
-                || !targetInitial.getSlot().getStartTime().toLocalDate().equals(day))
+                || !targetInitial.getSlot().getStartTime().toLocalDate().equals(day)) {
             throw error(HttpStatus.BAD_REQUEST, "Bookings must be in the same instructor queue and day");
+        }
 
         accounts.lockById(instructor).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Instructor not found"));
         Long firstBookingId = Math.min(sourceId, targetId);
@@ -284,16 +289,19 @@ public class BookingService {
         LocalDate lockedDay = source.getSlot().getStartTime().toLocalDate();
         if (!lockedInstructor.equals(instructor) || !lockedDay.equals(day)
                 || !target.getSlot().getInstructor().getId().equals(lockedInstructor)
-                || !target.getSlot().getStartTime().toLocalDate().equals(lockedDay))
+                || !target.getSlot().getStartTime().toLocalDate().equals(lockedDay)) {
             throw error(HttpStatus.BAD_REQUEST, "Bookings must be in the same instructor queue and day");
+        }
         if (!state(source).equals("Approved") || !state(target).equals("Approved")
-                || !"VALID".equals(reviewResult(source)) || !"VALID".equals(reviewResult(target)))
+                || !"VALID".equals(reviewResult(source)) || !"VALID".equals(reviewResult(target))) {
             throw error(HttpStatus.CONFLICT, "Only waiting bookings can swap scheduled time slots");
+        }
 
         Long sourceSlotId = source.getSlot().getId();
         Long targetSlotId = target.getSlot().getId();
-        if (sourceSlotId.equals(targetSlotId))
+        if (sourceSlotId.equals(targetSlotId)) {
             throw error(HttpStatus.CONFLICT, "Bookings already use the same time slot");
+        }
         Long firstSlotId = Math.min(sourceSlotId, targetSlotId);
         Long secondSlotId = Math.max(sourceSlotId, targetSlotId);
         Slot firstSlot = slots.lockById(firstSlotId)
@@ -307,6 +315,7 @@ public class BookingService {
         target.setSlot(sourceSlot);
         normalizeQueue(lockedInstructor, lockedDay);
         recalculate(lockedInstructor, lockedDay, "Queue time slots swapped");
+
         return queue(lockedInstructor).stream()
                 .filter(b -> !b.isDeleted() && active(b) && queueEligible(b)
                         && b.getSlot().getStartTime().toLocalDate().equals(lockedDay))
@@ -317,8 +326,10 @@ public class BookingService {
         List<Booking> rows = queue(instructor).stream()
                 .filter(b -> !b.isDeleted() && b.getSlot().getStartTime().toLocalDate().equals(day))
                 .toList();
-        for (int i = 0; i < rows.size(); i++)
+
+        for (int i = 0; i < rows.size(); i++) {
             rows.get(i).setQueueOrder(i);
+        }
     }
 
     public BookingResponse review(UUID reviewer, Long id, ReviewRequest req) {
@@ -327,8 +338,9 @@ public class BookingService {
         accounts.lockById(instructor).orElseThrow();
         Booking b = lock(id);
         String result = req.getResult().trim().toUpperCase(Locale.ROOT);
-        if (!List.of("VALID", "INVALID", "DUPLICATE", "FAKE").contains(result))
+        if (!List.of("VALID", "INVALID", "DUPLICATE", "FAKE").contains(result)) {
             throw error(HttpStatus.BAD_REQUEST, "Unknown review result");
+        }
         if (!state(b).equals("Approved"))
             throw error(HttpStatus.CONFLICT, "Only waiting bookings may be moderated");
         BookingReview r = new BookingReview();
@@ -419,6 +431,9 @@ public class BookingService {
         for (Booking b : queue(instructor)) {
             if (!b.getSlot().getStartTime().toLocalDate().equals(day))
                 continue;
+
+            refreshReservesSlot(b);
+
             long duration = Duration.between(b.getSlot().getStartTime(), b.getSlot().getEndTime()).getSeconds();
             ConsultationSession s = b.getConsultation();
             if (state(b).equals("Completed") && s != null) {
@@ -453,5 +468,9 @@ public class BookingService {
             }
             cursor = next.plusSeconds(duration);
         }
+    }
+
+    private void refreshReservesSlot(Booking b) {
+        b.setReservesSlot(reservesSlot(state(b), reviewResult(b), b.isDeleted()));
     }
 }

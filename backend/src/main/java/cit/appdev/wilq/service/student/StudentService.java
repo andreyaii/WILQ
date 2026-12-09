@@ -3,7 +3,6 @@ package cit.appdev.wilq.service.student;
 import cit.appdev.wilq.dto.request.student.StudentRequest;
 import cit.appdev.wilq.entity.student.Student;
 import cit.appdev.wilq.mapper.StudentMapper;
-import cit.appdev.wilq.repository.groupmember.GroupMemberRepository;
 import cit.appdev.wilq.repository.student.StudentRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,15 +20,11 @@ public class StudentService {
     @Autowired
     private StudentRepository students;
 
-    @Autowired
-    private GroupMemberRepository members;
-
     public Student findStudentByNumber(String number) {
         return students.findById(number)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
-                        "Student not found"
-                ));
+                        "Student not found"));
     }
 
     public Student saveProfile(StudentRequest request) {
@@ -44,10 +39,12 @@ public class StudentService {
 
         Student student = students.findById(studentNumber)
                 .orElseGet(() -> StudentMapper.toEntity(request));
+
         student.setStudentNumber(studentNumber);
         student.setFirstName(request.getFirstName().trim());
         student.setLastName(request.getLastName().trim());
         student.setEmail(email);
+
         return students.save(student);
     }
 }

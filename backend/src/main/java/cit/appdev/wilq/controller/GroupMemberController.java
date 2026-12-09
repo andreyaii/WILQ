@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import cit.appdev.wilq.dto.request.groupmember.GroupMemberRequest;
 import cit.appdev.wilq.dto.response.GroupMemberResponse;
-import cit.appdev.wilq.service.groupmember.GroupMemberService;
+import cit.appdev.wilq.service.group_member.GroupMemberService;
 import cit.appdev.wilq.service.studentgroup.StudentGroupService;
 import cit.appdev.wilq.security.AuthenticatedAccount;
 import jakarta.validation.Valid;

@@ -10,8 +10,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        // TODO: Restrict allowed origins to specific domains in production for security
-        // reasons
         registry.addMapping("/**")
                 .allowedOrigins("http://localhost:5173", "http://localhost:8080")
                 .allowCredentials(true)
