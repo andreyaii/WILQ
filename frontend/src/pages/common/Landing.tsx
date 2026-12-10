@@ -1,6 +1,7 @@
 import { type SubmitEvent, useState } from "react";
 import { useLocation } from "react-router";
 import { register } from "../../api/auth";
+import willogo from "../../assets/willogo.png";
 import wilqlogo from "../../assets/wilqlogo.png";
 import ContactOfficeCard from "../../components/ContactOfficeCard";
 import { Icon } from "../../components/Icon";
@@ -159,6 +160,13 @@ export default function Landing({ onLogin }: LandingProps) {
     if (showContact) {
         return (
             <div className="landing-page">
+                <header className="landing-header">
+                    <img
+                        className="landing-logo"
+                        src={willogo}
+                        alt="WILOCAT Innovation Labs"
+                    />
+                </header>
                 <main className="landing-main">
                     <section
                         className="landing-auth"
@@ -178,6 +186,13 @@ export default function Landing({ onLogin }: LandingProps) {
 
     return (
         <div className="landing-page">
+            <header className="landing-header">
+                <img
+                    className="landing-logo"
+                    src={willogo}
+                    alt="WILOCAT Innovation Labs"
+                />
+            </header>
             <main className="landing-main">
                 <section
                     className="landing-auth"

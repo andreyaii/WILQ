@@ -1,0 +1,40 @@
+@layer base {
+    * {
+        box-sizing: border-box;
+    }
+    body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        background: var(--canvas);
+        font-size: var(--type-body);
+        line-height: var(--leading-body);
+    }
+    button,
+    input,
+    textarea {
+        font: inherit;
+    }
+    button {
+        cursor: pointer;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+        margin: 0;
+    }
+    h1,
+    h2,
+    h3,
+    .brand strong {
+        font-family: var(--font-sans);
+    }
+    h1,
+    h2,
+    h3 {
+        color: var(--navy);
+        line-height: var(--leading-tight);
+        letter-spacing: var(--tracking-tight);
+    }
+}

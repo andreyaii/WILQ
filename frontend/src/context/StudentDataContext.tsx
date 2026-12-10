@@ -29,6 +29,7 @@ import {
 import {
     addStudentGroupMember,
     getStudentGroup,
+    removeStudentGroupMember,
     type StudentDetails,
     updateStudentGroup,
 } from "../api/studentGroup";
@@ -154,6 +155,7 @@ type StudentDataValue = WorkspaceState & {
     ) => Promise<void>;
     updateProfile: (updates: Partial<StudentProfile>) => Promise<void>;
     addGroupMember: (member: StudentDetails) => Promise<void>;
+    removeGroupMember: (memberId: string) => Promise<void>;
     resetPassword: (
         currentPassword: string,
         newPassword: string,
@@ -805,6 +807,11 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             }));
         };
 
+        const removeGroupMember = async (memberId: string) => {
+            await removeStudentGroupMember(Number(memberId));
+            await refreshAfterMutation();
+        };
+
         const resetPassword = async (
             currentPassword: string,
             newPassword: string,
@@ -846,6 +853,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             swapBookingSlots,
             updateProfile,
             addGroupMember,
+            removeGroupMember,
             resetPassword,
         };
     }, [

@@ -1,0 +1,415 @@
+.instructor-page .page-header {
+    margin-bottom: 22px;
+}
+.instructor-session-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr);
+    gap: 17px;
+    align-items: start;
+}
+.instructor-panel {
+    min-width: 0;
+    padding: 22px;
+}
+.instructor-panel-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+.instructor-panel-heading .eyebrow {
+    margin-bottom: 5px;
+}
+.instructor-panel-heading h2 {
+    font-size: 19px;
+}
+.instructor-current-group {
+    padding: 16px;
+    border: 1px solid #e6dfd3;
+    border-radius: 10px;
+    background: #fbf9f4;
+}
+.instructor-current-group > span,
+.instructor-detail-grid span {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+}
+.instructor-current-group h3 {
+    margin-top: 4px;
+    font-size: 19px;
+}
+.instructor-current-group p {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11px;
+}
+.instructor-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px 20px;
+    padding: 18px 2px;
+}
+.instructor-detail-grid strong {
+    display: block;
+    margin-top: 4px;
+    color: var(--ink);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.instructor-session-badge {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border-radius: 20px;
+    background: var(--blue-soft);
+    color: var(--secondary);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.instructor-session-badge i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.instructor-session-badge.session-in-progress {
+    background: var(--green-soft);
+    color: var(--green);
+}
+.instructor-session-badge.session-paused {
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+.instructor-session-badge.session-completed {
+    background: #f0edf1;
+    color: var(--secondary);
+}
+.instructor-session-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+.instructor-session-controls .primary-button,
+.instructor-session-controls .secondary-button,
+.instructor-end-button {
+    min-height: 39px;
+}
+.instructor-end-button {
+    padding: 0 15px;
+    border: 1px solid #e5c4c6;
+    border-radius: 8px;
+    background: var(--red-soft);
+    color: var(--red);
+    font-size: 11px;
+    font-weight: 700;
+}
+.instructor-end-button:hover {
+    background: #ffe4e6;
+}
+.instructor-control-note {
+    margin-top: 13px;
+    color: var(--muted);
+    font-size: 10px;
+}
+.instructor-panel-description {
+    margin: -5px 0 17px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
+}
+.instructor-date-select {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+    color: var(--secondary);
+    font-size: 10px;
+    font-weight: 700;
+}
+.instructor-date-select select {
+    width: 100%;
+    min-height: 39px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: white;
+    color: var(--ink);
+}
+.instructor-slot-list {
+    max-height: 440px;
+    overflow: auto;
+    border-top: 1px solid #eee9e2;
+}
+.instructor-slot-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 1px;
+    border-bottom: 1px solid #eee9e2;
+}
+.instructor-slot-row > div strong {
+    display: block;
+}
+.instructor-slot-row > div strong {
+    color: var(--ink);
+    font-size: 11px;
+}
+.instructor-slot-state {
+    min-width: 50px;
+    text-align: center;
+    font-size: 9px;
+    font-weight: 700;
+}
+.instructor-slot-state.open {
+    color: var(--green);
+}
+.instructor-slot-state.closed {
+    color: var(--muted);
+}
+.instructor-slot-toggle {
+    min-height: 31px;
+    padding: 0 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: white;
+    color: var(--secondary);
+    font-size: 9px;
+    font-weight: 700;
+}
+.instructor-slot-toggle.open {
+    border-color: #b7d9ca;
+    background: var(--green-soft);
+    color: var(--green);
+}
+.instructor-slot-toggle.close:hover {
+    border-color: #e5c4c6;
+    background: var(--red-soft);
+    color: var(--red);
+}
+.instructor-empty-state {
+    padding: 25px 12px;
+}
+.nas-bulk-panel {
+    width: 100%;
+    max-width: 178px;
+    overflow: hidden;
+    margin-left: auto;
+    margin-bottom: 12px;
+    transition: max-width 0.32s ease;
+}
+.nas-bulk-panel.is-selecting-deletable {
+    max-width: 100%;
+}
+.nas-bulk-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+    background: #fbfafc;
+    transition: gap 0.16s ease 0.32s;
+}
+.nas-bulk-toolbar:not(.is-selecting-deletable) {
+    gap: 0;
+    transition-delay: 0s;
+}
+.nas-bulk-toolbar > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.nas-bulk-toolbar:not(.is-selecting-deletable) > div {
+    margin-left: auto;
+}
+.nas-select-all {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 0;
+    overflow: hidden;
+    color: var(--secondary);
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0;
+    transform: translateX(-8px);
+    visibility: hidden;
+    white-space: nowrap;
+    transition:
+        max-width 0.24s ease,
+        opacity 0.16s ease,
+        transform 0.24s ease,
+        visibility 0s linear 0.24s;
+}
+.nas-bulk-panel.is-selecting-deletable .nas-select-all {
+    max-width: 260px;
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0.32s, 0.32s, 0.32s, 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+    .nas-bulk-panel,
+    .nas-select-all {
+        transition: none;
+    }
+}
+.nas-bookings-panel input[type="checkbox"],
+.nas-bulk-panel input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--navy);
+}
+.nas-bulk-toolbar > div > span {
+    color: var(--muted);
+    font-size: 10px;
+}
+.nas-bulk-cancel {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nas-bulk-delete {
+    margin-left: auto;
+    flex-shrink: 0;
+    min-height: 34px;
+    white-space: nowrap;
+    padding: 0 11px;
+    border: 1px solid #e5c4c6;
+    border-radius: 7px;
+    background: var(--red-soft);
+    color: var(--red);
+    font-size: 10px;
+    font-weight: 700;
+}
+.nas-bulk-delete:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+}
+.nas-bookings-panel th:first-child,
+.nas-booking-select-cell {
+    width: 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    transition:
+        width 0.18s ease,
+        padding 0.18s ease;
+}
+.nas-bookings-panel.is-selecting-deletable th:first-child,
+.nas-bookings-panel.is-selecting-deletable .nas-booking-select-cell {
+    width: 31px;
+    padding-left: 18px;
+    padding-right: 0;
+}
+.nas-bookings-panel input.nas-booking-select-checkbox {
+    display: block;
+    margin: 0 auto;
+    width: 0;
+    min-width: 0;
+    opacity: 0;
+    transform: translateX(-12px);
+    visibility: hidden;
+    transition:
+        width 0.18s ease,
+        opacity 0.18s ease,
+        transform 0.18s ease,
+        visibility 0s linear 0.18s;
+}
+.nas-bookings-panel.is-selecting-deletable input.nas-booking-select-checkbox {
+    width: 15px;
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0s;
+}
+.instructor-booking-details-topbar {
+    justify-content: flex-start;
+    border-bottom: 0;
+    padding-inline: 24px;
+}
+.instructor-dashboard .nas-recent-list {
+    max-height: 520px;
+    overflow-y: auto;
+}
+.instructor-feedback {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: -6px 0 17px;
+    padding: 11px 13px;
+    border: 1px solid;
+    border-radius: 8px;
+    font-size: 11px;
+}
+.instructor-feedback.success {
+    border-color: #c9e5d7;
+    background: var(--green-soft);
+    color: var(--green);
+}
+.instructor-feedback.error {
+    border-color: #ecc8cb;
+    background: var(--red-soft);
+    color: var(--red);
+}
+.instructor-feedback span {
+    flex: 1;
+}
+.instructor-feedback button {
+    display: grid;
+    place-items: center;
+    padding: 3px;
+    border: 0;
+    background: transparent;
+    color: currentColor;
+}
+@media (max-width: 1050px) {
+    .instructor-session-grid {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 600px) {
+    .instructor-panel {
+        padding: 16px;
+    }
+    .instructor-panel-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .instructor-detail-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    .instructor-slot-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .instructor-slot-state {
+        grid-column: 2;
+        grid-row: 1;
+        text-align: right;
+    }
+    .instructor-slot-toggle {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .nas-bulk-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .nas-bulk-toolbar > div {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+

@@ -35,6 +35,17 @@ public class GroupMemberService {
         return group;
     }
 
+    public void remove(Long groupId, Long memberId) {
+        lock(groupId);
+        var membership = members.findById(memberId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group member not found"));
+        if (!membership.getStudentGroup().getId().equals(groupId))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Member belongs to another group");
+        if (membership.isLeader())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The group leader cannot be removed");
+        members.delete(membership);
+    }
+
     public GroupMemberResponse add(Long groupId, GroupMemberRequest request) {
         StudentGroup group = lock(groupId);
         if (!request.isLeader()

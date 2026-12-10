@@ -5,7 +5,6 @@ import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 import {
-    getInitials,
     type StudentProfile,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
@@ -30,13 +29,17 @@ export default function Profile() {
         profile,
         updateProfile,
         addGroupMember,
+        removeGroupMember,
         resetPassword,
         isInitialLoading,
     } = useStudentData();
     const [draft, setDraft] = useState<StudentProfile>(profile);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState("");
+    const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [isAddingMember, setIsAddingMember] = useState(false);
+    const [isSubmittingMember, setIsSubmittingMember] = useState(false);
+    const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
     const [membersExpanded, setMembersExpanded] = useState(false);
     const [memberDraft, setMemberDraft] = useState<StudentDetails>(
         EMPTY_STUDENT_DETAILS,
@@ -51,10 +54,14 @@ export default function Profile() {
     const [showPasswords, setShowPasswords] = useState(false);
     const [resetError, setResetError] = useState("");
     const [resetSuccess, setResetSuccess] = useState("");
+    const [isResettingPassword, setIsResettingPassword] = useState(false);
+    const [isProfileDirty, setIsProfileDirty] = useState(false);
 
     useEffect(() => {
-        setDraft(profile);
-    }, [profile]);
+        if (!isProfileDirty) {
+            setDraft(profile);
+        }
+    }, [profile, isProfileDirty]);
 
     // Close modal on Escape key
     useEffect(() => {
@@ -70,6 +77,7 @@ export default function Profile() {
 
     const update = (field: EditableStudentProfileField, value: string) => {
         setDraft((current) => ({ ...current, [field]: value }));
+        setIsProfileDirty(true);
         setSaved(false);
         setError("");
     };
@@ -79,8 +87,29 @@ export default function Profile() {
             ...current,
             leader: { ...current.leader, [field]: value },
         }));
+        setIsProfileDirty(true);
         setSaved(false);
         setError("");
+    };
+
+    const removeMember = async (memberId: string) => {
+        const member = profile.members.find((item) => item.id === memberId);
+        if (!member) return;
+        if (!window.confirm(`Remove ${member.fullName} from the group?`)) return;
+
+        setRemovingMemberId(memberId);
+        try {
+            await removeGroupMember(memberId);
+            setMemberError("");
+        } catch (reason) {
+            setMemberError(
+                reason instanceof Error
+                    ? reason.message
+                    : "The member could not be removed.",
+            );
+        } finally {
+            setRemovingMemberId(null);
+        }
     };
 
     const addMember = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -123,6 +152,7 @@ export default function Profile() {
             return;
         }
 
+        setIsSubmittingMember(true);
         try {
             await addGroupMember(newMember);
             setMemberDraft(EMPTY_STUDENT_DETAILS);
@@ -136,6 +166,8 @@ export default function Profile() {
                     ? reason.message
                     : "The member could not be added.",
             );
+        } finally {
+            setIsSubmittingMember(false);
         }
     };
 
@@ -164,6 +196,7 @@ export default function Profile() {
             setError("Complete all group leader details before saving.");
             return;
         }
+        setIsSavingProfile(true);
         try {
             await updateProfile({
                 ...draft,
@@ -176,6 +209,7 @@ export default function Profile() {
             });
             setSaved(true);
             setError("");
+            setIsProfileDirty(false);
         } catch (reason) {
             setSaved(false);
             setError(
@@ -183,6 +217,8 @@ export default function Profile() {
                     ? reason.message
                     : "Profile changes could not be saved.",
             );
+        } finally {
+            setIsSavingProfile(false);
         }
     };
 
@@ -198,6 +234,7 @@ export default function Profile() {
             return;
         }
 
+        setIsResettingPassword(true);
         try {
             await resetPassword(currentPassword, newPassword);
         } catch (reason) {
@@ -206,6 +243,7 @@ export default function Profile() {
                     ? reason.message
                     : "Failed to update password.",
             );
+            setIsResettingPassword(false);
             return;
         }
 
@@ -227,6 +265,7 @@ export default function Profile() {
                     "Password updated, but server sign-out could not be confirmed. Please sign in again.",
             };
         }
+        setIsResettingPassword(false);
         navigate("/login", { replace: true, state: { authNotice } });
     };
 
@@ -246,42 +285,33 @@ export default function Profile() {
             <div className="page-header">
                 <div>
                     <span className="eyebrow">Group information</span>
-                    <h1>Profile</h1>
+                    <h1>Student Profile</h1>
                     <p>
-                        Keep your group and group leader details up to date for
-                        consultation follow-ups.
+                        Manage your profile details and consultation group.
                     </p>
                 </div>
             </div>
 
-            <div className="notice-banner">
-                <Icon name="info" size={17} />
-                <span>
-                    Profile changes are saved to your WILQ account. Student
-                    details are self-reported and are not verified against an
-                    official student list.
-                </span>
-            </div>
-
             <div className="profile-layout">
                 <section className="panel profile-card">
-                    <div className="profile-hero">
-                        <div className="avatar large">
-                            {getInitials(draft.groupName)}
+                    <section
+                        className="profile-account-section"
+                        aria-labelledby="profile-account-title"
+                    >
+                        <div className="profile-section-heading">
+                            <div className="profile-section-icon">
+                                <Icon name="user" size={18} />
+                            </div>
+                            <div>
+                                <h2 id="profile-account-title">
+                                    Group account information
+                                </h2>
+                                <p>
+                                    Keep your group and leader details up to date.
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h2>{draft.groupName || "Your group"}</h2>
-                            <p>
-                                {draft.program || "Program not set"} ·{" "}
-                                {draft.section || "Section not set"} ·{" "}
-                                {draft.groupCode || "Group code not assigned"}
-                            </p>
-                            <span>
-                                <i /> Student group workspace
-                            </span>
-                        </div>
-                    </div>
-                    <form onSubmit={submit}>
+                        <form onSubmit={submit}>
                         <div className="profile-fields">
                             <label htmlFor="profile-group">
                                 Group name *
@@ -478,15 +508,20 @@ export default function Profile() {
                         <div className="profile-footer">
                             <p>
                                 <Icon name="shield" size={15} />
-                                Only the fields above are editable in this
-                                account profile.
+                                Student details are self-reported and are not
+                                verified against an official student list.
                             </p>
-                            <button className="primary-button" type="submit">
+                            <button
+                                className="primary-button"
+                                type="submit"
+                                disabled={isSavingProfile}
+                            >
                                 <Icon name="check" size={16} />
-                                Save changes
+                                {isSavingProfile ? "Saving..." : "Save Changes"}
                             </button>
                         </div>
-                    </form>
+                        </form>
+                    </section>
                     <section
                         className="profile-members"
                         aria-labelledby="profile-members-title"
@@ -501,20 +536,38 @@ export default function Profile() {
                                     (including the group leader)
                                 </p>
                             </div>
-                            <button
-                                className={`profile-members-toggle${membersExpanded ? " is-expanded" : ""}`}
-                                type="button"
-                                aria-expanded={membersExpanded}
-                                aria-controls="profile-members-list"
-                                onClick={() =>
-                                    setMembersExpanded((expanded) => !expanded)
-                                }
-                            >
-                                <Icon name="chevron" size={14} />
-                                {membersExpanded
-                                    ? "Hide members"
-                                    : "Show members"}
-                            </button>
+                            <div className="profile-members-actions">
+                                <button
+                                    className={`profile-members-toggle${membersExpanded ? " is-expanded" : ""}`}
+                                    type="button"
+                                    aria-expanded={membersExpanded}
+                                    aria-controls="profile-members-list"
+                                    onClick={() =>
+                                        setMembersExpanded((expanded) => !expanded)
+                                    }
+                                >
+                                    {membersExpanded
+                                        ? "Hide members"
+                                        : "Show members"}
+                                </button>
+                                <button
+                                    className="profile-add-member-button"
+                                    type="button"
+                                    onClick={() => {
+                                        setMembersExpanded(true);
+                                        setIsAddingMember(true);
+                                        setMemberError("");
+                                    }}
+                                    disabled={profile.members.length >= 4}
+                                    title={
+                                        profile.members.length >= 4
+                                            ? "The group has reached its five-person limit."
+                                            : undefined
+                                    }
+                                >
+                                    + Add Member
+                                </button>
+                            </div>
                         </div>
                         <div
                             className="profile-members-list"
@@ -623,110 +676,91 @@ export default function Profile() {
                                         <button
                                             className="primary-button"
                                             type="submit"
+                                            disabled={isSubmittingMember}
                                         >
-                                            Add member
+                                            {isSubmittingMember
+                                                ? "Adding..."
+                                                : "Add member"}
                                         </button>
                                     </div>
                                 </form>
                             )}
-                            <div className="profile-member-cards">
-                                {profile.members.length === 0 ? (
-                                    <p className="profile-members-empty">
-                                        No additional members added yet.
-                                    </p>
-                                ) : (
-                                    profile.members.map((member) => (
-                                        <article
-                                            className="profile-member-card"
-                                            key={member.studentNumber}
-                                        >
-                                            <div className="avatar">
-                                                {getInitials(member.fullName)}
-                                            </div>
-                                            <div>
-                                                <strong>
-                                                    {member.fullName}
-                                                </strong>
-                                                <span>
-                                                    {member.studentNumber}
-                                                </span>
-                                                <span>{member.email}</span>
-                                            </div>
-                                        </article>
-                                    ))
-                                )}
-                            </div>
-                            <div className="profile-members-list-actions">
-                                <button
-                                    className="secondary-button"
-                                    type="button"
-                                    onClick={() => {
-                                        setIsAddingMember(
-                                            (current) => !current,
-                                        );
-                                        setMemberError("");
-                                    }}
-                                    disabled={profile.members.length >= 4}
-                                    title={
-                                        profile.members.length >= 4
-                                            ? "The group has reached its five-person limit."
-                                            : undefined
-                                    }
-                                >
-                                    + Add Member
-                                </button>
+                            <div className="profile-member-table-wrap">
+                                <table className="profile-member-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Student number</th>
+                                            <th>First name</th>
+                                            <th>Last name</th>
+                                            <th>Email</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr className="profile-leader-row">
+                                            <td>{profile.leader.studentNumber}</td>
+                                            <td>{profile.leader.firstName}</td>
+                                            <td>{profile.leader.lastName}</td>
+                                            <td>{profile.leader.email}</td>
+                                            <td><span className="profile-leader-badge">Leader</span></td>
+                                        </tr>
+                                        {profile.members.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={5} className="profile-members-empty">
+                                                    No additional members added yet.
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            profile.members.map((member) => (
+                                                <tr key={member.id}>
+                                                    <td>{member.studentNumber}</td>
+                                                    <td>{member.firstName}</td>
+                                                    <td>{member.lastName}</td>
+                                                    <td>{member.email}</td>
+                                                    <td>
+                                                        <button
+                                                            type="button"
+                                                            className="profile-remove-member"
+                                                            disabled={!member.id || removingMemberId === member.id}
+                                                            onClick={() => {
+                                                                if (member.id) {
+                                                                    void removeMember(member.id);
+                                                                }
+                                                            }}
+                                                        >
+                                                            {removingMemberId === member.id
+                                                                ? "Removing..."
+                                                                : "Remove"}
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </section>
-                </section>
-
-                <aside>
-                    <section className="panel security-card">
-                        <div className="large-icon">
-                            <Icon name="shield" size={21} />
+                    <section className="profile-danger-zone" aria-labelledby="profile-danger-title">
+                        <div className="profile-security-icon">
+                            <Icon name="shield" size={18} />
                         </div>
-                        <h2>Group account</h2>
-                        <p className="group-account-description">
-                            Use the group account supplied by your
-                            administrator. Do not share its password outside
-                            your team.
-                        </p>
-                        <button
-                            className="secondary-button full"
-                            type="button"
-                            onClick={() => navigate("/student/bookings")}
-                        >
-                            <Icon name="file" size={16} />
-                            View my bookings
-                        </button>
-                        <button
-                            className="secondary-button full support-action"
-                            type="button"
-                            onClick={() => navigate("/student/support")}
-                        >
-                            <Icon name="info" size={16} />
-                            Account support
-                        </button>
-                    </section>
-
-                    <section className="panel danger-zone-card">
-                        <div className="danger-zone-header">
-                            <Icon name="danger" size={16} />
-                            <h3>Danger zone</h3>
+                        <div>
+                            <h3 id="profile-danger-title">Account security</h3>
+                            <p>
+                                Change the group account password. This action
+                                requires your current password.
+                            </p>
                         </div>
-                        <p className="danger-zone-desc">
-                            Updates credentials for all group members. Requires
-                            current password.
-                        </p>
                         <button
                             type="button"
-                            className="danger-zone-btn"
+                            className="profile-reset-button"
                             onClick={openResetModal}
                         >
-                            Reset password
+                            Reset Password
                         </button>
                     </section>
-                </aside>
+                </section>
             </div>
 
             {/* Centered password reset modal with blurred backdrop */}
@@ -891,9 +925,12 @@ export default function Profile() {
                                 <button
                                     className="primary-button reset-submit-btn"
                                     type="submit"
+                                    disabled={isResettingPassword}
                                 >
                                     <Icon name="lock" size={15} />
-                                    Update password
+                                    {isResettingPassword
+                                        ? "Updating..."
+                                        : "Update password"}
                                 </button>
                             </div>
                         </form>

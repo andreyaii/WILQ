@@ -49,3 +49,6 @@ export const updateStudentGroup = (profile: {
 
 export const addStudentGroupMember = (student: StudentDetails) =>
     api.post<ApiGroupMember>("/student/members", student);
+
+export const removeStudentGroupMember = (memberId: number) =>
+    api.delete<void>(`/student/members/${memberId}`);
