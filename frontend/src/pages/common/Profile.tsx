@@ -22,6 +22,9 @@ const EMPTY_STUDENT_DETAILS: StudentDetails = {
     email: "",
 };
 
+const memberCellClassName = (value: string) =>
+    value.trim() ? undefined : "profile-member-empty-cell";
+
 export default function Profile() {
     const navigate = useNavigate();
     const { logout } = useAuth();
@@ -698,10 +701,34 @@ export default function Profile() {
                                     </thead>
                                     <tbody>
                                         <tr className="profile-leader-row">
-                                            <td>{profile.leader.studentNumber}</td>
-                                            <td>{profile.leader.firstName}</td>
-                                            <td>{profile.leader.lastName}</td>
-                                            <td>{profile.leader.email}</td>
+                                            <td
+                                                className={memberCellClassName(
+                                                    profile.leader.studentNumber,
+                                                )}
+                                            >
+                                                {profile.leader.studentNumber}
+                                            </td>
+                                            <td
+                                                className={memberCellClassName(
+                                                    profile.leader.firstName,
+                                                )}
+                                            >
+                                                {profile.leader.firstName}
+                                            </td>
+                                            <td
+                                                className={memberCellClassName(
+                                                    profile.leader.lastName,
+                                                )}
+                                            >
+                                                {profile.leader.lastName}
+                                            </td>
+                                            <td
+                                                className={memberCellClassName(
+                                                    profile.leader.email,
+                                                )}
+                                            >
+                                                {profile.leader.email}
+                                            </td>
                                             <td><span className="profile-leader-badge">Leader</span></td>
                                         </tr>
                                         {profile.members.length === 0 ? (
@@ -713,10 +740,34 @@ export default function Profile() {
                                         ) : (
                                             profile.members.map((member) => (
                                                 <tr key={member.id}>
-                                                    <td>{member.studentNumber}</td>
-                                                    <td>{member.firstName}</td>
-                                                    <td>{member.lastName}</td>
-                                                    <td>{member.email}</td>
+                                                    <td
+                                                        className={memberCellClassName(
+                                                            member.studentNumber,
+                                                        )}
+                                                    >
+                                                        {member.studentNumber}
+                                                    </td>
+                                                    <td
+                                                        className={memberCellClassName(
+                                                            member.firstName,
+                                                        )}
+                                                    >
+                                                        {member.firstName}
+                                                    </td>
+                                                    <td
+                                                        className={memberCellClassName(
+                                                            member.lastName,
+                                                        )}
+                                                    >
+                                                        {member.lastName}
+                                                    </td>
+                                                    <td
+                                                        className={memberCellClassName(
+                                                            member.email,
+                                                        )}
+                                                    >
+                                                        {member.email}
+                                                    </td>
                                                     <td>
                                                         <button
                                                             type="button"

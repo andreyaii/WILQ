@@ -460,6 +460,17 @@
 .profile-leader-row {
     background: #fcfbf9;
 }
+.profile-member-empty-cell {
+    position: relative;
+}
+.profile-member-empty-cell::after {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    width: 12px;
+    border-top: 1px solid var(--muted);
+    content: "";
+}
 .profile-leader-badge {
     display: inline-flex;
     width: fit-content;
