@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,6 +26,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     // Find an instructor's bookings, ordered by scheduled start time
     List<Booking> findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(UUID id);
 
+    @Query("""
+            select distinct b.slot.id
+            from Booking b
+            where b.slot.id in :slotIds
+              and b.reservesSlot = true
+            """)
+    Set<Long> findSlotIdsWithActiveBooking(@Param("slotIds") Collection<Long> slotIds);
+
     // Find non-deleted bookings in the given slots with the requested statuses
     @Query("select b from Booking b join fetch b.status where b.slot.id in :slotIds "
             + "and b.deleted = false and b.status.statusName in :statusNames")
@@ -36,7 +45,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findAllByOrderBySubmittedAtDesc();
 
     // Find an instructor's bookings scheduled within a time range
-    List<Booking> findBySlot_Instructor_IdAndSlot_StartTimeBetweenOrderBySlot_StartTimeAsc(UUID id, LocalDateTime start,
+    List<Booking> findBySlot_Instructor_IdAndSlot_StartTimeBetweenOrderBySlot_StartTimeAsc(UUID id,
+            LocalDateTime start,
             LocalDateTime end);
 
     // Lock a booking while it is being modified to prevent concurrent updates

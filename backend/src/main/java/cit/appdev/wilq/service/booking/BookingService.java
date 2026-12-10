@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -183,8 +184,15 @@ public class BookingService {
     }
 
     public List<SlotResponse> instructorSlots(UUID id) {
-        return slots.findByInstructor_IdOrderByStartTimeAsc(id).stream().map(s -> SlotMapper.toResponse(s,
-                s.isOpen() && !hasActiveBookingInSlot(s.getId()))).toList();
+        List<Slot> instructorSlots = slots.findByInstructor_IdOrderByStartTimeAsc(id);
+        if (instructorSlots.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> reservedSlotIds = bookings.findSlotIdsWithActiveBooking(
+                instructorSlots.stream().map(slot -> slot.getId()).toList());
+        return instructorSlots.stream()
+                .map(s -> SlotMapper.toResponse(s, s.isOpen() && !reservedSlotIds.contains(s.getId())))
+                .toList();
     }
 
     public BookingResponse book(UUID accountId, BookingRequest req) {
