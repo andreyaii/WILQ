@@ -59,10 +59,7 @@ function toNasStatus(
 ): NasBookingStatus {
     if (status === "Completed") return "Completed";
     if (status === "Cancelled") return "Cancelled";
-    if (
-        status === "Rejected" ||
-        reviewResult === "INVALID"
-    ) {
+    if (status === "Rejected" || reviewResult === "INVALID") {
         return "Invalid";
     }
     if (reviewResult === "VALID") return "Valid";

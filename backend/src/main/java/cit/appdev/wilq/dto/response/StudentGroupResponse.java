@@ -1,8 +1,9 @@
 package cit.appdev.wilq.dto.response;
 
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
 
 public record StudentGroupResponse(Long id, UUID accountId, String groupName, String projectType, String groupCode,
-                                   String program, String section, String email, String contactNumber,
-                                   String representative, List<GroupMemberResponse> members) {
+        String program, String section, String email, String contactNumber,
+        String representative, List<GroupMemberResponse> members) {
 }

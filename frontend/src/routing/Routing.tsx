@@ -1,7 +1,5 @@
-import { useState, lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
-import PageSkeleton from "../components/PageSkeleton";
-
 import {
     type Route as AppRoute,
     InstructorSidebar,
@@ -11,6 +9,7 @@ import {
     StudentSidebar,
     StudentTopbar,
 } from "../components/Navbar";
+import PageSkeleton from "../components/PageSkeleton";
 
 import { NasDataProvider } from "../context/NasDataContext";
 import { StudentDataProvider } from "../context/StudentDataContext";
@@ -27,9 +26,9 @@ import SubmittedBookings from "../pages/nas/SubmittedBookings";
 
 import BookingConfirmation from "../pages/studentgroup/BookingConfirmation";
 import BookingDetails from "../pages/studentgroup/BookingDetails";
-const Slots = lazy(
-    () => import("../pages/studentgroup/Slots")
-);
+
+const Slots = lazy(() => import("../pages/studentgroup/Slots"));
+
 import Support from "../pages/studentgroup/Support";
 import type { RoleName } from "../types/account";
 
@@ -174,7 +173,11 @@ export default function Routing() {
                                 <Route
                                     path="/student/slots"
                                     element={
-                                        <Suspense fallback={<PageSkeleton kind="slots" />}>
+                                        <Suspense
+                                            fallback={
+                                                <PageSkeleton kind="slots" />
+                                            }
+                                        >
                                             <Slots />
                                         </Suspense>
                                     }

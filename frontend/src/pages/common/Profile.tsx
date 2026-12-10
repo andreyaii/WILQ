@@ -42,7 +42,9 @@ export default function Profile() {
     const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [isAddingMember, setIsAddingMember] = useState(false);
     const [isSubmittingMember, setIsSubmittingMember] = useState(false);
-    const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+    const [removingMemberId, setRemovingMemberId] = useState<string | null>(
+        null,
+    );
     const [membersExpanded, setMembersExpanded] = useState(false);
     const [memberDraft, setMemberDraft] = useState<StudentDetails>(
         EMPTY_STUDENT_DETAILS,
@@ -98,7 +100,8 @@ export default function Profile() {
     const removeMember = async (memberId: string) => {
         const member = profile.members.find((item) => item.id === memberId);
         if (!member) return;
-        if (!window.confirm(`Remove ${member.fullName} from the group?`)) return;
+        if (!window.confirm(`Remove ${member.fullName} from the group?`))
+            return;
 
         setRemovingMemberId(memberId);
         try {
@@ -289,9 +292,7 @@ export default function Profile() {
                 <div>
                     <span className="eyebrow">Group information</span>
                     <h1>Student Profile</h1>
-                    <p>
-                        Manage your profile details and consultation group.
-                    </p>
+                    <p>Manage your profile details and consultation group.</p>
                 </div>
             </div>
 
@@ -310,219 +311,226 @@ export default function Profile() {
                                     Group account information
                                 </h2>
                                 <p>
-                                    Keep your group and leader details up to date.
+                                    Keep your group and leader details up to
+                                    date.
                                 </p>
                             </div>
                         </div>
                         <form onSubmit={submit}>
-                        <div className="profile-fields">
-                            <label htmlFor="profile-group">
-                                Group name *
-                                <div>
-                                    <Icon name="users" size={16} />
-                                    <input
-                                        id="profile-group"
-                                        value={draft.groupName}
-                                        onChange={(event) =>
-                                            update(
-                                                "groupName",
-                                                event.target.value,
-                                            )
+                            <div className="profile-fields">
+                                <label htmlFor="profile-group">
+                                    Group name *
+                                    <div>
+                                        <Icon name="users" size={16} />
+                                        <input
+                                            id="profile-group"
+                                            value={draft.groupName}
+                                            onChange={(event) =>
+                                                update(
+                                                    "groupName",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            required
+                                            maxLength={80}
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-group-code">
+                                    Group code
+                                    <div
+                                        className="readonly-field"
+                                        title="Group code cannot be edited"
+                                    >
+                                        <Icon name="hash" size={16} />
+                                        <input
+                                            id="profile-group-code"
+                                            value={draft.groupCode}
+                                            readOnly
+                                            tabIndex={-1}
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-program">
+                                    Program *
+                                    <div>
+                                        <Icon name="grid" size={16} />
+                                        <input
+                                            id="profile-program"
+                                            value={draft.program}
+                                            onChange={(event) =>
+                                                update(
+                                                    "program",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            required
+                                            maxLength={40}
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-section">
+                                    Section *
+                                    <div>
+                                        <Icon name="hash" size={16} />
+                                        <input
+                                            id="profile-section"
+                                            value={draft.section}
+                                            onChange={(event) =>
+                                                update(
+                                                    "section",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            required
+                                            maxLength={30}
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-leader-student-number">
+                                    Leader student number *
+                                    <div
+                                        className={
+                                            profile.leader.studentNumber
+                                                ? "readonly-field"
+                                                : undefined
                                         }
-                                        required
-                                        maxLength={80}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-group-code">
-                                Group code
-                                <div
-                                    className="readonly-field"
-                                    title="Group code cannot be edited"
-                                >
-                                    <Icon name="hash" size={16} />
-                                    <input
-                                        id="profile-group-code"
-                                        value={draft.groupCode}
-                                        readOnly
-                                        tabIndex={-1}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-program">
-                                Program *
-                                <div>
-                                    <Icon name="grid" size={16} />
-                                    <input
-                                        id="profile-program"
-                                        value={draft.program}
-                                        onChange={(event) =>
-                                            update(
-                                                "program",
-                                                event.target.value,
-                                            )
+                                        title={
+                                            profile.leader.studentNumber
+                                                ? "Student number cannot be changed after it is saved"
+                                                : undefined
                                         }
-                                        required
-                                        maxLength={40}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-section">
-                                Section *
-                                <div>
-                                    <Icon name="hash" size={16} />
-                                    <input
-                                        id="profile-section"
-                                        value={draft.section}
-                                        onChange={(event) =>
-                                            update(
-                                                "section",
-                                                event.target.value,
-                                            )
-                                        }
-                                        required
-                                        maxLength={30}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-leader-student-number">
-                                Leader student number *
-                                <div
-                                    className={
-                                        profile.leader.studentNumber
-                                            ? "readonly-field"
-                                            : undefined
-                                    }
-                                    title={
-                                        profile.leader.studentNumber
-                                            ? "Student number cannot be changed after it is saved"
-                                            : undefined
-                                    }
-                                >
-                                    <Icon name="hash" size={16} />
-                                    <input
-                                        id="profile-leader-student-number"
-                                        value={draft.leader.studentNumber}
-                                        onChange={(event) =>
-                                            updateLeader(
-                                                "studentNumber",
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={50}
-                                        required
-                                        readOnly={Boolean(
-                                            profile.leader.studentNumber,
-                                        )}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-leader-first-name">
-                                Leader first name *
-                                <div>
-                                    <Icon name="user" size={16} />
-                                    <input
-                                        id="profile-leader-first-name"
-                                        value={draft.leader.firstName}
-                                        onChange={(event) =>
-                                            updateLeader(
-                                                "firstName",
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={100}
-                                        required
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-leader-last-name">
-                                Leader last name *
-                                <div>
-                                    <Icon name="user" size={16} />
-                                    <input
-                                        id="profile-leader-last-name"
-                                        value={draft.leader.lastName}
-                                        onChange={(event) =>
-                                            updateLeader(
-                                                "lastName",
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={100}
-                                        required
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-leader-email">
-                                Leader email *
-                                <div>
-                                    <Icon name="mail" size={16} />
-                                    <input
-                                        id="profile-leader-email"
-                                        type="email"
-                                        value={draft.leader.email}
-                                        onChange={(event) =>
-                                            updateLeader(
-                                                "email",
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={255}
-                                        required
-                                        placeholder="name@example.com"
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor="profile-email">
-                                Contact email
-                                <div>
-                                    <Icon name="mail" size={16} />
-                                    <input
-                                        id="profile-email"
-                                        type="email"
-                                        value={draft.email}
-                                        onChange={(event) =>
-                                            update("email", event.target.value)
-                                        }
-                                        maxLength={160}
-                                        placeholder="name@example.com"
-                                    />
-                                </div>
-                            </label>
-                        </div>
-                        {error && (
-                            <div
-                                className="form-error profile-message"
-                                role="alert"
-                            >
-                                <Icon name="info" size={16} />
-                                {error}
+                                    >
+                                        <Icon name="hash" size={16} />
+                                        <input
+                                            id="profile-leader-student-number"
+                                            value={draft.leader.studentNumber}
+                                            onChange={(event) =>
+                                                updateLeader(
+                                                    "studentNumber",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            maxLength={50}
+                                            required
+                                            readOnly={Boolean(
+                                                profile.leader.studentNumber,
+                                            )}
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-leader-first-name">
+                                    Leader first name *
+                                    <div>
+                                        <Icon name="user" size={16} />
+                                        <input
+                                            id="profile-leader-first-name"
+                                            value={draft.leader.firstName}
+                                            onChange={(event) =>
+                                                updateLeader(
+                                                    "firstName",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            maxLength={100}
+                                            required
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-leader-last-name">
+                                    Leader last name *
+                                    <div>
+                                        <Icon name="user" size={16} />
+                                        <input
+                                            id="profile-leader-last-name"
+                                            value={draft.leader.lastName}
+                                            onChange={(event) =>
+                                                updateLeader(
+                                                    "lastName",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            maxLength={100}
+                                            required
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-leader-email">
+                                    Leader email *
+                                    <div>
+                                        <Icon name="mail" size={16} />
+                                        <input
+                                            id="profile-leader-email"
+                                            type="email"
+                                            value={draft.leader.email}
+                                            onChange={(event) =>
+                                                updateLeader(
+                                                    "email",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            maxLength={255}
+                                            required
+                                            placeholder="name@example.com"
+                                        />
+                                    </div>
+                                </label>
+                                <label htmlFor="profile-email">
+                                    Contact email
+                                    <div>
+                                        <Icon name="mail" size={16} />
+                                        <input
+                                            id="profile-email"
+                                            type="email"
+                                            value={draft.email}
+                                            onChange={(event) =>
+                                                update(
+                                                    "email",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            maxLength={160}
+                                            placeholder="name@example.com"
+                                        />
+                                    </div>
+                                </label>
                             </div>
-                        )}
-                        {saved && (
-                            <div
-                                className="form-success profile-message"
-                                role="status"
-                            >
-                                <Icon name="check" size={16} />
-                                Changes saved.
+                            {error && (
+                                <div
+                                    className="form-error profile-message"
+                                    role="alert"
+                                >
+                                    <Icon name="info" size={16} />
+                                    {error}
+                                </div>
+                            )}
+                            {saved && (
+                                <div
+                                    className="form-success profile-message"
+                                    role="status"
+                                >
+                                    <Icon name="check" size={16} />
+                                    Changes saved.
+                                </div>
+                            )}
+                            <div className="profile-footer">
+                                <p>
+                                    <Icon name="shield" size={15} />
+                                    Student details are self-reported and are
+                                    not verified against an official student
+                                    list.
+                                </p>
+                                <button
+                                    className="primary-button"
+                                    type="submit"
+                                    disabled={isSavingProfile}
+                                >
+                                    <Icon name="check" size={16} />
+                                    {isSavingProfile
+                                        ? "Saving..."
+                                        : "Save Changes"}
+                                </button>
                             </div>
-                        )}
-                        <div className="profile-footer">
-                            <p>
-                                <Icon name="shield" size={15} />
-                                Student details are self-reported and are not
-                                verified against an official student list.
-                            </p>
-                            <button
-                                className="primary-button"
-                                type="submit"
-                                disabled={isSavingProfile}
-                            >
-                                <Icon name="check" size={16} />
-                                {isSavingProfile ? "Saving..." : "Save Changes"}
-                            </button>
-                        </div>
                         </form>
                     </section>
                     <section
@@ -546,7 +554,9 @@ export default function Profile() {
                                     aria-expanded={membersExpanded}
                                     aria-controls="profile-members-list"
                                     onClick={() =>
-                                        setMembersExpanded((expanded) => !expanded)
+                                        setMembersExpanded(
+                                            (expanded) => !expanded,
+                                        )
                                     }
                                 >
                                     {membersExpanded
@@ -703,7 +713,8 @@ export default function Profile() {
                                         <tr className="profile-leader-row">
                                             <td
                                                 className={memberCellClassName(
-                                                    profile.leader.studentNumber,
+                                                    profile.leader
+                                                        .studentNumber,
                                                 )}
                                             >
                                                 {profile.leader.studentNumber}
@@ -729,12 +740,20 @@ export default function Profile() {
                                             >
                                                 {profile.leader.email}
                                             </td>
-                                            <td><span className="profile-leader-badge">Leader</span></td>
+                                            <td>
+                                                <span className="profile-leader-badge">
+                                                    Leader
+                                                </span>
+                                            </td>
                                         </tr>
                                         {profile.members.length === 0 ? (
                                             <tr>
-                                                <td colSpan={5} className="profile-members-empty">
-                                                    No additional members added yet.
+                                                <td
+                                                    colSpan={5}
+                                                    className="profile-members-empty"
+                                                >
+                                                    No additional members added
+                                                    yet.
                                                 </td>
                                             </tr>
                                         ) : (
@@ -772,14 +791,21 @@ export default function Profile() {
                                                         <button
                                                             type="button"
                                                             className="profile-remove-member"
-                                                            disabled={!member.id || removingMemberId === member.id}
+                                                            disabled={
+                                                                !member.id ||
+                                                                removingMemberId ===
+                                                                    member.id
+                                                            }
                                                             onClick={() => {
                                                                 if (member.id) {
-                                                                    void removeMember(member.id);
+                                                                    void removeMember(
+                                                                        member.id,
+                                                                    );
                                                                 }
                                                             }}
                                                         >
-                                                            {removingMemberId === member.id
+                                                            {removingMemberId ===
+                                                            member.id
                                                                 ? "Removing..."
                                                                 : "Remove"}
                                                         </button>
@@ -792,7 +818,10 @@ export default function Profile() {
                             </div>
                         </div>
                     </section>
-                    <section className="profile-danger-zone" aria-labelledby="profile-danger-title">
+                    <section
+                        className="profile-danger-zone"
+                        aria-labelledby="profile-danger-title"
+                    >
                         <div className="profile-security-icon">
                             <Icon name="shield" size={18} />
                         </div>

@@ -1,13 +1,17 @@
 package cit.appdev.wilq.repository.booking;
+
 import cit.appdev.wilq.entity.booking.BookingReview;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.List;
 
-import org.springframework.data.jpa.repository.*;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
 @Repository
-public interface BookingReviewRepository extends JpaRepository<BookingReview,Long> {
+public interface BookingReviewRepository extends JpaRepository<BookingReview, Long> {
     // Find a booking's reviews, newest review first
     List<BookingReview> findByBooking_IdOrderByReviewedAtDesc(Long id);
 
