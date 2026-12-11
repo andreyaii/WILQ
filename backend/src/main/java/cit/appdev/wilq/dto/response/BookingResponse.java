@@ -10,5 +10,6 @@ public record BookingResponse(Long id, String reference, Long slotId, String gro
         LocalDateTime actualEnd, String groupCode, String program, String section,
         String representative, String email, LocalDate slotDate, LocalTime slotStartTime,
         LocalTime slotEndTime, String instructor, String reviewResult, boolean deleted,
-        boolean slotOpen, int slotCapacity, LocalDateTime pausedAt, long pausedSeconds) {
+        boolean slotOpen, int slotCapacity, LocalDateTime pausedAt, long pausedSeconds,
+        boolean movedForward, boolean carryForward, LocalDate carryForwardDate) {
 }

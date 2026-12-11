@@ -20,6 +20,7 @@ import {
     getNasBookings,
     getStudentBookings,
     getStudentSlots,
+    moveRemainingBookings as moveRemainingBookingsRequest,
     removeBooking as removeBookingRequest,
     reviewBooking,
     setSlotOpen as setSlotOpenRequest,
@@ -40,7 +41,8 @@ export type BookingStatus =
     | "Approved"
     | "Completed"
     | "Cancelled"
-    | "Rejected";
+    | "Rejected"
+    | "No Show";
 
 export type ConsultationSlot = {
     id: string;
@@ -96,6 +98,9 @@ export type Booking = {
     actualEndAt?: string;
     reviewResult?: string;
     deleted?: boolean;
+    movedForward?: boolean;
+    carryForward?: boolean;
+    carryForwardDate?: string;
 };
 
 export type StudentProfile = {
@@ -137,6 +142,8 @@ type StudentDataValue = WorkspaceState & {
     pauseConsultation: (reference: string) => Promise<ActionResult>;
     resumeConsultation: (reference: string) => Promise<ActionResult>;
     endConsultation: (reference: string) => Promise<ActionResult>;
+    noShowConsultation: (reference: string) => Promise<ActionResult>;
+    moveRemainingBookings: (references: string[]) => Promise<void>;
     createBooking: (
         slotId: string,
         purpose: string,
@@ -252,7 +259,11 @@ function mapApiSlot(slot: ApiSlot): ConsultationSlot {
 
 function mapApiBooking(booking: ApiBooking): Booking {
     const status: BookingStatus = (() => {
-        if (booking.status === "Completed" || booking.status === "Cancelled") {
+        if (
+            booking.status === "Completed" ||
+            booking.status === "Cancelled" ||
+            booking.status === "No Show"
+        ) {
             return booking.status;
         }
         if (
@@ -289,6 +300,9 @@ function mapApiBooking(booking: ApiBooking): Booking {
         actualEndAt: booking.actualEnd ?? undefined,
         reviewResult: booking.reviewResult ?? undefined,
         deleted: booking.deleted,
+        movedForward: booking.movedForward,
+        carryForward: booking.carryForward,
+        carryForwardDate: booking.carryForwardDate ?? undefined,
     };
 }
 
@@ -568,6 +582,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
         ): BookingSchedule | undefined => {
             const booking = getBooking(reference);
             if (!booking) return undefined;
+            if (booking.carryForward) return undefined;
             const slot = getSlot(booking.slotId);
             const session = state.sessions[booking.reference];
             const duration = getDurationMs(slot);
@@ -628,6 +643,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             const reserved = state.bookings.filter(
                 (booking) =>
                     booking.slotId === slot.id &&
+                    !booking.carryForward &&
                     ["Pending", "Approved"].includes(booking.status),
             ).length;
             return Math.max(0, slot.capacity - reserved);
@@ -665,6 +681,18 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             } catch (error) {
                 return { success: false, error: messageFrom(error) };
             }
+        };
+
+        const moveRemainingBookings = async (references: string[]) => {
+            const ids = references.map(Number);
+            if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+                throw new Error(
+                    "One or more selected bookings have invalid identifiers.",
+                );
+            }
+            const moved = await moveRemainingBookingsRequest(ids);
+            moved.forEach(applyBooking);
+            await refreshAfterMutation();
         };
 
         const createBooking = async (
@@ -845,6 +873,9 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             resumeConsultation: (reference) =>
                 runTransition(reference, "resume"),
             endConsultation: (reference) => runTransition(reference, "end"),
+            noShowConsultation: (reference) =>
+                runTransition(reference, "no-show"),
+            moveRemainingBookings,
             createBooking,
             cancelBooking,
             updateBookingStatus,

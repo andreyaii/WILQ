@@ -1,12 +1,15 @@
 package cit.appdev.wilq.controller;
 
 import cit.appdev.wilq.dto.request.booking.BookingRequest;
+import cit.appdev.wilq.dto.request.booking.MoveRemainingBookingsRequest;
 import cit.appdev.wilq.dto.request.booking.ReviewRequest;
 import cit.appdev.wilq.dto.request.booking.QueueSwapRequest;
 import cit.appdev.wilq.dto.request.slot.SlotRequest;
 import cit.appdev.wilq.dto.response.BookingResponse;
 import cit.appdev.wilq.dto.response.SlotResponse;
+import cit.appdev.wilq.dto.response.StudentNotificationResponse;
 import cit.appdev.wilq.security.AuthenticatedAccount;
+import cit.appdev.wilq.service.notification.StudentNotificationService;
 import cit.appdev.wilq.service.booking.BookingService;
 import jakarta.validation.Valid;
 
@@ -27,6 +30,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookingController {
     @Autowired
     private BookingService service;
+
+    @Autowired
+    private StudentNotificationService notifications;
+
+    @GetMapping("/student/notifications")
+    public List<StudentNotificationResponse> notifications(@AuthenticationPrincipal AuthenticatedAccount account) {
+        return notifications.list(account.id());
+    }
+
+    @PutMapping("/student/notifications/{id}/read")
+    public StudentNotificationResponse markNotificationRead(
+            @AuthenticationPrincipal AuthenticatedAccount account,
+            @PathVariable Long id) {
+        return notifications.markRead(account.id(), id);
+    }
 
     @GetMapping("/student/slots")
     public List<SlotResponse> slots() {
@@ -89,6 +107,13 @@ public class BookingController {
     @GetMapping("/instructor/bookings")
     public List<BookingResponse> queue(@AuthenticationPrincipal AuthenticatedAccount a) {
         return service.instructorQueue(a.id());
+    }
+
+    @PostMapping("/instructor/bookings/move-remaining")
+    public List<BookingResponse> moveRemaining(
+            @AuthenticationPrincipal AuthenticatedAccount account,
+            @Valid @RequestBody MoveRemainingBookingsRequest request) {
+        return service.moveRemaining(account.id(), request.bookingIds());
     }
 
     @PostMapping("/instructor/bookings/{id}/{action}")

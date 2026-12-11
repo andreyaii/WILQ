@@ -8,7 +8,11 @@ import {
 
 export function NasStatusBadge({ status }: { status: NasBookingStatus }) {
     return (
-        <span className={"status nas-status-" + status.toLowerCase()}>
+        <span
+            className={
+                "status nas-status-" + status.toLowerCase().replaceAll(" ", "-")
+            }
+        >
             <i />
             {status}
         </span>

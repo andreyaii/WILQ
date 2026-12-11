@@ -47,9 +47,15 @@ export default function SessionManagement() {
         pauseConsultation,
         resumeConsultation,
         endConsultation,
+        noShowConsultation,
+        moveRemainingBookings,
         isInitialLoading,
     } = useStudentData();
     const [selectedDate, setSelectedDate] = useState("");
+    const [selectedMoveReferences, setSelectedMoveReferences] = useState<
+        string[]
+    >([]);
+    const [isMovingBookings, setIsMovingBookings] = useState(false);
     const [feedback, setFeedback] = useState<{
         type: "success" | "error";
         message: string;
@@ -67,6 +73,7 @@ export default function SessionManagement() {
                     (booking) =>
                         booking.status === "Approved" &&
                         booking.reviewResult === "VALID" &&
+                        !booking.carryForward &&
                         slotsById.get(booking.slotId)?.date === todayKey,
                 )
                 .sort((left, right) => {
@@ -79,6 +86,24 @@ export default function SessionManagement() {
                     );
                 }),
         [bookings, slotsById, todayKey],
+    );
+    const carriedForwardQueue = useMemo(
+        () =>
+            bookings
+                .filter(
+                    (booking) =>
+                        booking.status === "Approved" && booking.carryForward,
+                )
+                .sort((left, right) =>
+                    (left.carryForwardDate ?? "").localeCompare(
+                        right.carryForwardDate ?? "",
+                    ),
+                ),
+        [bookings],
+    );
+    const movableQueue = useMemo(
+        () => approvedQueue.filter((booking) => !booking.movedForward),
+        [approvedQueue],
     );
     const activeSessionEntry = Object.entries(sessions).find(
         ([, session]) =>
@@ -197,6 +222,47 @@ export default function SessionManagement() {
         }
     };
 
+    const handleNoShow = () => {
+        if (!currentBooking) return;
+        const confirmed = window.confirm(
+            `Mark ${currentBooking.groupName ?? "this group"} (${currentBooking.reference}) as a no-show? They will need to book another consultation.`,
+        );
+        if (confirmed) {
+            void runControl(
+                noShowConsultation,
+                "Group marked no-show. They have been notified to rebook.",
+            );
+        }
+    };
+
+    const moveGroups = async (references: string[]) => {
+        if (!references.length || isMovingBookings) return;
+        const confirmed = window.confirm(
+            `Move ${references.length} remaining group${references.length === 1 ? "" : "s"} to the next available instructor slots? Already-moved bookings cannot be moved again.`,
+        );
+        if (!confirmed) return;
+        setIsMovingBookings(true);
+        setFeedback(null);
+        try {
+            await moveRemainingBookings(references);
+            setSelectedMoveReferences([]);
+            setFeedback({
+                type: "success",
+                message: `${references.length} group${references.length === 1 ? "" : "s"} moved to the next available instructor day.`,
+            });
+        } catch (error) {
+            setFeedback({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "The selected groups could not be moved.",
+            });
+        } finally {
+            setIsMovingBookings(false);
+        }
+    };
+
     if (isInitialLoading) return <PageSkeleton kind="session-management" />;
 
     return (
@@ -300,19 +366,28 @@ export default function SessionManagement() {
                             </div>
                             <div className="instructor-session-controls">
                                 {currentSessionStatus === "Not Started" && (
-                                    <button
-                                        type="button"
-                                        className="primary-button"
-                                        onClick={() =>
-                                            runControl(
-                                                startConsultation,
-                                                "Consultation started.",
-                                            )
-                                        }
-                                    >
-                                        <Icon name="check" size={16} />
-                                        Start consultation
-                                    </button>
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="primary-button"
+                                            onClick={() =>
+                                                runControl(
+                                                    startConsultation,
+                                                    "Consultation started.",
+                                                )
+                                            }
+                                        >
+                                            <Icon name="check" size={16} />
+                                            Start consultation
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="instructor-end-button"
+                                            onClick={handleNoShow}
+                                        >
+                                            Mark no-show
+                                        </button>
+                                    </>
                                 )}
                                 {currentSessionStatus === "In Progress" && (
                                     <>
@@ -472,6 +547,125 @@ export default function SessionManagement() {
                     )}
                 </article>
             </section>
+
+            {movableQueue.length > 0 && !activeSessionEntry && (
+                <section className="panel instructor-panel instructor-move-panel">
+                    <div className="instructor-panel-heading">
+                        <div>
+                            <span className="eyebrow">Early close</span>
+                            <h2>Move remaining groups</h2>
+                            <p>
+                                Selected groups are assigned the earliest
+                                available future slots in their current queue
+                                order. Groups without an open slot wait first
+                                for the next slot you open.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="instructor-move-list">
+                        {movableQueue.map((booking) => (
+                            <label
+                                className="instructor-move-row"
+                                key={booking.reference}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={selectedMoveReferences.includes(
+                                        booking.reference,
+                                    )}
+                                    onChange={(event) =>
+                                        setSelectedMoveReferences((current) =>
+                                            event.target.checked
+                                                ? [
+                                                      ...current,
+                                                      booking.reference,
+                                                  ]
+                                                : current.filter(
+                                                      (reference) =>
+                                                          reference !==
+                                                          booking.reference,
+                                                  ),
+                                        )
+                                    }
+                                />
+                                <span>
+                                    <strong>
+                                        {booking.groupName || booking.reference}
+                                    </strong>
+                                    <small>{booking.reference}</small>
+                                </span>
+                            </label>
+                        ))}
+                    </div>
+                    <div className="instructor-move-actions">
+                        <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={isMovingBookings}
+                            onClick={() =>
+                                void moveGroups(
+                                    movableQueue.map(
+                                        (booking) => booking.reference,
+                                    ),
+                                )
+                            }
+                        >
+                            {isMovingBookings
+                                ? "Moving..."
+                                : "Move all remaining"}
+                        </button>
+                        <button
+                            type="button"
+                            className="primary-button"
+                            disabled={
+                                isMovingBookings ||
+                                selectedMoveReferences.length === 0
+                            }
+                            onClick={() =>
+                                void moveGroups(selectedMoveReferences)
+                            }
+                        >
+                            {isMovingBookings
+                                ? "Moving..."
+                                : `Move selected (${selectedMoveReferences.length})`}
+                        </button>
+                    </div>
+                </section>
+            )}
+
+            {carriedForwardQueue.length > 0 && (
+                <section className="panel instructor-panel instructor-carry-panel">
+                    <div className="instructor-panel-heading">
+                        <div>
+                            <span className="eyebrow">Priority queue</span>
+                            <h2>Waiting for an available slot</h2>
+                            <p>
+                                These groups will receive the first eligible
+                                slots you open on or after their moved date.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="instructor-carry-list">
+                        {carriedForwardQueue.map((booking) => (
+                            <div
+                                className="instructor-carry-row"
+                                key={booking.reference}
+                            >
+                                <strong>
+                                    {booking.groupName || booking.reference}
+                                </strong>
+                                <span>{booking.reference}</span>
+                                <small>
+                                    From{" "}
+                                    {formatDate(
+                                        booking.carryForwardDate ?? todayKey,
+                                    )}
+                                </small>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            )}
         </main>
     );
 }

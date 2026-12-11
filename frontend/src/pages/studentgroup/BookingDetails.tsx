@@ -11,7 +11,11 @@ import {
 
 function StatusBadge({ status }: { status: BookingStatus }) {
     return (
-        <span className={"status status-" + status.toLowerCase()}>
+        <span
+            className={
+                "status status-" + status.toLowerCase().replaceAll(" ", "-")
+            }
+        >
             <i />
             {status}
         </span>
@@ -90,7 +94,9 @@ export default function BookingDetails() {
                 ? "Consultation completed"
                 : booking.status === "Cancelled"
                   ? "Booking cancelled"
-                  : "Booking rejected";
+                  : booking.status === "No Show"
+                    ? "Marked no-show; please rebook"
+                    : "Booking rejected";
 
     const handleCancel = async () => {
         setError("");
@@ -110,6 +116,34 @@ export default function BookingDetails() {
                     : "The booking could not be cancelled.",
             );
         }
+    };
+
+    const handleRebook = async () => {
+        setError("");
+        if (
+            booking.movedForward &&
+            !booking.carryForward &&
+            booking.status === "Approved"
+        ) {
+            if (
+                !window.confirm(
+                    "Cancel this moved booking and choose another slot?",
+                )
+            ) {
+                return;
+            }
+            try {
+                await cancelBooking(booking.reference);
+            } catch (reason) {
+                setError(
+                    reason instanceof Error
+                        ? reason.message
+                        : "The moved booking could not be cancelled.",
+                );
+                return;
+            }
+        }
+        navigate("/student/slots");
     };
 
     return (
@@ -157,26 +191,31 @@ export default function BookingDetails() {
                             <div>
                                 <span>Date</span>
                                 <strong>
-                                    {slot
-                                        ? formatDate(
-                                              schedule?.date ?? slot.date,
-                                          )
-                                        : "Not available"}
+                                    {booking.carryForward
+                                        ? "Awaiting available slot"
+                                        : slot
+                                          ? formatDate(
+                                                schedule?.date ?? slot.date,
+                                            )
+                                          : "Not available"}
                                 </strong>
                             </div>
                             <div>
                                 <span>Time</span>
                                 <strong>
-                                    {slot
-                                        ? formatTime(
-                                              schedule?.startTime ??
-                                                  slot.startTime,
-                                          ) +
-                                          " – " +
-                                          formatTime(
-                                              schedule?.endTime ?? slot.endTime,
-                                          )
-                                        : "Not available"}
+                                    {booking.carryForward
+                                        ? "You are prioritized when a slot opens"
+                                        : slot
+                                          ? formatTime(
+                                                schedule?.startTime ??
+                                                    slot.startTime,
+                                            ) +
+                                            " – " +
+                                            formatTime(
+                                                schedule?.endTime ??
+                                                    slot.endTime,
+                                            )
+                                          : "Not available"}
                                 </strong>
                             </div>
                             <div>
@@ -200,6 +239,26 @@ export default function BookingDetails() {
                                 <strong>{timestamp(booking.updatedAt)}</strong>
                             </div>
                         </div>
+                        {(booking.status === "No Show" ||
+                            booking.movedForward) && (
+                            <div className="notice-banner booking-rebook-notice">
+                                <Icon name="info" size={17} />
+                                <span>
+                                    {booking.status === "No Show"
+                                        ? "Your group was marked as a no-show. Please book another available consultation slot."
+                                        : booking.carryForward
+                                          ? "Your group has priority for the next available slot. If you prefer another schedule, rebook here."
+                                          : "The instructor ended early and your booking was moved. If this schedule does not work, choose another slot."}
+                                </span>
+                                <button
+                                    className="text-button"
+                                    type="button"
+                                    onClick={() => void handleRebook()}
+                                >
+                                    Rebook
+                                </button>
+                            </div>
+                        )}
                         {booking.notes && (
                             <div className="notes-field readonly-notes">
                                 <label>Notes from your group</label>
@@ -230,7 +289,8 @@ export default function BookingDetails() {
                                     <Icon
                                         name={
                                             booking.status === "Cancelled" ||
-                                            booking.status === "Rejected"
+                                            booking.status === "Rejected" ||
+                                            booking.status === "No Show"
                                                 ? "info"
                                                 : "clock"
                                         }
@@ -248,7 +308,9 @@ export default function BookingDetails() {
                                                 ? "This consultation has been marked completed."
                                                 : booking.status === "Cancelled"
                                                   ? "Your group cancelled this booking."
-                                                  : "This booking has been marked rejected."}
+                                                  : booking.status === "No Show"
+                                                    ? "The instructor recorded a no-show. Please book another available consultation slot."
+                                                    : "This booking has been marked rejected."}
                                     </p>
                                     <span>{timestamp(booking.updatedAt)}</span>
                                 </section>
@@ -268,7 +330,11 @@ export default function BookingDetails() {
                                 ? "The request is waiting for review. Queue information is not available until a facilitator session is running."
                                 : booking.status === "Approved"
                                   ? "Keep this reference handy. Live queue details will appear when a facilitator starts the session."
-                                  : "This booking is no longer waiting for a consultation."}
+                                  : booking.status === "No Show"
+                                    ? "Your group must select another available consultation slot."
+                                    : booking.carryForward
+                                      ? "Your group is first in line for the next available slot."
+                                      : "This booking is no longer waiting for a consultation."}
                         </p>
                         <div className="queue-number">
                             <span>Booking reference</span>

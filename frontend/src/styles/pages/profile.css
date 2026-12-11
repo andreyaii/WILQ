@@ -1,8 +1,16 @@
-.profile-layout {
+.nas-profile-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.7fr);
     gap: 18px;
     align-items: stretch;
+}
+.nas-profile-layout > aside {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.nas-profile-layout > aside > .danger-zone-card {
+    margin-top: 0;
 }
 .profile-card {
     overflow: hidden;
@@ -321,6 +329,8 @@
 .profile-card .profile-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 20px;
+}
+.profile-account-section .profile-fields {
     padding: 24px 0 0;
 }
 .profile-card .profile-fields label {
@@ -562,6 +572,9 @@
     }
 }
 @media (max-width: 600px) {
+    .nas-profile-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
     .profile-section-heading {
         min-height: 72px;
         margin: 0 -16px;

@@ -39,9 +39,12 @@ export type ApiBooking = {
     slotCapacity: number;
     pausedAt: string | null;
     pausedSeconds: number;
+    movedForward: boolean;
+    carryForward: boolean;
+    carryForwardDate: string | null;
 };
 
-export type BookingAction = "start" | "pause" | "resume" | "end";
+export type BookingAction = "start" | "pause" | "resume" | "end" | "no-show";
 
 export const getStudentSlots = () => api.get<ApiSlot[]>("/student/slots");
 export const getInstructorSlots = () => api.get<ApiSlot[]>("/instructor/slots");
@@ -79,3 +82,8 @@ export const setSlotOpen = (id: number, open: boolean) =>
 
 export const transitionBooking = (id: number, action: BookingAction) =>
     api.post<ApiBooking>(`/instructor/bookings/${id}/${action}`);
+
+export const moveRemainingBookings = (bookingIds: number[]) =>
+    api.post<ApiBooking[]>("/instructor/bookings/move-remaining", {
+        bookingIds,
+    });

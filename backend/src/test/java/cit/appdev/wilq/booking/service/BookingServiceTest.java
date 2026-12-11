@@ -25,5 +25,6 @@ class BookingServiceTest {
     void completedAndDeletedBookingsDoNotReserveSlots() {
         assertFalse(BookingService.reservesSlot("Completed", "VALID", false));
         assertFalse(BookingService.reservesSlot("Approved", "VALID", true));
+        assertFalse(BookingService.reservesSlot("No Show", "VALID", false));
     }
 }

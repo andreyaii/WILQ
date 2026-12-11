@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import {
+    getStudentNotifications,
+    markStudentNotificationRead,
+    type StudentNotification,
+} from "../api/notifications";
 import profileImage from "../assets/profile.png";
 import wilqnavbar from "../assets/wilqnavbar.png";
 import { useAuth } from "../context/AuthContext";
@@ -119,8 +124,58 @@ function useStudentIdentity() {
 }
 
 function NotificationMenu() {
+    const { currentUser } = useAuth();
     const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const [notifications, setNotifications] = useState<StudentNotification[]>(
+        [],
+    );
+    const [notificationsLoading, setNotificationsLoading] = useState(false);
+    const [notificationsError, setNotificationsError] = useState("");
     const notifRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (currentUser?.role !== "STUDENT_GROUP") return;
+        let active = true;
+        setNotificationsLoading(true);
+        setNotificationsError("");
+        getStudentNotifications()
+            .then((items) => {
+                if (active) setNotifications(items);
+            })
+            .catch((error: unknown) => {
+                if (active) {
+                    setNotificationsError(
+                        error instanceof Error
+                            ? error.message
+                            : "Notifications could not be loaded.",
+                    );
+                }
+            })
+            .finally(() => {
+                if (active) setNotificationsLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [currentUser?.role]);
+
+    const markRead = async (notification: StudentNotification) => {
+        if (notification.read) return;
+        try {
+            const updated = await markStudentNotificationRead(notification.id);
+            setNotifications((current) =>
+                current.map((item) =>
+                    item.id === updated.id ? updated : item,
+                ),
+            );
+        } catch (error) {
+            setNotificationsError(
+                error instanceof Error
+                    ? error.message
+                    : "The notification could not be updated.",
+            );
+        }
+    };
 
     useEffect(() => {
         if (!notificationsOpen) return;
@@ -149,6 +204,8 @@ function NotificationMenu() {
                 onClick={() => setNotificationsOpen((current) => !current)}
             >
                 <Icon name="bell" />
+                {currentUser?.role === "STUDENT_GROUP" &&
+                    notifications.some((item) => !item.read) && <i />}
             </button>
             {notificationsOpen && (
                 <div
@@ -160,11 +217,67 @@ function NotificationMenu() {
                         <strong>Notifications</strong>
                     </div>
                     <div className="notification-list">
-                        <div className="notification-item">
-                            <div className="notification-item-content">
-                                <p>Notifications are not available yet.</p>
+                        {notificationsLoading ? (
+                            <div className="notification-item">
+                                <div className="notification-item-content">
+                                    <p>Loading notifications...</p>
+                                </div>
                             </div>
-                        </div>
+                        ) : notificationsError ? (
+                            <div className="notification-item" role="alert">
+                                <div className="notification-item-content">
+                                    <p>{notificationsError}</p>
+                                </div>
+                            </div>
+                        ) : currentUser?.role !== "STUDENT_GROUP" ? (
+                            <div className="notification-item">
+                                <div className="notification-item-content">
+                                    <p>No notifications for this account.</p>
+                                </div>
+                            </div>
+                        ) : notifications.length === 0 ? (
+                            <div className="notification-item">
+                                <div className="notification-item-content">
+                                    <p>You’re all caught up.</p>
+                                </div>
+                            </div>
+                        ) : (
+                            notifications.map((notification) => (
+                                <div
+                                    className={`notification-item${notification.read ? "" : " unread"}`}
+                                    key={notification.id}
+                                >
+                                    <div className="notification-item-dot" />
+                                    <div className="notification-item-content">
+                                        <div className="notification-item-header">
+                                            <strong>
+                                                {notification.title}
+                                            </strong>
+                                            <small>
+                                                {new Date(
+                                                    notification.createdAt,
+                                                ).toLocaleDateString("en-PH", {
+                                                    month: "short",
+                                                    day: "numeric",
+                                                })}
+                                            </small>
+                                        </div>
+                                        <p>{notification.message}</p>
+                                        {!notification.read && (
+                                            <button
+                                                className="notification-mark-read"
+                                                type="button"
+                                                onClick={() =>
+                                                    void markRead(notification)
+                                                }
+                                            >
+                                                Mark as read
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))
+                        )}
                     </div>
                     <div className="notification-footer">
                         <button

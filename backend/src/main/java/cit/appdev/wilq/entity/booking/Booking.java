@@ -73,4 +73,10 @@ public class Booking {
 
     @Column(nullable = false)
     private boolean reservesSlot;
+
+    private boolean movedForward;
+
+    private boolean carryForward;
+
+    private LocalDate carryForwardDate;
 }

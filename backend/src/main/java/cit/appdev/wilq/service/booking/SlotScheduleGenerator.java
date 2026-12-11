@@ -37,7 +37,13 @@ public class SlotScheduleGenerator {
             period("15:05", "15:35"),
             period("15:40", "16:10"),
             period("16:15", "16:45"),
-            period("16:50", "17:20"));
+            period("16:50", "17:20"),
+            period("17:25", "17:55"),
+            period("18:00", "18:30"),
+            period("18:35", "19:05"),
+            period("19:10", "19:40"),
+            period("19:45", "20:15"),
+            period("20:20", "20:50"));
 
     private final AccountRepository accounts;
     private final SlotRepository slots;

@@ -17,6 +17,6 @@ public class BookingMapper {
         ConsultationSession s=b.getConsultation();
         var group=b.getStudentGroup();
         var slot=b.getSlot();
-        return new BookingResponse(b.getId(),b.getReference(),slot.getId(),group.getGroupName(),b.getPurpose(),b.getNotes(),b.getStatus().getStatusName(),b.getSubmittedAt(),b.getExpectedStartTime(),b.getExpectedStartTime(),position,s==null?null:s.getActualStart(),s==null?null:s.getActualEnd(),"WILQ-G"+group.getId(),group.getProgram(),group.getSection(),representative,group.getEmail(),slot.getStartTime().toLocalDate(),slot.getStartTime().toLocalTime(),slot.getEndTime().toLocalTime(),slot.getInstructor().getUsername(),reviewResult,b.isDeleted(),slot.isOpen(),1,s==null?null:s.getPausedAt(),s==null?0:s.getPausedSeconds());
+        return new BookingResponse(b.getId(),b.getReference(),slot.getId(),group.getGroupName(),b.getPurpose(),b.getNotes(),b.getStatus().getStatusName(),b.getSubmittedAt(),b.getExpectedStartTime(),b.getExpectedStartTime(),position,s==null?null:s.getActualStart(),s==null?null:s.getActualEnd(),"WILQ-G"+group.getId(),group.getProgram(),group.getSection(),representative,group.getEmail(),slot.getStartTime().toLocalDate(),slot.getStartTime().toLocalTime(),slot.getEndTime().toLocalTime(),slot.getInstructor().getUsername(),reviewResult,b.isDeleted(),slot.isOpen(),1,s==null?null:s.getPausedAt(),s==null?0:s.getPausedSeconds(),b.isMovedForward(),b.isCarryForward(),b.getCarryForwardDate());
     }
 }

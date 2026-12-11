@@ -12,9 +12,11 @@ public class SlotScheduleGenerationTask {
     private static final Logger logger = LoggerFactory.getLogger(SlotScheduleGenerationTask.class);
 
     private final SlotScheduleGenerator generator;
+    private final BookingService bookings;
 
-    public SlotScheduleGenerationTask(SlotScheduleGenerator generator) {
+    public SlotScheduleGenerationTask(SlotScheduleGenerator generator, BookingService bookings) {
         this.generator = generator;
+        this.bookings = bookings;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -29,6 +31,7 @@ public class SlotScheduleGenerationTask {
 
     private void generate() {
         int createdCount = generator.generateUpcomingSchedules();
+        bookings.assignCarryForwardToAvailableSlots();
         logger.info("Generated {} consultation slots for the upcoming weekdays", createdCount);
     }
 }

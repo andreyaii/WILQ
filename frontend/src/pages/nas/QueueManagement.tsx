@@ -22,6 +22,7 @@ export default function QueueManagement() {
         for (const booking of bookings) {
             if (
                 booking.status !== "Valid" ||
+                booking.carryForward ||
                 booking.scheduledDate !== todayKey
             )
                 continue;

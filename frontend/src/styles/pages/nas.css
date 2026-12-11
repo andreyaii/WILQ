@@ -535,6 +535,10 @@
     color: var(--blue);
     background: var(--blue-soft);
 }
+.nas-status-no-show {
+    color: var(--red);
+    background: var(--red-soft);
+}
 .nas-calendar-booking .nas-calendar-booked-label {
     width: fit-content;
     margin: 0 0 3px;
@@ -566,7 +570,7 @@
 }
 .nas-week-grid {
     grid-template-columns: 76px repeat(7, minmax(96px, 1fr));
-    grid-template-rows: 48px 696px;
+    grid-template-rows: 48px 812px;
     align-items: stretch;
 }
 .nas-calendar-header.nas-time-header {
@@ -578,8 +582,8 @@
     grid-row: 2;
     grid-column: 1;
     display: grid;
-    grid-template-rows: repeat(12, 58px);
-    height: 696px;
+    grid-template-rows: repeat(14, 58px);
+    height: 812px;
     box-sizing: border-box;
 }
 .nas-calendar-times div {

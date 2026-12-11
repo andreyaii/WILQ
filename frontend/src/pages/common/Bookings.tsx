@@ -9,12 +9,22 @@ import {
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
 
-type FilterStatus = "All" | "Pending" | "Approved" | "Completed" | "Cancelled";
+type FilterStatus =
+    | "All"
+    | "Pending"
+    | "Approved"
+    | "Completed"
+    | "Cancelled"
+    | "No Show";
 const PAGE_SIZE = 6;
 
 function StatusBadge({ status }: { status: BookingStatus }) {
     return (
-        <span className={"status status-" + status.toLowerCase()}>
+        <span
+            className={
+                "status status-" + status.toLowerCase().replaceAll(" ", "-")
+            }
+        >
             <i />
             {status}
         </span>
@@ -80,6 +90,7 @@ export default function Bookings() {
         "Approved",
         "Completed",
         "Cancelled",
+        "No Show",
     ];
 
     if (isInitialLoading) return <PageSkeleton kind="bookings" />;
@@ -191,28 +202,35 @@ export default function Bookings() {
                                                 </td>
                                                 <td>
                                                     <strong>
-                                                        {slot
-                                                            ? formatDate(
-                                                                  schedule?.date ??
-                                                                      slot.date,
-                                                                  {
-                                                                      year: undefined,
-                                                                  },
-                                                              )
-                                                            : "Schedule unavailable"}
+                                                        {booking.carryForward
+                                                            ? "Awaiting available slot"
+                                                            : slot
+                                                              ? formatDate(
+                                                                    schedule?.date ??
+                                                                        slot.date,
+                                                                    {
+                                                                        year: undefined,
+                                                                    },
+                                                                )
+                                                              : "Schedule unavailable"}
                                                     </strong>
                                                     <span>
-                                                        {slot
-                                                            ? formatTime(
-                                                                  schedule?.startTime ??
-                                                                      slot.startTime,
-                                                              ) +
-                                                              " – " +
-                                                              formatTime(
-                                                                  schedule?.endTime ??
-                                                                      slot.endTime,
-                                                              )
-                                                            : "Check support details"}
+                                                        {booking.carryForward
+                                                            ? `Priority for ${formatDate(booking.carryForwardDate ?? slot?.date ?? "")}`
+                                                            : booking.status ===
+                                                                "No Show"
+                                                              ? "Please book another available consultation slot."
+                                                              : slot
+                                                                ? formatTime(
+                                                                      schedule?.startTime ??
+                                                                          slot.startTime,
+                                                                  ) +
+                                                                  " – " +
+                                                                  formatTime(
+                                                                      schedule?.endTime ??
+                                                                          slot.endTime,
+                                                                  )
+                                                                : "Check support details"}
                                                     </span>
                                                 </td>
                                                 <td>

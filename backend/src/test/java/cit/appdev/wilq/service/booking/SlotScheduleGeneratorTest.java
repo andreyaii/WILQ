@@ -62,7 +62,7 @@ class SlotScheduleGeneratorTest {
                 weekdays);
         assertTrue(weekdays.stream().allMatch(date -> date.isAfter(TODAY)
                 && date.getDayOfWeek().getValue() < 6));
-        assertEquals(15 * weekdays.size(), schedule.size());
+        assertEquals(21 * weekdays.size(), schedule.size());
 
         List<ScheduledPeriod> firstDay = schedule.stream()
                 .filter(period -> period.startTime().toLocalDate().equals(weekdays.get(0)))
@@ -113,7 +113,25 @@ class SlotScheduleGeneratorTest {
                                 weekdays.get(0).atTime(16, 45)),
                         new ScheduledPeriod(
                                 weekdays.get(0).atTime(16, 50),
-                                weekdays.get(0).atTime(17, 20))),
+                                weekdays.get(0).atTime(17, 20)),
+                        new ScheduledPeriod(
+                                weekdays.get(0).atTime(17, 25),
+                                weekdays.get(0).atTime(17, 55)),
+                        new ScheduledPeriod(
+                                weekdays.get(0).atTime(18, 0),
+                                weekdays.get(0).atTime(18, 30)),
+                        new ScheduledPeriod(
+                                weekdays.get(0).atTime(18, 35),
+                                weekdays.get(0).atTime(19, 5)),
+                        new ScheduledPeriod(
+                                weekdays.get(0).atTime(19, 10),
+                                weekdays.get(0).atTime(19, 40)),
+                        new ScheduledPeriod(
+                                weekdays.get(0).atTime(19, 45),
+                                weekdays.get(0).atTime(20, 15)),
+                        new ScheduledPeriod(
+                                weekdays.get(0).atTime(20, 20),
+                                weekdays.get(0).atTime(20, 50))),
                 firstDay);
     }
 

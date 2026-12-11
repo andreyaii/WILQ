@@ -10,7 +10,8 @@ export type NasBookingStatus =
     | "Valid"
     | "Invalid"
     | "Cancelled"
-    | "Completed";
+    | "Completed"
+    | "No Show";
 type QueueStatus = "Waiting" | "Next" | "In progress";
 
 export type NasBooking = {
@@ -37,6 +38,7 @@ export type NasBooking = {
     queueStatus: QueueStatus;
     queueOrder: number;
     submittedAt: string;
+    carryForward?: boolean;
 };
 
 type Value = {
@@ -57,6 +59,7 @@ function toNasStatus(
     status: BookingStatus,
     reviewResult?: string,
 ): NasBookingStatus {
+    if (status === "No Show") return "No Show";
     if (status === "Completed") return "Completed";
     if (status === "Cancelled") return "Cancelled";
     if (status === "Rejected" || reviewResult === "INVALID") {
@@ -67,7 +70,9 @@ function toNasStatus(
 }
 
 function toStudentStatus(status: NasBookingStatus): BookingStatus {
-    return status === "Invalid" ? "Rejected" : "Approved";
+    if (status === "Invalid") return "Rejected";
+    if (status === "No Show") return "No Show";
+    return "Approved";
 }
 
 export function NasDataProvider({ children }: { children: ReactNode }) {
@@ -92,7 +97,8 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         for (const booking of sourceBookings) {
             if (
                 booking.status !== "Approved" ||
-                booking.reviewResult !== "VALID"
+                booking.reviewResult !== "VALID" ||
+                booking.carryForward
             )
                 continue;
             const slot = slotsById.get(booking.slotId);
@@ -135,13 +141,24 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                 program: booking.program ?? "",
                 section: booking.section ?? "",
                 purpose: booking.purpose,
-                date: schedule?.date ?? slot?.date ?? "",
-                startTime: schedule?.startTime ?? slot?.startTime ?? "",
-                endTime: schedule?.endTime ?? slot?.endTime ?? "",
-                scheduledDate: slot?.date ?? schedule?.date ?? "",
-                scheduledStartTime:
-                    slot?.startTime ?? schedule?.startTime ?? "",
-                scheduledEndTime: slot?.endTime ?? schedule?.endTime ?? "",
+                date: booking.carryForward
+                    ? (booking.carryForwardDate ?? "")
+                    : (schedule?.date ?? slot?.date ?? ""),
+                startTime: booking.carryForward
+                    ? ""
+                    : (schedule?.startTime ?? slot?.startTime ?? ""),
+                endTime: booking.carryForward
+                    ? ""
+                    : (schedule?.endTime ?? slot?.endTime ?? ""),
+                scheduledDate: booking.carryForward
+                    ? (booking.carryForwardDate ?? "")
+                    : (slot?.date ?? schedule?.date ?? ""),
+                scheduledStartTime: booking.carryForward
+                    ? ""
+                    : (slot?.startTime ?? schedule?.startTime ?? ""),
+                scheduledEndTime: booking.carryForward
+                    ? ""
+                    : (slot?.endTime ?? schedule?.endTime ?? ""),
                 instructor: slot?.instructor ?? "Not assigned",
                 location: slot?.location ?? "Location not specified",
                 notes: booking.notes,
@@ -159,6 +176,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                 queueOrder:
                     position ?? booking.queueOrder ?? Number.MAX_SAFE_INTEGER,
                 submittedAt: booking.createdAt,
+                carryForward: booking.carryForward,
             };
         });
 

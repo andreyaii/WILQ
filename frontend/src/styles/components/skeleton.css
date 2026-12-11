@@ -169,7 +169,7 @@
 }
 .skeleton-calendar-times {
     display: grid;
-    grid-template-rows: repeat(12, 58px);
+    grid-template-rows: repeat(14, 58px);
     border-right: 1px solid var(--line);
 }
 .skeleton-calendar-times > div {
@@ -178,7 +178,7 @@
 .skeleton-calendar-columns {
     display: grid;
     grid-template-columns: repeat(7, minmax(96px, 1fr));
-    height: 696px;
+    height: 812px;
 }
 .skeleton-calendar-column {
     min-width: 0;

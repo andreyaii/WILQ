@@ -12,7 +12,11 @@ import {
 
 function StatusBadge({ status }: { status: BookingStatus }) {
     return (
-        <span className={"status status-" + status.toLowerCase()}>
+        <span
+            className={
+                "status status-" + status.toLowerCase().replaceAll(" ", "-")
+            }
+        >
             <i />
             {status}
         </span>

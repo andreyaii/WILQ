@@ -19,6 +19,7 @@ import cit.appdev.wilq.repository.slot.SlotRepository;
 import cit.appdev.wilq.repository.studentgroup.StudentGroupRepository;
 import cit.appdev.wilq.dto.request.booking.BookingRequest;
 import cit.appdev.wilq.dto.request.booking.ReviewRequest;
+import cit.appdev.wilq.service.notification.StudentNotificationService;
 import cit.appdev.wilq.dto.request.slot.SlotRequest;
 import cit.appdev.wilq.dto.response.BookingResponse;
 import cit.appdev.wilq.dto.response.SlotResponse;
@@ -28,11 +29,14 @@ import cit.appdev.wilq.mapper.SlotMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.Duration;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -66,6 +70,8 @@ public class BookingService {
     private BookingReviewRepository reviews;
     @Autowired
     private GroupMemberRepository groupMembers;
+    @Autowired
+    private StudentNotificationService notifications;
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -98,7 +104,7 @@ public class BookingService {
     }
 
     private boolean active(Booking b) {
-        if (b.isDeleted())
+        if (b.isDeleted() || b.isCarryForward())
             return false;
         String bookingState = state(b);
         String result = bookingState.equals("Approved") ? reviewResult(b) : null;
@@ -124,8 +130,8 @@ public class BookingService {
     }
 
     private boolean queueEligible(Booking b) {
-        return state(b).equals("Ongoing") || state(b).equals("Paused")
-                || (state(b).equals("Approved") && "VALID".equals(reviewResult(b)));
+        return !b.isCarryForward() && (state(b).equals("Ongoing") || state(b).equals("Paused")
+            || (state(b).equals("Approved") && "VALID".equals(reviewResult(b))));
     }
 
     private List<Booking> queue(UUID instructor) {
@@ -180,7 +186,9 @@ public class BookingService {
         s.setInstructor(account(instructor));
         s.setStartTime(req.getStartTime());
         s.setEndTime(req.getEndTime());
-        return SlotMapper.toResponse(slots.save(s), true);
+        Slot created = slots.save(s);
+        assignCarryForwardToAvailableSlots(instructor);
+        return SlotMapper.toResponse(created, !hasActiveBookingInSlot(created.getId()));
     }
 
     public List<SlotResponse> instructorSlots(UUID id) {
@@ -213,6 +221,14 @@ public class BookingService {
             throw error(HttpStatus.CONFLICT, "Group already has a booking on this day");
         }
 
+        bookings.findByStudentGroup_IdOrderBySubmittedAtDesc(g.getId()).stream()
+                .filter(Booking::isCarryForward)
+                .forEach(b -> {
+                    b.setCarryForward(false);
+                    b.setStatus(status("Cancelled"));
+                    b.setReservesSlot(false);
+                });
+
         Booking b = BookingMapper.toEntity(req, g, s, status("Approved"));
         b.setReference("WILQ-" + UUID.randomUUID());
         b.setSubmittedAt(now());
@@ -237,7 +253,8 @@ public class BookingService {
 
     public List<BookingResponse> instructorQueue(UUID id) {
         return queue(id).stream().filter(b -> !b.isDeleted())
-                .filter(b -> queueEligible(b) || state(b).equals("Completed"))
+            .filter(b -> queueEligible(b) || state(b).equals("Completed")
+                || state(b).equals("No Show") || b.isCarryForward())
                 .map(this::response).toList();
     }
 
@@ -264,7 +281,10 @@ public class BookingService {
         if (!open && hasActiveBookingInSlot(slot.getId()))
             throw error(HttpStatus.CONFLICT, "A booked consultation slot cannot be closed");
         slot.setOpen(open);
-        return SlotMapper.toResponse(slot, open);
+        if (open) {
+            assignCarryForwardToAvailableSlots(instructor);
+        }
+        return SlotMapper.toResponse(slot, open && !hasActiveBookingInSlot(slot.getId()));
     }
 
     public List<BookingResponse> swapScheduledSlots(Long sourceId, Long targetId) {
@@ -401,11 +421,13 @@ public class BookingService {
         LocalDateTime t = now();
         String current = state(b);
         if (action.equals("start")) {
-            if (!current.equals("Approved") || !b.getSlot().getStartTime().toLocalDate().equals(t.toLocalDate())
+            if (!current.equals("Approved") || b.isCarryForward()
+                    || !b.getSlot().getStartTime().toLocalDate().equals(t.toLocalDate())
                     || !"VALID".equals(reviewResult(b))
                     || queue(instructor).stream().anyMatch(x -> List.of("Ongoing", "Paused").contains(state(x))))
                 throw error(HttpStatus.CONFLICT, "Cannot start consultation");
             var first = queue(instructor).stream().filter(x -> state(x).equals("Approved")
+                    && !x.isCarryForward()
                     && "VALID".equals(reviewResult(x))
                     && x.getSlot().getStartTime().toLocalDate().equals(t.toLocalDate())).findFirst();
             if (first.isEmpty() || !first.get().getId().equals(id))
@@ -427,17 +449,185 @@ public class BookingService {
             s.setActualEnd(t);
             b.setStatus(status("Completed"));
             b.setEndDate(t.toLocalDate());
+        } else if (action.equals("no-show")) {
+            if (!current.equals("Approved") || b.isCarryForward() || s != null
+                    || !b.getSlot().getStartTime().toLocalDate().equals(t.toLocalDate())
+                    || !"VALID".equals(reviewResult(b))) {
+                throw error(HttpStatus.CONFLICT, "Only today's valid, not-yet-started group can be marked no-show");
+            }
+            if (b.getExpectedStartTime().isAfter(t)) {
+                throw error(HttpStatus.CONFLICT, "The scheduled start time has not passed yet");
+            }
+            b.setStatus(status("No Show"));
+            b.setReservesSlot(false);
+            notifications.create(
+                    b.getStudentGroup(),
+                    "Consultation missed",
+                    "Your group was marked as a no-show. Please book another available consultation slot.");
         } else
             throw error(HttpStatus.CONFLICT, "Invalid session transition");
         recalculate(instructor, b.getSlot().getStartTime().toLocalDate(), action);
         return response(b);
     }
 
+    public List<BookingResponse> moveRemaining(UUID instructor, List<Long> bookingIds) {
+        accounts.lockById(instructor).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Instructor not found"));
+        if (bookingIds == null || bookingIds.isEmpty()
+                || new HashSet<>(bookingIds).size() != bookingIds.size()) {
+            throw error(HttpStatus.BAD_REQUEST, "Choose one or more distinct bookings to move");
+        }
+        if (queue(instructor).stream()
+            .anyMatch(booking -> List.of("Ongoing", "Paused").contains(state(booking)))) {
+            throw error(HttpStatus.CONFLICT,
+                "End the active consultation before moving the remaining queue");
+        }
+
+        List<Booking> selected = bookingIds.stream().sorted().map(this::lock).toList();
+        LocalDate today = now().toLocalDate();
+        for (Booking booking : selected) {
+            if (!booking.getSlot().getInstructor().getId().equals(instructor))
+                throw error(HttpStatus.FORBIDDEN, "Not your consultation booking");
+            if (!state(booking).equals("Approved") || !"VALID".equals(reviewResult(booking))
+                    || booking.getConsultation() != null || booking.isMovedForward()
+                    || booking.isCarryForward()
+                    || !booking.getSlot().getStartTime().toLocalDate().equals(today)) {
+                throw error(HttpStatus.CONFLICT,
+                        "Only today's waiting groups that have not already been moved can be carried forward");
+            }
+        }
+
+        selected = selected.stream()
+                .sorted(Comparator.comparing((Booking booking) -> booking.getSlot().getStartTime())
+                        .thenComparing(Booking::getId))
+                .toList();
+        LocalDate earliestDate = nextBusinessDay(today);
+        Set<Long> assignedSlotIds = new HashSet<>();
+        Set<LocalDate> changedDates = new HashSet<>();
+
+        for (Booking booking : selected) {
+            Slot destination = findNextAvailableSlot(instructor, booking.getStudentGroup(), earliestDate,
+                    assignedSlotIds);
+            LocalDateTime oldExpected = booking.getExpectedStartTime();
+            booking.setMovedForward(true);
+            booking.setCarryForwardDate(destination == null ? earliestDate : destination.getStartTime().toLocalDate());
+
+            if (destination == null) {
+                booking.setCarryForward(true);
+                booking.setReservesSlot(false);
+                booking.setExpectedStartTime(earliestDate.atTime(LocalTime.of(7, 30)));
+                notifications.create(
+                        booking.getStudentGroup(),
+                        "Your consultation is being rescheduled",
+                        "The instructor ended consultations early. Your group has priority for the next available instructor slot. If the new timing does not work, please cancel this booking and book another slot.");
+            } else {
+                booking.setSlot(destination);
+                booking.setCarryForward(false);
+                booking.setReservesSlot(true);
+                booking.setExpectedStartTime(destination.getStartTime());
+                assignedSlotIds.add(destination.getId());
+                changedDates.add(destination.getStartTime().toLocalDate());
+                notifications.create(
+                    booking.getStudentGroup(),
+                    "Your consultation was moved",
+                    "Your consultation was moved to " + destination.getStartTime()
+                        + ". If this schedule does not work, please cancel this booking and book another slot.");
+            }
+
+            QueueUpdate update = new QueueUpdate();
+            update.setBooking(booking);
+            update.setOldExpectedStart(oldExpected);
+            update.setNewExpectedStart(booking.getExpectedStartTime());
+            update.setUpdateReason("Instructor ended the day early");
+            update.setUpdatedAt(now());
+            updates.save(update);
+        }
+
+        recalculate(instructor, today, "Remaining groups moved after early close");
+        changedDates.forEach(day -> recalculate(instructor, day, "Groups carried forward"));
+        return selected.stream().map(this::response).toList();
+    }
+
+    public void assignCarryForwardToAvailableSlots() {
+        accounts.findAccountIdsByRoleName(cit.appdev.wilq.entity.account.RoleName.INSTRUCTOR)
+                .forEach(this::assignCarryForwardToAvailableSlots);
+    }
+
+    private void assignCarryForwardToAvailableSlots(UUID instructor) {
+        List<Slot> futureSlots = slots.findByInstructor_IdOrderByStartTimeAsc(instructor).stream()
+                .filter(Slot::isOpen)
+                .filter(slot -> slot.getStartTime().isAfter(now()))
+                .toList();
+
+        for (Slot slot : futureSlots) {
+            if (hasActiveBookingInSlot(slot.getId())) continue;
+            Booking waiting = queue(instructor).stream()
+                    .filter(Booking::isCarryForward)
+                    .filter(booking -> booking.isMovedForward()
+                            && !slot.getStartTime().toLocalDate().isBefore(booking.getCarryForwardDate()))
+                    .filter(booking -> !groupHasActiveBookingOnDate(
+                            booking.getStudentGroup(), slot.getStartTime().toLocalDate()))
+                    .sorted(Comparator.comparing(Booking::getCarryForwardDate)
+                            .thenComparing(booking -> booking.getSlot().getStartTime())
+                            .thenComparing(Booking::getId))
+                    .findFirst()
+                    .orElse(null);
+            if (waiting == null) continue;
+
+            LocalDateTime oldExpected = waiting.getExpectedStartTime();
+            waiting.setSlot(slot);
+            waiting.setCarryForward(false);
+            waiting.setCarryForwardDate(slot.getStartTime().toLocalDate());
+            waiting.setReservesSlot(true);
+            waiting.setExpectedStartTime(slot.getStartTime());
+
+            QueueUpdate update = new QueueUpdate();
+            update.setBooking(waiting);
+            update.setOldExpectedStart(oldExpected);
+            update.setNewExpectedStart(slot.getStartTime());
+            update.setUpdateReason("Assigned to the first available instructor slot");
+            update.setUpdatedAt(now());
+            updates.save(update);
+                notifications.create(
+                    waiting.getStudentGroup(),
+                    "A new consultation slot is available",
+                    "Your group has been assigned the priority slot at " + slot.getStartTime()
+                        + ". If this schedule does not work, please cancel this booking and book another slot.");
+            recalculate(instructor, slot.getStartTime().toLocalDate(), "Carried-forward group assigned");
+        }
+    }
+
+    private Slot findNextAvailableSlot(UUID instructor, StudentGroup group, LocalDate earliestDate,
+            Set<Long> assignedSlotIds) {
+        return slots.findByInstructor_IdOrderByStartTimeAsc(instructor).stream()
+                .filter(Slot::isOpen)
+                .filter(slot -> slot.getStartTime().isAfter(now()))
+                .filter(slot -> !slot.getStartTime().toLocalDate().isBefore(earliestDate))
+                .filter(slot -> !assignedSlotIds.contains(slot.getId()))
+                .filter(slot -> !hasActiveBookingInSlot(slot.getId()))
+                .filter(slot -> !groupHasActiveBookingOnDate(group, slot.getStartTime().toLocalDate()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean groupHasActiveBookingOnDate(StudentGroup group, LocalDate day) {
+        return bookings.findByStudentGroup_IdOrderBySubmittedAtDesc(group.getId()).stream()
+                .anyMatch(booking -> active(booking)
+                        && booking.getSlot().getStartTime().toLocalDate().equals(day));
+    }
+
+    private LocalDate nextBusinessDay(LocalDate day) {
+        LocalDate next = day.plusDays(1);
+        while (next.getDayOfWeek() == DayOfWeek.SATURDAY || next.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            next = next.plusDays(1);
+        }
+        return next;
+    }
+
     public void recalculate(UUID instructor, LocalDate day, String reason) {
         LocalDateTime cursor = null;
         LocalDateTime t = now();
         for (Booking b : queue(instructor)) {
-            if (!b.getSlot().getStartTime().toLocalDate().equals(day))
+            if (b.isCarryForward() || !b.getSlot().getStartTime().toLocalDate().equals(day))
                 continue;
 
             refreshReservesSlot(b);
@@ -479,6 +669,7 @@ public class BookingService {
     }
 
     private void refreshReservesSlot(Booking b) {
-        b.setReservesSlot(reservesSlot(state(b), reviewResult(b), b.isDeleted()));
+        b.setReservesSlot(!b.isCarryForward()
+                && reservesSlot(state(b), reviewResult(b), b.isDeleted()));
     }
 }

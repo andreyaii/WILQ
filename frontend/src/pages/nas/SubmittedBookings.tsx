@@ -160,6 +160,7 @@ export default function SubmittedBookings() {
         "Invalid",
         "Cancelled",
         "Completed",
+        "No Show",
     ];
     const countFor = (value: FilterStatus) =>
         value === "All"
@@ -403,24 +404,34 @@ export default function SubmittedBookings() {
                                             </td>
                                             <td>
                                                 <strong>
-                                                    {formatNasDate(
-                                                        booking.date,
-                                                    )}
+                                                    {booking.carryForward
+                                                        ? `Priority from ${formatNasDate(booking.date)}`
+                                                        : formatNasDate(
+                                                              booking.date,
+                                                          )}
                                                 </strong>
-                                                <span>{booking.location}</span>
+                                                <span>
+                                                    {booking.carryForward
+                                                        ? "Waiting for an available instructor slot"
+                                                        : booking.location}
+                                                </span>
                                             </td>
                                             <td>
                                                 <strong>
-                                                    {formatNasTime(
-                                                        booking.startTime,
-                                                    )}
+                                                    {booking.carryForward
+                                                        ? "Awaiting slot"
+                                                        : formatNasTime(
+                                                              booking.startTime,
+                                                          )}
                                                 </strong>
-                                                <span>
-                                                    to{" "}
-                                                    {formatNasTime(
-                                                        booking.endTime,
-                                                    )}
-                                                </span>
+                                                {!booking.carryForward && (
+                                                    <span>
+                                                        to{" "}
+                                                        {formatNasTime(
+                                                            booking.endTime,
+                                                        )}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="status-cell">
                                                 <NasStatusBadge

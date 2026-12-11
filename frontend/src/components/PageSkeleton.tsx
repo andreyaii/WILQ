@@ -188,7 +188,7 @@ function Dashboard({
                             </div>
                             <div className="skeleton-calendar-grid">
                                 <div className="skeleton-calendar-times">
-                                    {Array.from({ length: 12 }, (_, index) => (
+                                    {Array.from({ length: 14 }, (_, index) => (
                                         <div key={index} />
                                     ))}
                                 </div>

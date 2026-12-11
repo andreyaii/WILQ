@@ -164,13 +164,6 @@ export default function NasProfile({
                             </div>
                         </label>
                     </div>
-                    <div className="profile-footer">
-                        <p>
-                            <Icon name="shield" size={15} />
-                            Staff account details are managed by the WILQ
-                            administrator.
-                        </p>
-                    </div>
                 </section>
                 <aside>
                     <section className="panel security-card">

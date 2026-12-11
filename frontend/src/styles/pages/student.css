@@ -516,6 +516,10 @@ button:disabled {
     color: var(--amber);
     background: var(--amber-soft);
 }
+.status.status-no-show {
+    color: var(--red);
+    background: var(--red-soft);
+}
 .status.status-approved {
     color: var(--green);
     background: var(--green-soft);
@@ -547,6 +551,9 @@ button:disabled {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 18px;
+    .booking-rebook-notice {
+        align-items: center;
+    }
     margin-top: 16px;
 }
 .slot-column {
@@ -777,6 +784,18 @@ td.status-cell {
     color: #555b68;
     line-height: 1.45;
     margin: 0;
+}
+.notification-mark-read {
+    margin-top: 7px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--blue);
+    font-size: 10px;
+    font-weight: 700;
+}
+.notification-mark-read:hover {
+    text-decoration: underline;
 }
 .notification-footer {
     padding: 8px 16px;

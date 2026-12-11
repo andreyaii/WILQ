@@ -45,7 +45,7 @@ public class RoleInitializer {
 
             for (String statusName : List.of(
                     "Approved", "Ongoing", "Paused",
-                    "Completed", "Removed", "Cancelled")) {
+                    "Completed", "Removed", "Cancelled", "No Show")) {
 
                 if (bookingStatusRepository.findByStatusName(statusName).isEmpty()) {
                     BookingStatus bookingStatus = new BookingStatus();

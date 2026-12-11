@@ -156,7 +156,10 @@ export default function NasDashboard({
         .slice(0, 4);
     const calendarBookings = recent.filter(
         (booking) =>
-            booking.status !== "Cancelled" && booking.status !== "Invalid",
+            booking.status !== "Cancelled" &&
+            booking.status !== "Invalid" &&
+            booking.status !== "No Show" &&
+            !booking.carryForward,
     );
     const selectedBooking =
         bookings.find(
@@ -177,7 +180,7 @@ export default function NasDashboard({
     const dateKey = (date: Date) =>
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const weekLabel = `${start.toLocaleDateString("en-PH", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}`;
-    const hours = Array.from({ length: 12 }, (_, index) => index + 7);
+    const hours = Array.from({ length: 14 }, (_, index) => index + 7);
     const hourHeight = 58;
 
     if (isInitialLoading)
@@ -486,16 +489,36 @@ export default function NasDashboard({
                                                                 minute)) /
                                                             60,
                                                     );
+                                                    const bookingHeight =
+                                                        Math.min(
+                                                            Math.max(
+                                                                42,
+                                                                duration *
+                                                                    hourHeight -
+                                                                    8,
+                                                            ),
+                                                            Math.max(
+                                                                0,
+                                                                hours.length *
+                                                                    hourHeight -
+                                                                    top,
+                                                            ),
+                                                        );
                                                     return (
                                                         <button
                                                             type="button"
                                                             className={
                                                                 "nas-calendar-booking nas-calendar-booking-" +
-                                                                booking.status.toLowerCase()
+                                                                booking.status
+                                                                    .toLowerCase()
+                                                                    .replaceAll(
+                                                                        " ",
+                                                                        "-",
+                                                                    )
                                                             }
                                                             style={{
                                                                 top: `${top}px`,
-                                                                height: `${Math.max(42, duration * hourHeight - 8)}px`,
+                                                                height: `${bookingHeight}px`,
                                                             }}
                                                             key={
                                                                 booking.reference

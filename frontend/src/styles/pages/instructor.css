@@ -123,6 +123,90 @@
     font-size: 11px;
     line-height: 1.55;
 }
+.instructor-move-panel {
+    margin-top: 17px;
+}
+.instructor-move-panel .instructor-panel-heading p {
+    max-width: 760px;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
+}
+.instructor-move-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 8px;
+}
+.instructor-move-row {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #fff;
+    cursor: pointer;
+}
+.instructor-move-row input {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+    accent-color: var(--navy);
+}
+.instructor-move-row span,
+.instructor-move-row strong,
+.instructor-move-row small {
+    display: block;
+    min-width: 0;
+}
+.instructor-move-row strong {
+    color: var(--ink);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+.instructor-move-row small {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 9px;
+}
+.instructor-move-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 15px;
+}
+.instructor-move-actions button {
+    min-height: 38px;
+}
+.instructor-carry-panel {
+    margin-top: 17px;
+}
+.instructor-carry-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+}
+.instructor-carry-row {
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+    padding: 11px 12px;
+    border: 1px solid #e8dfc7;
+    border-radius: 7px;
+    background: #fffaf0;
+}
+.instructor-carry-row strong {
+    color: var(--ink);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+.instructor-carry-row span,
+.instructor-carry-row small {
+    color: var(--muted);
+    font-size: 9px;
+}
 .instructor-date-select {
     display: grid;
     gap: 6px;
@@ -401,6 +485,12 @@
     }
     .instructor-slot-toggle {
         grid-column: 1 / -1;
+        width: 100%;
+    }
+    .instructor-move-actions {
+        flex-direction: column-reverse;
+    }
+    .instructor-move-actions button {
         width: 100%;
     }
     .nas-bulk-toolbar {
