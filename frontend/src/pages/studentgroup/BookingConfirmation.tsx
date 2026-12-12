@@ -72,6 +72,7 @@ export default function BookingConfirmation({
                 getRemainingSeats(slot) < 1
               ? "This consultation time is no longer available. Please choose another time."
               : "";
+    const displayedError = error || (!submitting ? validationError : "");
 
     const continueToReview = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -229,10 +230,10 @@ export default function BookingConfirmation({
                                 <strong>Pending review</strong>
                             </div>
                         </div>
-                        {(error || validationError) && (
+                        {displayedError && (
                             <div className="form-error" role="alert">
                                 <Icon name="info" size={16} />
-                                {error || validationError}
+                                {displayedError}
                             </div>
                         )}
                         {isReview ? (

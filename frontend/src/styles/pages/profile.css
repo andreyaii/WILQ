@@ -275,7 +275,7 @@
 }
 
 /* Student profile: original single-card composition */
-.profile-layout {
+.profile-layout:not(.nas-profile-layout) {
     display: block;
     width: 100%;
     max-width: 1280px;

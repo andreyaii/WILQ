@@ -534,7 +534,10 @@ export default function NasDashboard({
                                                             }
                                                         >
                                                             <span className="nas-calendar-booked-label">
-                                                                BOOKED
+                                                                {booking.status ===
+                                                                "Valid"
+                                                                    ? "BOOKED"
+                                                                    : booking.status.toUpperCase()}
                                                             </span>
                                                             <strong>
                                                                 {

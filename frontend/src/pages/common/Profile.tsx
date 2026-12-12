@@ -1,5 +1,5 @@
 import { type SubmitEvent, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import type { StudentDetails } from "../../api/studentGroup.ts";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
@@ -27,7 +27,7 @@ const memberCellClassName = (value: string) =>
 
 export default function Profile() {
     const navigate = useNavigate();
-    const { logout } = useAuth();
+    const { currentUser, isInitializing, logout } = useAuth();
     const {
         profile,
         updateProfile,
@@ -284,6 +284,16 @@ export default function Profile() {
         setIsResetModalOpen(true);
     };
 
+    if (isInitializing) return <PageSkeleton kind="student-profile" />;
+    if (currentUser?.role !== "STUDENT_GROUP") {
+        const profilePath =
+            currentUser?.role === "NAS"
+                ? "/nas/profile"
+                : currentUser?.role === "INSTRUCTOR"
+                  ? "/instructor/profile"
+                  : "/login";
+        return <Navigate to={profilePath} replace />;
+    }
     if (isInitialLoading) return <PageSkeleton kind="student-profile" />;
 
     return (

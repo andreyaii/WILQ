@@ -120,6 +120,10 @@ public class BookingService {
                         && !"DUPLICATE".equals(reviewResult));
     }
 
+    public static boolean canBeCancelled(String bookingState) {
+        return List.of("Pending", "Approved", "Rejected").contains(bookingState);
+    }
+
     private boolean hasActiveBookingInSlot(Long slotId) {
         return bookings.findBySlot_Id(slotId).stream().anyMatch(this::active);
     }
@@ -263,8 +267,8 @@ public class BookingService {
         Booking b = lock(id);
         if (!b.getStudentGroup().getId().equals(studentGroup.getId()))
             throw error(HttpStatus.NOT_FOUND, "Booking not found");
-        if (!state(b).equals("Approved"))
-            throw error(HttpStatus.CONFLICT, "Only waiting bookings may be cancelled");
+        if (!canBeCancelled(state(b)))
+            throw error(HttpStatus.CONFLICT, "Only pending, waiting, or invalid bookings may be cancelled");
         b.setStatus(status("Cancelled"));
         recalculate(b.getSlot().getInstructor().getId(), b.getSlot().getStartTime().toLocalDate(),
                 "Booking cancelled");

@@ -84,7 +84,9 @@ export default function BookingDetails() {
     }
 
     const canCancel =
-        booking.status === "Pending" || booking.status === "Approved";
+        booking.status === "Pending" ||
+        booking.status === "Approved" ||
+        booking.status === "Rejected";
     const timelineLabel =
         booking.status === "Pending"
             ? "Awaiting review"

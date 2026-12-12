@@ -27,4 +27,18 @@ class BookingServiceTest {
         assertFalse(BookingService.reservesSlot("Approved", "VALID", true));
         assertFalse(BookingService.reservesSlot("No Show", "VALID", false));
     }
+
+    @Test
+    void pendingWaitingAndInvalidBookingsCanBeCancelled() {
+        assertTrue(BookingService.canBeCancelled("Pending"));
+        assertTrue(BookingService.canBeCancelled("Approved"));
+        assertTrue(BookingService.canBeCancelled("Rejected"));
+    }
+
+    @Test
+    void startedOrCompletedBookingsCannotBeCancelled() {
+        assertFalse(BookingService.canBeCancelled("Ongoing"));
+        assertFalse(BookingService.canBeCancelled("Paused"));
+        assertFalse(BookingService.canBeCancelled("Completed"));
+    }
 }
