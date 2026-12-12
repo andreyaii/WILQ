@@ -2,11 +2,67 @@ package cit.appdev.wilq.booking.service;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import cit.appdev.wilq.entity.account.Account;
+import cit.appdev.wilq.entity.booking.Booking;
+import cit.appdev.wilq.entity.booking.BookingReview;
+import cit.appdev.wilq.entity.booking.BookingStatus;
+import cit.appdev.wilq.entity.slot.Slot;
+import cit.appdev.wilq.entity.studentgroup.StudentGroup;
+import cit.appdev.wilq.repository.account.AccountRepository;
+import cit.appdev.wilq.repository.booking.BookingRepository;
+import cit.appdev.wilq.repository.booking.BookingReviewRepository;
+import cit.appdev.wilq.repository.consultation.InstructorDayClosureRepository;
+import cit.appdev.wilq.repository.queue.QueueUpdateRepository;
+import cit.appdev.wilq.repository.slot.SlotRepository;
+import cit.appdev.wilq.repository.groupmember.GroupMemberRepository;
+import cit.appdev.wilq.service.notification.StudentNotificationService;
 import cit.appdev.wilq.service.booking.BookingService;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class BookingServiceTest {
+    @Mock
+    private AccountRepository accounts;
+
+    @Mock
+    private BookingRepository bookings;
+
+    @Mock
+    private SlotRepository slots;
+
+    @Mock
+    private InstructorDayClosureRepository dayClosures;
+
+    @Mock
+    private BookingReviewRepository reviews;
+
+    @Mock
+    private QueueUpdateRepository updates;
+
+    @Mock
+    private GroupMemberRepository groupMembers;
+
+    @Mock
+    private StudentNotificationService notifications;
+
+    @InjectMocks
+    private BookingService service;
+
     @Test
     void rejectedReviewsDoNotReserveSlots() {
         assertFalse(BookingService.reservesSlot("Approved", "INVALID", false));
@@ -40,5 +96,70 @@ class BookingServiceTest {
         assertFalse(BookingService.canBeCancelled("Ongoing"));
         assertFalse(BookingService.canBeCancelled("Paused"));
         assertFalse(BookingService.canBeCancelled("Completed"));
+    }
+
+    @Test
+    void endForTodayLeavesGroupsPendingWithoutClaimingTheyWereRescheduled() {
+        UUID instructorId = UUID.randomUUID();
+        Account instructor = Account.builder()
+                .id(instructorId)
+                .username("instructor")
+                .password("hash")
+                .build();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Manila"));
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Manila"));
+
+        StudentGroup group = new StudentGroup();
+        group.setId(7L);
+        group.setGroupName("WILQ Group");
+        group.setProgram("CS");
+        group.setSection("3A");
+        group.setEmail("group@example.com");
+        group.setRepresentative("Representative");
+
+        Slot slot = new Slot();
+        slot.setId(12L);
+        slot.setInstructor(instructor);
+        slot.setStartTime(today.atTime(8, 0));
+        slot.setEndTime(today.atTime(8, 30));
+
+        BookingStatus approved = new BookingStatus();
+        approved.setStatusName("Approved");
+        Booking booking = new Booking();
+        booking.setId(5L);
+        booking.setStudentGroup(group);
+        booking.setSlot(slot);
+        booking.setStatus(approved);
+        booking.setPurpose("Consultation");
+        booking.setReference("WILQ-5");
+        booking.setSubmittedAt(now.minusDays(1));
+        booking.setExpectedStartTime(slot.getStartTime());
+        booking.setReservesSlot(true);
+
+        BookingReview review = new BookingReview();
+        review.setReviewResult("VALID");
+
+        when(accounts.lockById(instructorId)).thenReturn(Optional.of(instructor));
+        when(dayClosures.existsByInstructor_IdAndConsultationDate(instructorId, today)).thenReturn(false);
+        when(bookings.findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(instructorId))
+                .thenReturn(List.of(booking));
+        when(bookings.lockById(5L)).thenReturn(Optional.of(booking));
+        when(reviews.findByBooking_IdOrderByReviewedAtDesc(5L)).thenReturn(List.of(review));
+        when(slots.findByInstructor_IdOrderByStartTimeAsc(instructorId)).thenReturn(List.of());
+
+        var result = service.endForToday(instructorId, List.of(5L));
+
+        assertEquals(0, result.assigned());
+        assertEquals(1, result.pending());
+        assertEquals(0, result.failed());
+        assertTrue(result.ended());
+        assertTrue(booking.isCarryForward());
+        assertTrue(booking.isMovedForward());
+        assertFalse(booking.isReservesSlot());
+        verify(dayClosures).save(org.mockito.ArgumentMatchers.any());
+        verify(notifications, never()).create(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
     }
 }

@@ -5,6 +5,8 @@ import {
     manilaDateKey,
     slotHasPassed,
 } from "../../components/slotAvailability.ts";
+import { getInstructorDayStatus } from "../../api/booking.ts";
+import { useAuth } from "../../context/AuthContext.tsx";
 import {
     type ConsultationSessionStatus,
     type ConsultationSlot,
@@ -36,6 +38,7 @@ function SessionBadge({
 }
 
 export default function SessionManagement() {
+    const { currentUser, isInitializing } = useAuth();
     const {
         bookings,
         slots,
@@ -48,7 +51,7 @@ export default function SessionManagement() {
         resumeConsultation,
         endConsultation,
         noShowConsultation,
-        moveRemainingBookings,
+        endForToday,
         isInitialLoading,
     } = useStudentData();
     const [selectedDate, setSelectedDate] = useState("");
@@ -56,6 +59,8 @@ export default function SessionManagement() {
         string[]
     >([]);
     const [isMovingBookings, setIsMovingBookings] = useState(false);
+    const [isEndOfDayOpen, setIsEndOfDayOpen] = useState(false);
+    const [dayClosed, setDayClosed] = useState<boolean | null>(null);
     const [feedback, setFeedback] = useState<{
         type: "success" | "error";
         message: string;
@@ -74,6 +79,7 @@ export default function SessionManagement() {
                         booking.status === "Approved" &&
                         booking.reviewResult === "VALID" &&
                         !booking.carryForward &&
+                        dayClosed !== true &&
                         slotsById.get(booking.slotId)?.date === todayKey,
                 )
                 .sort((left, right) => {
@@ -85,7 +91,7 @@ export default function SessionManagement() {
                         ) || left.reference.localeCompare(right.reference)
                     );
                 }),
-        [bookings, slotsById, todayKey],
+        [bookings, dayClosed, slotsById, todayKey],
     );
     const carriedForwardQueue = useMemo(
         () =>
@@ -154,6 +160,31 @@ export default function SessionManagement() {
         window.addEventListener("focus", refreshData);
         return () => window.removeEventListener("focus", refreshData);
     }, [refresh]);
+
+    useEffect(() => {
+        if (isInitializing || currentUser?.role !== "INSTRUCTOR") return;
+
+        let active = true;
+        setDayClosed(null);
+        getInstructorDayStatus(todayKey)
+            .then((closed) => {
+                if (active) setDayClosed(closed);
+            })
+            .catch((error) => {
+                if (active) {
+                    setFeedback({
+                        type: "error",
+                        message:
+                            error instanceof Error
+                                ? error.message
+                                : "Today's consultation status could not be loaded.",
+                    });
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, [currentUser?.role, isInitializing, todayKey]);
 
     const runControl = async (
         action: (reference: string) =>
@@ -236,31 +267,35 @@ export default function SessionManagement() {
     };
 
     const moveGroups = async (references: string[]) => {
-        if (!references.length || isMovingBookings) return;
-        const confirmed = window.confirm(
-            `Move ${references.length} remaining group${references.length === 1 ? "" : "s"} to the next available instructor slots? Already-moved bookings cannot be moved again.`,
-        );
-        if (!confirmed) return;
+        if (isMovingBookings || dayClosed !== false) return;
         setIsMovingBookings(true);
         setFeedback(null);
         try {
-            await moveRemainingBookings(references);
+            const result = await endForToday(references);
             setSelectedMoveReferences([]);
+            setIsEndOfDayOpen(false);
+            setDayClosed(true);
             setFeedback({
                 type: "success",
-                message: `${references.length} group${references.length === 1 ? "" : "s"} moved to the next available instructor day.`,
+                message: `End for Today complete: ${result.assigned} assigned, ${result.pending} pending, ${result.failed} failed.`,
             });
         } catch (error) {
             setFeedback({
                 type: "error",
-                message:
+                message: `End for Today failed: 0 assigned, 0 pending, ${references.length} failed. ${
                     error instanceof Error
                         ? error.message
-                        : "The selected groups could not be moved.",
+                        : "The selected groups could not be moved."
+                }`,
             });
         } finally {
             setIsMovingBookings(false);
         }
+    };
+
+    const openEndOfDayDialog = () => {
+        setSelectedMoveReferences([]);
+        setIsEndOfDayOpen(true);
     };
 
     if (isInitialLoading) return <PageSkeleton kind="session-management" />;
@@ -370,6 +405,7 @@ export default function SessionManagement() {
                                         <button
                                             type="button"
                                             className="primary-button"
+                                            disabled={dayClosed !== false}
                                             onClick={() =>
                                                 runControl(
                                                     startConsultation,
@@ -383,6 +419,7 @@ export default function SessionManagement() {
                                         <button
                                             type="button"
                                             className="instructor-end-button"
+                                            disabled={dayClosed !== false}
                                             onClick={handleNoShow}
                                         >
                                             Mark no-show
@@ -448,10 +485,15 @@ export default function SessionManagement() {
                             <div className="empty-state-icon">
                                 <Icon name="users" size={22} />
                             </div>
-                            <h3>No approved group is waiting</h3>
+                            <h3>
+                                {dayClosed
+                                    ? "Consultations ended for today"
+                                    : "No approved group is waiting"}
+                            </h3>
                             <p>
-                                Groups appear here after NAS approves their
-                                booking, in queue order.
+                                {dayClosed
+                                    ? "No more consultations can be started today."
+                                    : "Groups appear here after NAS approves their booking, in queue order."}
                             </p>
                         </div>
                     )}
@@ -548,89 +590,170 @@ export default function SessionManagement() {
                 </article>
             </section>
 
-            {movableQueue.length > 0 && !activeSessionEntry && (
+            {dayClosed === false && (
                 <section className="panel instructor-panel instructor-move-panel">
                     <div className="instructor-panel-heading">
                         <div>
-                            <span className="eyebrow">Early close</span>
-                            <h2>Move remaining groups</h2>
+                            <span className="eyebrow">Daily close</span>
+                            <h2>End for Today</h2>
                             <p>
-                                Selected groups are assigned the earliest
-                                available future slots in their current queue
-                                order. Groups without an open slot wait first
-                                for the next slot you open.
+                                End today's consultation activities at any time.
+                                Choose which unfinished groups to carry forward;
+                                they are assigned the earliest existing open
+                                slots in queue order. Groups without a slot stay
+                                pending until you open one.
                             </p>
                         </div>
-                    </div>
-                    <div className="instructor-move-list">
-                        {movableQueue.map((booking) => (
-                            <label
-                                className="instructor-move-row"
-                                key={booking.reference}
-                            >
-                                <input
-                                    type="checkbox"
-                                    checked={selectedMoveReferences.includes(
-                                        booking.reference,
-                                    )}
-                                    onChange={(event) =>
-                                        setSelectedMoveReferences((current) =>
-                                            event.target.checked
-                                                ? [
-                                                      ...current,
-                                                      booking.reference,
-                                                  ]
-                                                : current.filter(
-                                                      (reference) =>
-                                                          reference !==
-                                                          booking.reference,
-                                                  ),
-                                        )
-                                    }
-                                />
-                                <span>
-                                    <strong>
-                                        {booking.groupName || booking.reference}
-                                    </strong>
-                                    <small>{booking.reference}</small>
-                                </span>
-                            </label>
-                        ))}
-                    </div>
-                    <div className="instructor-move-actions">
                         <button
                             type="button"
-                            className="secondary-button"
-                            disabled={isMovingBookings}
-                            onClick={() =>
-                                void moveGroups(
-                                    movableQueue.map(
-                                        (booking) => booking.reference,
-                                    ),
-                                )
-                            }
+                            className="instructor-end-button"
+                            disabled={Boolean(activeSessionEntry) || isMovingBookings}
+                            onClick={openEndOfDayDialog}
                         >
-                            {isMovingBookings
-                                ? "Moving..."
-                                : "Move all remaining"}
-                        </button>
-                        <button
-                            type="button"
-                            className="primary-button"
-                            disabled={
-                                isMovingBookings ||
-                                selectedMoveReferences.length === 0
-                            }
-                            onClick={() =>
-                                void moveGroups(selectedMoveReferences)
-                            }
-                        >
-                            {isMovingBookings
-                                ? "Moving..."
-                                : `Move selected (${selectedMoveReferences.length})`}
+                            End for Today
                         </button>
                     </div>
                 </section>
+            )}
+
+            {dayClosed === true && (
+                <section className="panel instructor-panel instructor-move-panel">
+                    <div className="instructor-panel-heading">
+                        <div>
+                            <span className="eyebrow">Daily close</span>
+                            <h2>Consultations ended for today</h2>
+                            <p>
+                                Current-day sessions and bookings are closed.
+                                Pending carry-forward groups will be assigned
+                                before ordinary bookings when new slots open.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {isEndOfDayOpen && (
+                <div className="instructor-eod-backdrop">
+                    <section
+                        className="instructor-eod-dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="instructor-eod-title"
+                    >
+                        <div className="instructor-panel-heading">
+                            <div>
+                                <span className="eyebrow">
+                                    Daily close · {formatDate(todayKey)}
+                                </span>
+                                <h2 id="instructor-eod-title">
+                                    End consultations for today?
+                                </h2>
+                            </div>
+                            <button
+                                type="button"
+                                className="modal-close-button"
+                                aria-label="Close dialog"
+                                disabled={isMovingBookings}
+                                onClick={() => setIsEndOfDayOpen(false)}
+                            >
+                                <Icon name="close" size={15} />
+                            </button>
+                        </div>
+                        <p className="instructor-eod-description">
+                            Only selected groups are carried forward.
+                            Unselected bookings remain on today's schedule
+                            and cannot be started after the day is closed.
+                            Existing confirmed bookings are never moved;
+                            groups without an available slot remain pending.
+                        </p>
+                        {movableQueue.length > 0 ? (
+                            <div className="instructor-move-list">
+                                {movableQueue.map((booking) => (
+                                    <label
+                                        className="instructor-move-row"
+                                        key={booking.reference}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedMoveReferences.includes(
+                                                booking.reference,
+                                            )}
+                                            disabled={isMovingBookings}
+                                            onChange={(event) =>
+                                                setSelectedMoveReferences(
+                                                    (current) =>
+                                                        event.target.checked
+                                                            ? [
+                                                                  ...current,
+                                                                  booking.reference,
+                                                              ]
+                                                            : current.filter(
+                                                                  (reference) =>
+                                                                      reference !==
+                                                                      booking.reference,
+                                                              ),
+                                                )
+                                            }
+                                        />
+                                        <span>
+                                            <strong>
+                                                {booking.groupName ||
+                                                    booking.reference}
+                                            </strong>
+                                            <small>{booking.reference}</small>
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="instructor-eod-description">
+                                No unfinished eligible groups remain to carry
+                                forward.
+                            </p>
+                        )}
+                        <div className="instructor-move-actions">
+                            <button
+                                type="button"
+                                className="secondary-button"
+                                disabled={
+                                    isMovingBookings ||
+                                    Boolean(activeSessionEntry) ||
+                                    movableQueue.length === 0
+                                }
+                                onClick={() =>
+                                    void moveGroups(
+                                        movableQueue.map(
+                                            (booking) => booking.reference,
+                                        ),
+                                    )
+                                }
+                            >
+                                {isMovingBookings
+                                    ? "Processing..."
+                                    : "Move All Remaining Groups"}
+                            </button>
+                            <button
+                                type="button"
+                                className="primary-button"
+                                disabled={
+                                    isMovingBookings ||
+                                    Boolean(activeSessionEntry) ||
+                                    (movableQueue.length > 0 &&
+                                        selectedMoveReferences.length === 0)
+                                }
+                                onClick={() =>
+                                    void moveGroups(selectedMoveReferences)
+                                }
+                            >
+                                {isMovingBookings
+                                    ? "Processing..."
+                                    : movableQueue.length > 0
+                                      ? `Move Selected Groups (${selectedMoveReferences.length})`
+                                      : "End for Today"}
+                            </button>
+                        </div>
+                    </section>
+                </div>
             )}
 
             {carriedForwardQueue.length > 0 && (

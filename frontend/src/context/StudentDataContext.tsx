@@ -15,12 +15,12 @@ import {
     type BookingAction,
     cancelBooking as cancelBookingRequest,
     createBooking as createBookingRequest,
+    endForToday as endForTodayRequest,
     getInstructorBookings,
     getInstructorSlots,
     getNasBookings,
     getStudentBookings,
     getStudentSlots,
-    moveRemainingBookings as moveRemainingBookingsRequest,
     removeBooking as removeBookingRequest,
     reviewBooking,
     setSlotOpen as setSlotOpenRequest,
@@ -124,6 +124,12 @@ type WorkspaceState = {
 };
 
 type ActionResult = { success: true } | { success: false; error: string };
+export type EndForTodaySummary = {
+    date: string;
+    assigned: number;
+    pending: number;
+    failed: number;
+};
 
 type StudentDataValue = WorkspaceState & {
     myBookings: Booking[];
@@ -143,7 +149,7 @@ type StudentDataValue = WorkspaceState & {
     resumeConsultation: (reference: string) => Promise<ActionResult>;
     endConsultation: (reference: string) => Promise<ActionResult>;
     noShowConsultation: (reference: string) => Promise<ActionResult>;
-    moveRemainingBookings: (references: string[]) => Promise<void>;
+    endForToday: (references: string[]) => Promise<EndForTodaySummary>;
     createBooking: (
         slotId: string,
         purpose: string,
@@ -683,16 +689,25 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             }
         };
 
-        const moveRemainingBookings = async (references: string[]) => {
-            const ids = references.map(Number);
+        const endForToday = async (references: string[]) => {
+            const ids = references.map((reference) => {
+                const booking = getBooking(reference);
+                return Number(booking?.id ?? reference);
+            });
             if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
                 throw new Error(
                     "One or more selected bookings have invalid identifiers.",
                 );
             }
-            const moved = await moveRemainingBookingsRequest(ids);
-            moved.forEach(applyBooking);
+            const result = await endForTodayRequest(ids);
+            result.bookings.forEach(applyBooking);
             await refreshAfterMutation();
+            return {
+                date: result.date,
+                assigned: result.assigned,
+                pending: result.pending,
+                failed: result.failed,
+            };
         };
 
         const createBooking = async (
@@ -875,7 +890,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             endConsultation: (reference) => runTransition(reference, "end"),
             noShowConsultation: (reference) =>
                 runTransition(reference, "no-show"),
-            moveRemainingBookings,
+            endForToday,
             createBooking,
             cancelBooking,
             updateBookingStatus,

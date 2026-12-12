@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, refreshAccessToken, tokenStore } from "./client";
 
 export type ApiSlot = {
     id: number;
@@ -44,6 +44,15 @@ export type ApiBooking = {
     carryForwardDate: string | null;
 };
 
+export type EndForTodayResponse = {
+    date: string;
+    ended: boolean;
+    assigned: number;
+    pending: number;
+    failed: number;
+    bookings: ApiBooking[];
+};
+
 export type BookingAction = "start" | "pause" | "resume" | "end" | "no-show";
 
 export const getStudentSlots = () => api.get<ApiSlot[]>("/student/slots");
@@ -83,7 +92,17 @@ export const setSlotOpen = (id: number, open: boolean) =>
 export const transitionBooking = (id: number, action: BookingAction) =>
     api.post<ApiBooking>(`/instructor/bookings/${id}/${action}`);
 
-export const moveRemainingBookings = (bookingIds: number[]) =>
-    api.post<ApiBooking[]>("/instructor/bookings/move-remaining", {
+export const endForToday = (bookingIds: number[]) =>
+    api.post<EndForTodayResponse>("/instructor/end-for-today", {
         bookingIds,
     });
+
+export const getInstructorDayStatus = async (date: string) => {
+    if (!tokenStore.get()) {
+        await refreshAccessToken();
+    }
+
+    return api.get<boolean>(
+        `/instructor/day-status?date=${encodeURIComponent(date)}`,
+    );
+};

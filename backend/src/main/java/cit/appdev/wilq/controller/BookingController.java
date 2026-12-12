@@ -1,11 +1,13 @@
 package cit.appdev.wilq.controller;
 
 import cit.appdev.wilq.dto.request.booking.BookingRequest;
+import cit.appdev.wilq.dto.request.booking.EndForTodayRequest;
 import cit.appdev.wilq.dto.request.booking.MoveRemainingBookingsRequest;
 import cit.appdev.wilq.dto.request.booking.ReviewRequest;
 import cit.appdev.wilq.dto.request.booking.QueueSwapRequest;
 import cit.appdev.wilq.dto.request.slot.SlotRequest;
 import cit.appdev.wilq.dto.response.BookingResponse;
+import cit.appdev.wilq.dto.response.EndForTodayResponse;
 import cit.appdev.wilq.dto.response.SlotResponse;
 import cit.appdev.wilq.dto.response.StudentNotificationResponse;
 import cit.appdev.wilq.security.AuthenticatedAccount;
@@ -13,9 +15,11 @@ import cit.appdev.wilq.service.notification.StudentNotificationService;
 import cit.appdev.wilq.service.booking.BookingService;
 import jakarta.validation.Valid;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -114,6 +118,20 @@ public class BookingController {
             @AuthenticationPrincipal AuthenticatedAccount account,
             @Valid @RequestBody MoveRemainingBookingsRequest request) {
         return service.moveRemaining(account.id(), request.bookingIds());
+    }
+
+    @PostMapping("/instructor/end-for-today")
+    public EndForTodayResponse endForToday(
+            @AuthenticationPrincipal AuthenticatedAccount account,
+            @Valid @RequestBody EndForTodayRequest request) {
+        return service.endForToday(account.id(), request.bookingIds());
+    }
+
+    @GetMapping("/instructor/day-status")
+    public boolean instructorDayStatus(
+            @AuthenticationPrincipal AuthenticatedAccount account,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return service.isDayClosed(account.id(), date);
     }
 
     @PostMapping("/instructor/bookings/{id}/{action}")

@@ -133,6 +133,44 @@
     font-size: 11px;
     line-height: 1.55;
 }
+.instructor-move-panel .instructor-panel-heading > button {
+    flex: 0 0 auto;
+}
+.instructor-eod-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(22, 18, 28, 0.48);
+    backdrop-filter: blur(5px);
+}
+.instructor-eod-dialog {
+    width: min(680px, 100%);
+    max-height: min(86vh, 760px);
+    overflow-y: auto;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 20px 60px rgba(24, 20, 32, 0.25);
+}
+.instructor-eod-description {
+    margin: -4px 0 16px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
+}
+.instructor-eod-dialog .instructor-panel-heading {
+    align-items: flex-start;
+}
+.instructor-eod-dialog .instructor-panel-heading h2 {
+    font-size: 17px;
+}
+.instructor-eod-dialog .modal-close-button {
+    flex: 0 0 auto;
+}
 .instructor-move-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
