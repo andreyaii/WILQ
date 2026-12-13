@@ -1,5 +1,5 @@
-import { type SubmitEvent, useState } from "react";
-import { useLocation } from "react-router";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { register } from "../../api/auth";
 import willogo from "../../assets/willogo.png";
 import wilqlogo from "../../assets/wilqlogo.png";
@@ -8,7 +8,13 @@ import { Icon } from "../../components/Icon";
 import { useAuth } from "../../context/AuthContext";
 import type { LandingProps } from "../../types/landing";
 
-type AuthMode = "login" | "signup";
+import {
+    type Errors,
+    type Field,
+    projectTypes,
+    requestFailure,
+    validate,
+} from "./authValidation";
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
     return (
@@ -30,559 +36,396 @@ function EyeIcon({ hidden }: { hidden: boolean }) {
     );
 }
 
-export default function Landing({ onLogin }: LandingProps) {
+const empty = {
+    groupName: "",
+    projectType: "",
+    username: "",
+    password: "",
+    confirmPassword: "",
+};
+
+export default function Landing({
+    onLogin,
+    registerPage = false,
+}: LandingProps & { registerPage?: boolean }) {
     const { login, isInitializing } = useAuth();
+    const navigate = useNavigate();
     const location = useLocation();
+    const [notice, setNotice] = useState(() => {
+        const value = location.state?.authNotice;
+        return !registerPage &&
+            typeof value?.message === "string" &&
+            ["success", "error"].includes(value.type)
+            ? value
+            : null;
+    });
+    useEffect(() => {
+        if (location.state?.authNotice)
+            void navigate(location.pathname, { replace: true, state: null });
+    }, [location, navigate]);
 
-    const initialAuthNotice = (() => {
-        const state = location.state;
-        if (
-            typeof state !== "object" ||
-            state === null ||
-            !("authNotice" in state)
-        ) {
-            return null;
-        }
-        const notice = state.authNotice;
-        if (
-            typeof notice !== "object" ||
-            notice === null ||
-            !("type" in notice) ||
-            !("message" in notice) ||
-            (notice.type !== "success" && notice.type !== "error") ||
-            typeof notice.message !== "string"
-        ) {
-            return null;
-        }
-        return { type: notice.type, message: notice.message };
-    })();
+    const [contact, setContact] = useState(false);
+    const [values, setValues] = useState(empty);
+    const [visible, setVisible] = useState({
+        password: false,
+        confirmPassword: false,
+    });
+    const [attempted, setAttempted] = useState(false);
+    const [remote, setRemote] = useState<Errors>({});
+    const [loading, setLoading] = useState(false);
+    const busy = loading || isInitializing;
+    const errors: Errors = attempted
+        ? { ...remote, ...validate(values, registerPage) }
+        : {};
+    const form = useRef<HTMLFormElement>(null);
+    const alert = useRef<HTMLDivElement>(null);
 
-    const [mode, setMode] = useState<AuthMode>("login");
-    const [showContact, setShowContact] = useState(false);
+    function focusError() {
+        requestAnimationFrame(() => {
+            const invalid = form.current?.querySelector<HTMLElement>(
+                '[aria-invalid="true"]',
+            );
+            (invalid ?? alert.current)?.focus();
+        });
+    }
 
-    const [groupName, setGroupName] = useState("");
-    const [projectType, setProjectType] = useState("");
-    const [username, setUsername] = useState("");
-    const [password, setPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
-
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    const [passwordInvalid, setPasswordInvalid] = useState(false);
-    const [shakePassword, setShakePassword] = useState(false);
-    const [signupPasswordError, setSignupPasswordError] = useState("");
-    const [confirmPasswordError, setConfirmPasswordError] = useState("");
-
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState(
-        initialAuthNotice?.type === "error" ? initialAuthNotice.message : "",
-    );
-    const [success, setSuccess] = useState(
-        initialAuthNotice?.type === "success" ? initialAuthNotice.message : "",
-    );
-
-    const isSignup = mode === "signup";
-    const isBusy = isLoading || isInitializing;
-
-    const switchMode = (newMode: AuthMode) => {
-        setMode(newMode);
-        setError("");
-        setSuccess("");
-        setPassword("");
-        setConfirmPassword("");
-        setShowPassword(false);
-        setShowConfirmPassword(false);
-        setPasswordInvalid(false);
-        setShakePassword(false);
-        setSignupPasswordError("");
-        setConfirmPasswordError("");
-    };
-
-    const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+    async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-
-        if (isBusy) {
+        if (busy) return;
+        setNotice(null);
+        setAttempted(true);
+        const issues = attempted ? errors : validate(values, registerPage);
+        if (Object.values(issues).some(Boolean)) {
+            focusError();
             return;
         }
-
-        setError("");
-        setSuccess("");
-        setPasswordInvalid(false);
-        setShakePassword(false);
-        setSignupPasswordError("");
-        setConfirmPasswordError("");
-
-        if (isSignup) {
-            if (!groupName.trim() || !projectType || !username.trim()) {
-                setError("Complete all required fields.");
-                return;
-            }
-            if (password.length < 8) {
-                setSignupPasswordError(
-                    "Password must be at least 8 characters long.",
-                );
-                return;
-            }
-            if (
-                password.length > 64 ||
-                new TextEncoder().encode(password).length > 72
-            ) {
-                setSignupPasswordError(
-                    "Password must be no more than 64 characters.",
-                );
-                return;
-            }
-            if (password !== confirmPassword) {
-                setConfirmPasswordError("Passwords do not match.");
-                return;
-            }
-        } else if (!username.trim() || !password) {
-            setError("Enter your username and password.");
-            return;
-        }
-
-        setIsLoading(true);
-
+        const current = event.currentTarget;
+        const credentials = {
+            username: values.username.trim(),
+            password: values.password,
+        };
+        setLoading(true);
         try {
-            if (isSignup) {
-                await register({
-                    groupName: groupName.trim(),
-                    projectType: projectType.trim(),
-                    username: username.trim(),
-                    password,
+            if (registerPage) {
+                const account = await register({
+                    ...credentials,
+                    groupName: values.groupName.trim(),
+                    projectType: values.projectType,
                 });
-
-                switchMode("login");
-
-                setGroupName("");
-                setProjectType("");
-
-                setSuccess("Account created successfully!");
+                if (!current.isConnected) return;
+                if (!account?.id || account.role !== "STUDENT_GROUP")
+                    throw new Error();
+                setValues(empty);
+                void navigate("/login", {
+                    replace: true,
+                    state: {
+                        authNotice: {
+                            type: "success",
+                            message:
+                                "Account created successfully! You can now log in with your registered credentials.",
+                        },
+                    },
+                });
             } else {
-                const account = await login({
-                    username: username.trim(),
-                    password,
-                });
-
-                onLogin(account.role);
+                const account = await login(credentials);
+                if (current.isConnected) onLogin(account.role);
             }
         } catch (error) {
-            const message =
-                error instanceof Error
-                    ? error.message
-                    : "Something went wrong. Please try again.";
-            if (
-                !isSignup &&
-                message.trim().toLowerCase() === "invalid credentials"
-            ) {
-                setPasswordInvalid(true);
-                window.requestAnimationFrame(() => setShakePassword(true));
-            } else {
-                setError(message);
-            }
+            if (!current.isConnected) return;
+            const failure = requestFailure(error, registerPage);
+            setRemote(failure.fields ?? {});
+            if (failure.message)
+                setNotice({ type: "error", message: failure.message });
+            focusError();
         } finally {
-            setIsLoading(false);
+            setLoading(false);
         }
-    };
+    }
 
-    if (showContact) {
+    function field(name: Field, label: string, placeholder: string) {
+        const secret = name === "password" || name === "confirmPassword";
+        const error = errors[name];
+        const hint = registerPage && name === "password" && !error;
+        const props = {
+            id: name,
+            name,
+            required: true,
+            disabled: busy,
+            value: values[name],
+            "aria-invalid": Boolean(error),
+            "aria-describedby":
+                [hint && "passwordHint", error && name + "Error"]
+                    .filter(Boolean)
+                    .join(" ") || undefined,
+            onChange: (
+                event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+            ) => {
+                setValues({ ...values, [name]: event.target.value });
+                setRemote({ ...remote, [name]: undefined });
+                setNotice(null);
+            },
+        };
         return (
-            <div className="landing-page">
-                <header className="landing-header">
-                    <img
-                        className="landing-logo"
-                        src={willogo}
-                        alt="WILOCAT Innovation Labs"
-                    />
-                </header>
-                <main className="landing-main">
-                    <section
-                        className="landing-auth"
-                        aria-labelledby="contact-heading"
-                    >
-                        <ContactOfficeCard
-                            onBack={() => {
-                                switchMode("login");
-                                setShowContact(false);
-                            }}
+            <div className="auth-field">
+                <label htmlFor={name}>{label}</label>
+                <div
+                    className={error ? "auth-control invalid" : "auth-control"}
+                >
+                    {!registerPage && (
+                        <Icon name={secret ? "lock" : "user"} size={18} />
+                    )}
+                    {name === "projectType" ? (
+                        <select {...props}>
+                            <option disabled value="">
+                                {placeholder}
+                            </option>
+                            {projectTypes.map((type) => (
+                                <option key={type}>{type}</option>
+                            ))}
+                        </select>
+                    ) : (
+                        <input
+                            {...props}
+                            placeholder={placeholder}
+                            type={
+                                secret && !visible[name] ? "password" : "text"
+                            }
+                            autoComplete={
+                                secret
+                                    ? registerPage
+                                        ? "new-password"
+                                        : "current-password"
+                                    : name === "username"
+                                      ? "username"
+                                      : "off"
+                            }
                         />
-                    </section>
-                </main>
+                    )}
+                    {secret && (
+                        <button
+                            type="button"
+                            disabled={busy}
+                            aria-label={
+                                (visible[name] ? "Hide " : "Show ") +
+                                (name === "password"
+                                    ? "password"
+                                    : "confirmation password")
+                            }
+                            onClick={() =>
+                                setVisible({
+                                    ...visible,
+                                    [name]: !visible[name],
+                                })
+                            }
+                        >
+                            <EyeIcon hidden={visible[name]} />
+                        </button>
+                    )}
+                </div>
+                {error && (
+                    <div
+                        role="alert"
+                        id={name + "Error"}
+                        className="auth-error"
+                    >
+                        <Icon name="info" size={16} />
+                        {error}
+                    </div>
+                )}
+                {hint && (
+                    <p id="passwordHint">
+                        Password must be at least 8 characters long.
+                    </p>
+                )}
             </div>
         );
     }
 
     return (
-        <div className="landing-page">
-            <header className="landing-header">
-                <img
-                    className="landing-logo"
-                    src={willogo}
-                    alt="WILOCAT Innovation Labs"
-                />
-            </header>
-            <main className="landing-main">
-                <section
-                    className="landing-auth"
-                    aria-labelledby="login-heading"
-                >
-                    <img
-                        className="landing-auth-logo"
-                        src={wilqlogo}
-                        alt="WILQ"
-                    />
-
-                    <h1 id="login-heading">
-                        {isSignup
-                            ? "Create your account"
-                            : "Log in to your account"}
-                    </h1>
-
-                    <p>
-                        {isSignup
-                            ? "Create your student group account to begin managing consultation bookings."
-                            : "Enter your credentials to access your WILQ account."}
-                    </p>
-
-                    <div className="landing-context-bar">
-                        <button
-                            type="button"
-                            className={isSignup ? "active" : ""}
-                            onClick={() => switchMode("signup")}
-                            aria-pressed={isSignup}
-                            disabled={isBusy}
-                        >
-                            Sign up
-                        </button>
-
-                        <button
-                            type="button"
-                            className={!isSignup ? "active" : ""}
-                            onClick={() => switchMode("login")}
-                            aria-pressed={!isSignup}
-                            disabled={isBusy}
-                        >
-                            Log in
-                        </button>
-                    </div>
-
-                    {error && (
-                        <div
-                            className="landing-alert landing-alert-error"
-                            role="alert"
-                        >
-                            <span>{error}</span>
-                        </div>
-                    )}
-
-                    {success && (
-                        <div
-                            className="landing-alert landing-alert-success"
-                            role="status"
-                        >
-                            <span>{success}</span>
-                        </div>
-                    )}
-
-                    <form
-                        onSubmit={submit}
-                        aria-busy={isBusy}
-                        noValidate={isSignup}
-                    >
-                        {isSignup && (
+        <div className={registerPage ? "registration-page" : "landing-page"}>
+            {!registerPage && (
+                <header>
+                    <img src={willogo} alt="Wildcat Innovation Labs" />
+                </header>
+            )}
+            <main
+                className={
+                    registerPage
+                        ? "registration-column"
+                        : "landing-auth auth-login"
+                }
+                aria-labelledby={contact ? "contact-heading" : "auth-heading"}
+            >
+                {contact ? (
+                    <ContactOfficeCard onBack={() => setContact(false)} />
+                ) : (
+                    <>
+                        {registerPage ? (
                             <>
-                                <label htmlFor="landing-groupname">
-                                    Group name *
-                                </label>
-
-                                <div className="landing-input">
-                                    <span className="landing-field-icon">
-                                        <Icon name="users" size={18} />
-                                    </span>
-
-                                    <input
-                                        id="landing-groupname"
-                                        name="groupName"
-                                        value={groupName}
-                                        onChange={(event) =>
-                                            setGroupName(event.target.value)
-                                        }
-                                        placeholder="e.g. Group Alpha"
-                                        maxLength={150}
-                                        disabled={isBusy}
-                                        required
-                                    />
-                                </div>
-
-                                <label htmlFor="landing-project-type">
-                                    Project type *
-                                </label>
-
-                                <div className="landing-input">
-                                    <span className="landing-field-icon">
-                                        <Icon name="file" size={18} />
-                                    </span>
-
-                                    <select
-                                        id="landing-project-type"
-                                        name="projectType"
-                                        className={`flex-1 min-w-0 h-full border-0 bg-transparent px-2.25 text-[11px] leading-normal font-normal font-[inherit] outline-none cursor-pointer ${
-                                            projectType
-                                                ? "text-(--ink)"
-                                                : "text-[#a29ba5]"
-                                        }`}
-                                        value={projectType}
-                                        onChange={(event) =>
-                                            setProjectType(event.target.value)
-                                        }
-                                        disabled={isBusy}
-                                        required
-                                    >
-                                        <option value="" disabled>
-                                            Select project type
-                                        </option>
-                                        <option
-                                            value="Capstone"
-                                            className="text-(--ink)"
-                                        >
-                                            Capstone
-                                        </option>
-                                        <option
-                                            value="Software Engineering"
-                                            className="text-(--ink)"
-                                        >
-                                            Software Engineering
-                                        </option>
-                                        <option
-                                            value="Technopreneurship"
-                                            className="text-(--ink)"
-                                        >
-                                            Technopreneurship
-                                        </option>
-                                        <option
-                                            value="Others"
-                                            className="text-(--ink)"
-                                        >
-                                            Others
-                                        </option>
-                                    </select>
-                                </div>
+                                <Link
+                                    className="registration-back"
+                                    to="/login"
+                                    aria-label="Back to login"
+                                >
+                                    <Icon name="arrow" size={18} />
+                                </Link>
+                                <img
+                                    className="registration-logo"
+                                    src={wilqlogo}
+                                    alt="WILQ"
+                                />
                             </>
+                        ) : (
+                            <div className="auth-brand">
+                                <img
+                                    className="landing-auth-logo"
+                                    src={wilqlogo}
+                                    alt="WILQ"
+                                />
+                            </div>
                         )}
-
-                        <label htmlFor="landing-username">Username *</label>
-
-                        <div className="landing-input">
-                            <span className="landing-field-icon">
-                                <Icon name="user" size={18} />
-                            </span>
-
-                            <input
-                                id="landing-username"
-                                name="username"
-                                autoComplete="username"
-                                value={username}
-                                onChange={(event) => {
-                                    setUsername(event.target.value);
-                                    setPasswordInvalid(false);
-                                    setShakePassword(false);
-                                }}
-                                placeholder="Enter your username"
-                                maxLength={isSignup ? 100 : undefined}
-                                disabled={isBusy}
-                                required
-                            />
-                        </div>
-
-                        <label htmlFor="landing-password">Password *</label>
-
-                        <div
-                            className={[
-                                "landing-input",
-                                passwordInvalid && "landing-input-invalid",
-                                shakePassword && "landing-input-shake",
-                            ]
-                                .filter(Boolean)
-                                .join(" ")}
-                        >
-                            <span className="landing-field-icon">
-                                <Icon name="lock" size={18} />
-                            </span>
-
-                            <input
-                                id="landing-password"
-                                name="password"
-                                type={showPassword ? "text" : "password"}
-                                aria-invalid={
-                                    passwordInvalid ||
-                                    Boolean(signupPasswordError)
+                        <h1 id="auth-heading">
+                            {registerPage
+                                ? "Create your student group account"
+                                : "Log in to your account"}
+                        </h1>
+                        <p>
+                            {registerPage
+                                ? "Register your group to manage consultation bookings and queue updates."
+                                : ""}
+                        </p>
+                        {notice && (
+                            <div
+                                ref={alert}
+                                tabIndex={-1}
+                                className="auth-notice"
+                                role={
+                                    notice.type === "success"
+                                        ? "status"
+                                        : "alert"
                                 }
-                                aria-describedby={
-                                    passwordInvalid || signupPasswordError
-                                        ? passwordInvalid
-                                            ? "landing-password-error"
-                                            : "landing-signup-password-error"
+                            >
+                                <Icon
+                                    name={
+                                        notice.type === "success"
+                                            ? "check"
+                                            : "danger"
+                                    }
+                                />
+                                {notice.message}
+                            </div>
+                        )}
+                        <form
+                            ref={form}
+                            noValidate
+                            onSubmit={submit}
+                            aria-busy={busy}
+                        >
+                            {registerPage && (
+                                <fieldset aria-label="Group information">
+                                    {field(
+                                        "groupName",
+                                        "Group name",
+                                        "Enter your group name",
+                                    )}
+                                    {field(
+                                        "projectType",
+                                        "Project type",
+                                        "Select a project type",
+                                    )}
+                                </fieldset>
+                            )}
+                            <fieldset
+                                aria-label={
+                                    registerPage
+                                        ? "Account credentials"
                                         : undefined
                                 }
-                                autoComplete={
-                                    isSignup
-                                        ? "new-password"
-                                        : "current-password"
-                                }
-                                value={password}
-                                onChange={(event) => {
-                                    setPassword(event.target.value);
-                                    setPasswordInvalid(false);
-                                    setShakePassword(false);
-                                    setSignupPasswordError("");
-                                }}
-                                placeholder={
-                                    isSignup
-                                        ? "At least 8 characters"
-                                        : "Enter your password"
-                                }
-                                minLength={isSignup ? 8 : undefined}
-                                maxLength={isSignup ? 64 : undefined}
-                                disabled={isBusy}
-                                required
-                            />
-
-                            <button
-                                type="button"
-                                className="landing-password-toggle"
-                                onClick={() => setShowPassword(!showPassword)}
-                                aria-label={
-                                    showPassword
-                                        ? "Hide password"
-                                        : "Show password"
-                                }
                             >
-                                <EyeIcon hidden={showPassword} />
-                            </button>
-                        </div>
-                        {passwordInvalid && (
-                            <span
-                                id="landing-password-error"
-                                className="landing-password-error-message"
-                                role="alert"
-                            >
-                                Invalid credentials. Check your username and
-                                password.
-                            </span>
-                        )}
-                        {signupPasswordError && (
-                            <span
-                                id="landing-signup-password-error"
-                                className="landing-inline-error"
-                                role="alert"
-                            >
-                                {signupPasswordError}
-                            </span>
-                        )}
-
-                        {isSignup && (
-                            <>
-                                <label htmlFor="landing-confirm-password">
-                                    Confirm password *
-                                </label>
-
-                                <div className="landing-input">
-                                    <span className="landing-field-icon">
-                                        <Icon name="lock" size={18} />
-                                    </span>
-
-                                    <input
-                                        id="landing-confirm-password"
-                                        name="confirmPassword"
-                                        type={
-                                            showConfirmPassword
-                                                ? "text"
-                                                : "password"
-                                        }
-                                        aria-invalid={Boolean(
-                                            confirmPasswordError,
-                                        )}
-                                        aria-describedby={
-                                            confirmPasswordError
-                                                ? "landing-confirm-password-error"
-                                                : undefined
-                                        }
-                                        autoComplete="new-password"
-                                        value={confirmPassword}
-                                        onChange={(event) => {
-                                            setConfirmPassword(
-                                                event.target.value,
-                                            );
-                                            setConfirmPasswordError("");
-                                        }}
-                                        placeholder="Confirm your password"
-                                        disabled={isBusy}
-                                        required
-                                    />
-
-                                    <button
-                                        type="button"
-                                        className="landing-password-toggle"
-                                        onClick={() =>
-                                            setShowConfirmPassword(
-                                                !showConfirmPassword,
-                                            )
-                                        }
-                                        aria-label={
-                                            showConfirmPassword
-                                                ? "Hide confirmation password"
-                                                : "Show confirmation password"
-                                        }
-                                    >
-                                        <EyeIcon hidden={showConfirmPassword} />
-                                    </button>
-                                </div>
-                                {confirmPasswordError && (
-                                    <span
-                                        id="landing-confirm-password-error"
-                                        className="landing-inline-error"
-                                        role="alert"
-                                    >
-                                        {confirmPasswordError}
-                                    </span>
+                                {field(
+                                    "username",
+                                    "Username",
+                                    registerPage
+                                        ? "Choose a username"
+                                        : "Enter your username",
                                 )}
-                            </>
+                                {field(
+                                    "password",
+                                    "Password",
+                                    registerPage
+                                        ? "Create a password"
+                                        : "Enter your password",
+                                )}
+                                {registerPage &&
+                                    field(
+                                        "confirmPassword",
+                                        "Confirm password",
+                                        "Re-enter your password",
+                                    )}
+                            </fieldset>
+                            {registerPage && (
+                                <p className="registration-reminder">
+                                    Only one account is needed per student
+                                    group. Please coordinate with your group
+                                    members before registering.
+                                </p>
+                            )}
+                            <button
+                                className="landing-submit"
+                                disabled={busy}
+                                type="submit"
+                            >
+                                {isInitializing
+                                    ? "Checking session..."
+                                    : loading
+                                      ? registerPage
+                                          ? "Creating account..."
+                                          : "Logging in..."
+                                      : registerPage
+                                        ? "Submit"
+                                        : "Log in"}
+                            </button>
+                        </form>
+                        <div className="sr-only" role="status">
+                            {busy &&
+                                (isInitializing
+                                    ? "Checking session"
+                                    : registerPage
+                                      ? "Creating account"
+                                      : "Logging in")}
+                        </div>
+                        {!registerPage && (
+                            <Link className="auth-create" to="/register">
+                                Create an account
+                            </Link>
                         )}
-
-                        <button
-                            className="landing-submit"
-                            type="submit"
-                            disabled={isBusy}
-                        >
-                            {isInitializing
-                                ? "Checking session..."
-                                : isLoading
-                                  ? isSignup
-                                      ? "Creating account..."
-                                      : "Logging in..."
-                                  : isSignup
-                                    ? "Create account"
-                                    : "Log in"}
-
-                            <Icon name="arrow" size={18} />
-                        </button>
-                    </form>
-
-                    <div className="landing-support">
-                        <span>Need help accessing your account?</span>
-                        <button
-                            type="button"
-                            onClick={() => setShowContact(true)}
-                            disabled={isBusy}
-                            className="cursor-pointer border-0 bg-transparent
-                                       font-[inherit] font-semibold
-                                       text-(--ink) hover:underline
-                                       disabled:cursor-not-allowed"
-                        >
-                            Contact the WIL Office.
-                        </button>
-                    </div>
-                </section>
+                        {!registerPage && (
+                            <div className="auth-support">
+                                Need help?{" "}
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => {
+                                        setValues({
+                                            ...empty,
+                                            username: values.username,
+                                        });
+                                        setVisible({
+                                            password: false,
+                                            confirmPassword: false,
+                                        });
+                                        setAttempted(false);
+                                        setRemote({});
+                                        setNotice(null);
+                                        setContact(true);
+                                    }}
+                                >
+                                    Contact the WIL Office
+                                </button>
+                            </div>
+                        )}
+                    </>
+                )}
             </main>
         </div>
     );

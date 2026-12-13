@@ -231,6 +231,16 @@ export default function Routing() {
                     />
 
                     <Route
+                        path="/register"
+                        element={
+                            <Landing
+                                key="register"
+                                registerPage
+                                onLogin={handleLogin}
+                            />
+                        }
+                    />
+                    <Route
                         path="/login"
                         element={<Landing onLogin={handleLogin} />}
                     />
