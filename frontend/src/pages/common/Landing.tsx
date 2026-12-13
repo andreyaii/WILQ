@@ -70,6 +70,8 @@ export default function Landing({ onLogin }: LandingProps) {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [passwordInvalid, setPasswordInvalid] = useState(false);
     const [shakePassword, setShakePassword] = useState(false);
+    const [signupPasswordError, setSignupPasswordError] = useState("");
+    const [confirmPasswordError, setConfirmPasswordError] = useState("");
 
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState(
@@ -92,6 +94,8 @@ export default function Landing({ onLogin }: LandingProps) {
         setShowConfirmPassword(false);
         setPasswordInvalid(false);
         setShakePassword(false);
+        setSignupPasswordError("");
+        setConfirmPasswordError("");
     };
 
     const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -105,9 +109,35 @@ export default function Landing({ onLogin }: LandingProps) {
         setSuccess("");
         setPasswordInvalid(false);
         setShakePassword(false);
+        setSignupPasswordError("");
+        setConfirmPasswordError("");
 
-        if (isSignup && password !== confirmPassword) {
-            setError("Passwords do not match.");
+        if (isSignup) {
+            if (!groupName.trim() || !projectType || !username.trim()) {
+                setError("Complete all required fields.");
+                return;
+            }
+            if (password.length < 8) {
+                setSignupPasswordError(
+                    "Password must be at least 8 characters long.",
+                );
+                return;
+            }
+            if (
+                password.length > 64 ||
+                new TextEncoder().encode(password).length > 72
+            ) {
+                setSignupPasswordError(
+                    "Password must be no more than 64 characters.",
+                );
+                return;
+            }
+            if (password !== confirmPassword) {
+                setConfirmPasswordError("Passwords do not match.");
+                return;
+            }
+        } else if (!username.trim() || !password) {
+            setError("Enter your username and password.");
             return;
         }
 
@@ -128,7 +158,7 @@ export default function Landing({ onLogin }: LandingProps) {
                 setProjectType("");
 
                 setSuccess(
-                    "Account created successfully! Please log in to continue.",
+                    "Account created successfully!",
                 );
             } else {
                 const account = await login({
@@ -256,7 +286,11 @@ export default function Landing({ onLogin }: LandingProps) {
                         </div>
                     )}
 
-                    <form onSubmit={submit} aria-busy={isBusy}>
+                    <form
+                        onSubmit={submit}
+                        aria-busy={isBusy}
+                        noValidate={isSignup}
+                    >
                         {isSignup && (
                             <>
                                 <label htmlFor="landing-groupname">
@@ -381,10 +415,15 @@ export default function Landing({ onLogin }: LandingProps) {
                                 id="landing-password"
                                 name="password"
                                 type={showPassword ? "text" : "password"}
-                                aria-invalid={passwordInvalid}
+                                aria-invalid={
+                                    passwordInvalid ||
+                                    Boolean(signupPasswordError)
+                                }
                                 aria-describedby={
-                                    passwordInvalid
-                                        ? "landing-password-error"
+                                    passwordInvalid || signupPasswordError
+                                        ? passwordInvalid
+                                            ? "landing-password-error"
+                                            : "landing-signup-password-error"
                                         : undefined
                                 }
                                 autoComplete={
@@ -397,6 +436,7 @@ export default function Landing({ onLogin }: LandingProps) {
                                     setPassword(event.target.value);
                                     setPasswordInvalid(false);
                                     setShakePassword(false);
+                                    setSignupPasswordError("");
                                 }}
                                 placeholder={
                                     isSignup
@@ -404,7 +444,7 @@ export default function Landing({ onLogin }: LandingProps) {
                                         : "Enter your password"
                                 }
                                 minLength={isSignup ? 8 : undefined}
-                                maxLength={isSignup ? 72 : undefined}
+                                maxLength={isSignup ? 64 : undefined}
                                 disabled={isBusy}
                                 required
                             />
@@ -432,6 +472,15 @@ export default function Landing({ onLogin }: LandingProps) {
                                 password.
                             </span>
                         )}
+                        {signupPasswordError && (
+                            <span
+                                id="landing-signup-password-error"
+                                className="landing-inline-error"
+                                role="alert"
+                            >
+                                {signupPasswordError}
+                            </span>
+                        )}
 
                         {isSignup && (
                             <>
@@ -452,13 +501,22 @@ export default function Landing({ onLogin }: LandingProps) {
                                                 ? "text"
                                                 : "password"
                                         }
+                                        aria-invalid={Boolean(
+                                            confirmPasswordError,
+                                        )}
+                                        aria-describedby={
+                                            confirmPasswordError
+                                                ? "landing-confirm-password-error"
+                                                : undefined
+                                        }
                                         autoComplete="new-password"
                                         value={confirmPassword}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
                                             setConfirmPassword(
                                                 event.target.value,
-                                            )
-                                        }
+                                            );
+                                            setConfirmPasswordError("");
+                                        }}
                                         placeholder="Confirm your password"
                                         disabled={isBusy}
                                         required
@@ -481,6 +539,15 @@ export default function Landing({ onLogin }: LandingProps) {
                                         <EyeIcon hidden={showConfirmPassword} />
                                     </button>
                                 </div>
+                                {confirmPasswordError && (
+                                    <span
+                                        id="landing-confirm-password-error"
+                                        className="landing-inline-error"
+                                        role="alert"
+                                    >
+                                        {confirmPasswordError}
+                                    </span>
+                                )}
                             </>
                         )}
 

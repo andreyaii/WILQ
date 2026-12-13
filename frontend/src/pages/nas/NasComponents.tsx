@@ -36,9 +36,11 @@ export function formatNasTime(time: string) {
 export function BookingReviewModal({
     booking,
     onClose,
+    onReviewed,
 }: {
     booking: NasBooking;
     onClose: () => void;
+    onReviewed: (status: "Valid" | "Invalid") => void;
 }) {
     const { setBookingStatus } = useNasData();
     const [reviewError, setReviewError] = useState("");
@@ -49,6 +51,7 @@ export function BookingReviewModal({
         setIsSavingReview(true);
         try {
             await setBookingStatus(booking.reference, status);
+            onReviewed(status);
         } catch (error) {
             setReviewError(
                 error instanceof Error

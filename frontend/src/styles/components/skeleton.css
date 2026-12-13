@@ -199,15 +199,10 @@
     padding: 14px 19px;
     border-bottom: 1px solid var(--line);
 }
-.skeleton-bulk-actions {
+.skeleton-toolbar-actions {
     display: flex;
-    justify-content: flex-end;
-    min-height: 48px;
-    padding: 7px 12px;
-}
-.skeleton-bulk-actions .skeleton-button {
-    width: 158px;
-    height: 34px;
+    align-items: center;
+    gap: 8px;
 }
 .skeleton-input {
     width: 218px;
@@ -366,6 +361,15 @@
     border-radius: 4px;
 }
 @media (max-width: 760px) {
+    .skeleton-table-toolbar {
+        flex-wrap: wrap;
+    }
+    .skeleton-toolbar-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        max-width: 100%;
+        margin-left: auto;
+    }
     .skeleton-stats-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

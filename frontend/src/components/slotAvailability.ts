@@ -91,7 +91,7 @@ export async function verifyStudentSlot(slotId: string) {
     return {
         ids,
         error: active
-            ? "Your group already has an active booking. Review it before making another booking."
+            ? "Your group already has an active booking."
             : !ids.has(slotId)
               ? "This consultation time is no longer available. Please choose another time."
               : "",

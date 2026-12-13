@@ -8,12 +8,42 @@
     min-height: 300px;
     padding: 20px;
 }
+.nas-panel > .panel-heading {
+    align-items: center;
+}
 .nas-queue-preview-panel {
     display: flex;
     flex-direction: column;
 }
 .nas-recent-list {
     border-top: 1px solid var(--line);
+}
+.nas-submission-group > h3 {
+    padding: 11px 0 7px;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.nas-submission-group + .nas-submission-group {
+    margin-top: 10px;
+    border-top: 1px solid var(--line);
+}
+.nas-submission-filter {
+    width: fit-content;
+    max-width: 100%;
+    margin: 12px 0;
+}
+.nas-submission-filter button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.nas-submission-filter button span {
+    color: inherit;
+    opacity: 0.7;
+    font-size: 9px;
 }
 .nas-recent-row {
     width: 100%;
@@ -168,6 +198,9 @@
     background: #fff;
     border-radius: 16px;
     box-shadow: 0 24px 70px rgba(35, 27, 42, 0.24);
+}
+.nas-delete-bookings-modal .nas-delete-error {
+    margin: 0 0 12px;
 }
 .nas-review-topbar {
     display: flex;
@@ -614,6 +647,17 @@
     }
 }
 @media (max-width: 600px) {
+    .nas-panel > .panel-heading .nas-view-toggle {
+        margin-top: 0;
+    }
+    .nas-submission-filter {
+        width: 100%;
+    }
+    .nas-submission-filter button {
+        flex: 1;
+        justify-content: center;
+        padding-inline: 5px;
+    }
     .nas-recent-row {
         grid-template-columns: 1fr;
         padding: 10px 0;

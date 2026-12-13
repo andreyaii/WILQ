@@ -64,7 +64,7 @@ export default function BookingConfirmation({
     const validationError = loadError
         ? "Your booking information could not be refreshed. Return to available slots and try again."
         : activeBooking
-          ? "Your group already has an active booking. Review it before making another booking."
+          ? "Your group already has an active booking."
           : !slot
             ? "Please choose an available slot before continuing."
             : slot.isOpen === false ||

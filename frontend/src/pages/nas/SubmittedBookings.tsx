@@ -18,7 +18,7 @@ const PAGE_SIZE = 8;
 
 export default function SubmittedBookings() {
     const { bookings, deleteBookings, isInitialLoading } = useNasData();
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [filter, setFilter] = useState<FilterStatus>("All");
     const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
@@ -27,6 +27,9 @@ export default function SubmittedBookings() {
     );
     const [selectingDeletable, setSelectingDeletable] = useState(false);
     const [bulkError, setBulkError] = useState("");
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [isDeletingBookings, setIsDeletingBookings] = useState(false);
+    const [reviewSuccess, setReviewSuccess] = useState("");
     const [reviewReference, setReviewReference] = useState<string | null>(null);
     const [highlightedReference, setHighlightedReference] = useState<
         string | null
@@ -34,6 +37,22 @@ export default function SubmittedBookings() {
     const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
     const handledHighlight = useRef<string | null>(null);
     const highlightReference = searchParams.get("highlight");
+    const reviewedStatus = searchParams.get("reviewed");
+
+    useEffect(() => {
+        if (
+            !highlightReference ||
+            (reviewedStatus !== "Valid" && reviewedStatus !== "Invalid")
+        )
+            return;
+
+        setReviewSuccess(
+            `Booking ${highlightReference} marked ${reviewedStatus.toLowerCase()}.`,
+        );
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("reviewed");
+        setSearchParams(nextParams, { replace: true });
+    }, [highlightReference, reviewedStatus, searchParams, setSearchParams]);
 
     const filtered = useMemo(() => {
         const normalized = query.trim().toLowerCase();
@@ -126,32 +145,50 @@ export default function SubmittedBookings() {
         });
     };
 
-    const deleteSelectedBookings = async () => {
+    const deleteSelectedBookings = () => {
         setBulkError("");
         if (!selectingDeletable) {
             setSelectingDeletable(true);
             return;
         }
         if (selectedDeletableReferences.length === 0) return;
-        if (
-            !window.confirm(
-                `Delete ${selectedDeletableReferences.length} selected booking${selectedDeletableReferences.length === 1 ? "" : "s"}? This cannot be undone.`,
-            )
-        ) {
-            return;
-        }
+        setDeleteModalOpen(true);
+    };
+
+    const confirmDeleteSelectedBookings = async () => {
+        if (selectedDeletableReferences.length === 0) return;
+        setBulkError("");
+        setIsDeletingBookings(true);
         try {
             await deleteBookings(selectedDeletableReferences);
             setSelectedReferences(new Set());
             setSelectingDeletable(false);
+            setDeleteModalOpen(false);
         } catch (error) {
             setBulkError(
                 error instanceof Error
                     ? error.message
                     : "Selected bookings could not be deleted.",
             );
+        } finally {
+            setIsDeletingBookings(false);
         }
     };
+
+    const closeDeleteModal = () => {
+        if (!isDeletingBookings) setDeleteModalOpen(false);
+    };
+
+    useEffect(() => {
+        if (!deleteModalOpen) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && !isDeletingBookings) {
+                setDeleteModalOpen(false);
+            }
+        };
+        window.addEventListener("keydown", closeOnEscape);
+        return () => window.removeEventListener("keydown", closeOnEscape);
+    }, [deleteModalOpen, isDeletingBookings]);
 
     const filters: FilterStatus[] = [
         "All",
@@ -181,78 +218,10 @@ export default function SubmittedBookings() {
                     </p>
                 </div>
             </div>
-            <section
-                className={
-                    selectingDeletable
-                        ? "panel nas-bulk-panel is-selecting-deletable"
-                        : "panel nas-bulk-panel"
-                }
-                aria-label="Invalid and cancelled booking bulk actions"
-            >
-                <div
-                    className={
-                        selectingDeletable
-                            ? "nas-bulk-toolbar is-selecting-deletable"
-                            : "nas-bulk-toolbar"
-                    }
-                >
-                    <label
-                        className="nas-select-all"
-                        aria-hidden={!selectingDeletable}
-                    >
-                        <input
-                            type="checkbox"
-                            checked={allDeletableSelected}
-                            disabled={
-                                !selectingDeletable ||
-                                deletableReferences.length === 0
-                            }
-                            onChange={(event) =>
-                                toggleSelectAllDeletable(event.target.checked)
-                            }
-                        />
-                        Select all invalid or cancelled bookings (
-                        {deletableReferences.length})
-                    </label>
-                    <div>
-                        {selectingDeletable && (
-                            <>
-                                <span>
-                                    {selectedDeletableReferences.length}{" "}
-                                    selected
-                                </span>
-                                <button
-                                    type="button"
-                                    className="nas-bulk-cancel"
-                                    onClick={() => {
-                                        setSelectingDeletable(false);
-                                        setSelectedReferences(new Set());
-                                    }}
-                                >
-                                    Cancel
-                                </button>
-                            </>
-                        )}
-                        {(!selectingDeletable ||
-                            selectedDeletableReferences.length > 0) && (
-                            <button
-                                type="button"
-                                className="nas-bulk-delete"
-                                disabled={
-                                    !selectingDeletable &&
-                                    deletableReferences.length === 0
-                                }
-                                onClick={deleteSelectedBookings}
-                            >
-                                Delete selected bookings
-                            </button>
-                        )}
-                    </div>
-                </div>
-            </section>
-            {bulkError && (
-                <div className="form-error" role="alert">
-                    {bulkError}
+            {reviewSuccess && (
+                <div className="form-success" role="status">
+                    <Icon name="check" size={16} />
+                    <span>{reviewSuccess}</span>
                 </div>
             )}
             <section
@@ -282,17 +251,80 @@ export default function SubmittedBookings() {
                             </button>
                         ))}
                     </div>
-                    <label className="search-box">
-                        <Icon name="search" size={15} />
-                        <input
-                            type="search"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search submissions"
-                            aria-label="Search submitted bookings"
-                        />
-                    </label>
+                    <div
+                        className={
+                            selectingDeletable
+                                ? "nas-submission-tools is-selecting-deletable"
+                                : "nas-submission-tools"
+                        }
+                        role="group"
+                        aria-label="Search and bulk booking actions"
+                    >
+                        {selectingDeletable && (
+                            <label className="nas-select-all">
+                                <input
+                                    type="checkbox"
+                                    checked={allDeletableSelected}
+                                    disabled={deletableReferences.length === 0}
+                                    onChange={(event) =>
+                                        toggleSelectAllDeletable(
+                                            event.target.checked,
+                                        )
+                                    }
+                                />
+                                Select all invalid or cancelled (
+                                {deletableReferences.length})
+                            </label>
+                        )}
+                        <label className="search-box">
+                            <Icon name="search" size={15} />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={(event) =>
+                                    setQuery(event.target.value)
+                                }
+                                placeholder="Search submissions"
+                                aria-label="Search submitted bookings"
+                            />
+                        </label>
+                        {selectingDeletable && (
+                            <>
+                                <span className="nas-bulk-selected">
+                                    {selectedDeletableReferences.length}{" "}
+                                    selected
+                                </span>
+                                <button
+                                    type="button"
+                                    className="nas-bulk-cancel"
+                                    onClick={() => {
+                                        setSelectingDeletable(false);
+                                        setSelectedReferences(new Set());
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                            </>
+                        )}
+                        <button
+                            type="button"
+                            className="nas-bulk-delete"
+                            disabled={
+                                selectingDeletable
+                                    ? selectedDeletableReferences.length === 0
+                                    : deletableReferences.length === 0
+                            }
+                            onClick={deleteSelectedBookings}
+                        >
+                            Delete selected bookings
+                        </button>
+                    </div>
                 </div>
+                {bulkError && (
+                    <div className="form-error" role="alert">
+                        {bulkError}
+                    </div>
+                )}
                 {displayed.length > 0 ? (
                     <>
                         <div className="table-scroll">
@@ -443,9 +475,12 @@ export default function SubmittedBookings() {
                                                     className="view-button"
                                                     type="button"
                                                     onClick={() =>
-                                                        setReviewReference(
-                                                            booking.reference,
-                                                        )
+                                                        {
+                                                            setReviewSuccess("");
+                                                            setReviewReference(
+                                                                booking.reference,
+                                                            );
+                                                        }
                                                     }
                                                 >
                                                     Review{" "}
@@ -544,7 +579,101 @@ export default function SubmittedBookings() {
                 <BookingReviewModal
                     booking={reviewBooking}
                     onClose={() => setReviewReference(null)}
+                    onReviewed={(status) => {
+                        setReviewReference(null);
+                        setReviewSuccess(
+                            `Booking ${reviewBooking.reference} marked ${status.toLowerCase()}.`,
+                        );
+                        setFilter(status);
+                        setQuery("");
+                        setPage(1);
+                        handledHighlight.current = null;
+                        setSearchParams({
+                            highlight: reviewBooking.reference,
+                        });
+                    }}
                 />
+            )}
+            {deleteModalOpen && (
+                <div
+                    className="modal-backdrop"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="nas-delete-bookings-title"
+                    onClick={closeDeleteModal}
+                >
+                    <section
+                        className="password-reset-modal nas-delete-bookings-modal"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="modal-header">
+                            <div className="modal-title-wrap">
+                                <div className="reset-modal-icon">
+                                    <Icon name="info" size={18} />
+                                </div>
+                                <div>
+                                    <h2 id="nas-delete-bookings-title">
+                                        Delete selected bookings?
+                                    </h2>
+                                    <p>
+                                        {selectedDeletableReferences.length}{" "}
+                                        booking
+                                        {selectedDeletableReferences.length ===
+                                        1
+                                            ? ""
+                                            : "s"}{" "}
+                                        selected
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                className="modal-close-button"
+                                onClick={closeDeleteModal}
+                                disabled={isDeletingBookings}
+                                aria-label="Close dialog"
+                            >
+                                <Icon name="close" size={15} />
+                            </button>
+                        </div>
+                        <div className="modal-body">
+                            <p className="modal-description">
+                                This action permanently deletes the selected
+                                bookings and cannot be undone.
+                            </p>
+                            {bulkError && (
+                                <div
+                                    className="form-error nas-delete-error"
+                                    role="alert"
+                                >
+                                    {bulkError}
+                                </div>
+                            )}
+                            <div className="modal-footer">
+                                <button
+                                    type="button"
+                                    className="modal-cancel-btn"
+                                    onClick={closeDeleteModal}
+                                    disabled={isDeletingBookings}
+                                >
+                                    Keep bookings
+                                </button>
+                                <button
+                                    type="button"
+                                    className="danger-button"
+                                    onClick={() =>
+                                        void confirmDeleteSelectedBookings()
+                                    }
+                                    disabled={isDeletingBookings}
+                                >
+                                    {isDeletingBookings
+                                        ? "Deleting..."
+                                        : "Delete bookings"}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
             )}
         </main>
     );

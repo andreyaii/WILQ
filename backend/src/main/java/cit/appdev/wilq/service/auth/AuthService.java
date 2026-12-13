@@ -91,14 +91,16 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
 
+        String username = request.getUsername().trim();
+        Account account = accountRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "The username you entered isn't connected to an account,."));
+
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.getUsername(),
+                        username,
                         request.getPassword()));
-
-        Account account = accountRepository
-                .findByUsername(request.getUsername())
-                .orElseThrow();
 
         return issueTokens(account);
     }

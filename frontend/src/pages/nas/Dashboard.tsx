@@ -10,6 +10,8 @@ import {
     NasStatusBadge,
 } from "./NasComponents.tsx";
 
+type SubmissionFilter = "today" | "upcoming" | "completed";
+
 function InstructorBookingDetails({
     booking,
     onClose,
@@ -121,6 +123,8 @@ export default function NasDashboard({
     const [submissionView, setSubmissionView] = useState<"list" | "calendar">(
         "calendar",
     );
+    const [submissionFilter, setSubmissionFilter] =
+        useState<SubmissionFilter>("today");
     const [weekOffset, setWeekOffset] = useState(0);
     const todayKey = manilaDateKey();
     const [selectedBookingReference, setSelectedBookingReference] = useState<
@@ -138,6 +142,30 @@ export default function NasDashboard({
     ).length;
     const orderedBookings = [...bookings].sort((a, b) =>
         b.submittedAt.localeCompare(a.submittedAt),
+    );
+    const todaySubmissions = orderedBookings.filter(
+        (booking) =>
+            booking.status !== "Completed" && booking.date === todayKey,
+    );
+    const upcomingSubmissions = orderedBookings.filter(
+        (booking) =>
+            booking.status !== "Completed" &&
+            (!booking.date || booking.date > todayKey),
+    );
+    const allCompletedSubmissions = orderedBookings.filter(
+        (booking) => booking.status === "Completed",
+    );
+    const daySubmissions =
+        submissionFilter === "today"
+            ? todaySubmissions
+            : submissionFilter === "upcoming"
+              ? upcomingSubmissions
+              : allCompletedSubmissions;
+    const completedSubmissions = daySubmissions.filter(
+        (booking) => booking.status === "Completed",
+    );
+    const otherSubmissions = daySubmissions.filter(
+        (booking) => booking.status !== "Completed",
     );
     const recent = instructorView
         ? orderedBookings
@@ -182,6 +210,33 @@ export default function NasDashboard({
     const weekLabel = `${start.toLocaleDateString("en-PH", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}`;
     const hours = Array.from({ length: 14 }, (_, index) => index + 7);
     const hourHeight = 58;
+    const renderSubmission = (booking: NasBooking) => (
+        <button
+            type="button"
+            className="nas-recent-row"
+            key={booking.reference}
+            onClick={() =>
+                instructorView
+                    ? setSelectedBookingReference(booking.reference)
+                    : navigate("/nas/bookings")
+            }
+        >
+            <div className="nas-recent-main">
+                <strong>{booking.groupName}</strong>
+                <span>{booking.purpose}</span>
+            </div>
+            <div className="nas-recent-meta">
+                <span>
+                    {booking.date
+                        ? formatNasDate(booking.date)
+                        : "No schedule assigned"}
+                    {booking.startTime &&
+                        ` · ${formatNasTime(booking.startTime)}`}
+                </span>
+                <NasStatusBadge status={booking.status} />
+            </div>
+        </button>
+    );
 
     if (isInitialLoading)
         return (
@@ -285,10 +340,7 @@ export default function NasDashboard({
             <section className="nas-dashboard-grid">
                 <article className="panel nas-panel">
                     <div className="panel-heading">
-                        <div>
-                            <span className="eyebrow">Latest submissions</span>
-                            <h2>Recent bookings</h2>
-                        </div>
+                        <h2>Recent bookings</h2>
                         <div
                             className="nas-view-toggle"
                             role="group"
@@ -319,48 +371,85 @@ export default function NasDashboard({
                         </div>
                     </div>
                     {submissionView === "list" ? (
-                        <div className="nas-recent-list">
-                            {recent.length ? (
-                                recent.map((booking) => (
+                        <>
+                            <div
+                                className="nas-view-toggle nas-submission-filter"
+                                role="group"
+                                aria-label="Filter recent bookings"
+                            >
+                                {(
+                                    [
+                                        [
+                                            "today",
+                                            "Today",
+                                            todaySubmissions.length,
+                                        ],
+                                        [
+                                            "upcoming",
+                                            "Upcoming",
+                                            upcomingSubmissions.length,
+                                        ],
+                                        [
+                                            "completed",
+                                            "Completed",
+                                            allCompletedSubmissions.length,
+                                        ],
+                                    ] as const
+                                ).map(([value, label, count]) => (
                                     <button
+                                        key={value}
                                         type="button"
-                                        className="nas-recent-row"
-                                        key={booking.reference}
+                                        className={
+                                            submissionFilter === value
+                                                ? "active"
+                                                : ""
+                                        }
+                                        aria-pressed={
+                                            submissionFilter === value
+                                        }
                                         onClick={() =>
-                                            instructorView
-                                                ? setSelectedBookingReference(
-                                                      booking.reference,
-                                                  )
-                                                : navigate("/nas/bookings")
+                                            setSubmissionFilter(value)
                                         }
                                     >
-                                        <div className="nas-recent-main">
-                                            <strong>{booking.groupName}</strong>
-                                            <span>{booking.purpose}</span>
-                                        </div>
-                                        <div className="nas-recent-meta">
-                                            <span>
-                                                {formatNasDate(booking.date)} ·{" "}
-                                                {formatNasTime(
-                                                    booking.startTime,
-                                                )}
-                                            </span>
-                                            <NasStatusBadge
-                                                status={booking.status}
-                                            />
-                                        </div>
+                                        {label} <span>{count}</span>
                                     </button>
-                                ))
-                            ) : (
-                                <div className="empty-state compact-empty">
-                                    <h3>No student submissions yet</h3>
-                                    <p>
-                                        New bookings will appear here once a
-                                        student submits one.
-                                    </p>
-                                </div>
-                            )}
-                        </div>
+                                ))}
+                            </div>
+                            <div className="nas-recent-list">
+                                {daySubmissions.length ? (
+                                    <>
+                                        {otherSubmissions.length > 0 && (
+                                            <section className="nas-submission-group">
+                                                <h3>Bookings</h3>
+                                                {otherSubmissions.map(
+                                                    renderSubmission,
+                                                )}
+                                            </section>
+                                        )}
+                                        {completedSubmissions.length > 0 && (
+                                            <section className="nas-submission-group nas-completed-group">
+                                                <h3>
+                                                    Completed (
+                                                    {completedSubmissions.length}
+                                                    )
+                                                </h3>
+                                                {completedSubmissions.map(
+                                                    renderSubmission,
+                                                )}
+                                            </section>
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className="empty-state compact-empty">
+                                        <h3>No bookings for this day</h3>
+                                        <p>
+                                            Choose another day to view its
+                                            submissions.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </>
                     ) : (
                         <div className="nas-week-calendar">
                             <div className="nas-calendar-controls">

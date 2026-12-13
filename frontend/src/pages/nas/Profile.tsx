@@ -97,122 +97,106 @@ export default function NasProfile({
                     </p>
                 </div>
             </div>
-            <div className="profile-layout nas-profile-layout">
+            <div className="profile-layout">
                 <section className="panel profile-card">
-                    <div className="profile-hero">
-                        <div className="avatar large">
-                            {isInstructor ? "WI" : "NA"}
+                    <section
+                        className="profile-account-section"
+                        aria-labelledby={`${prefix}-account-title`}
+                    >
+                        <div className="profile-section-heading">
+                            <div className="profile-section-icon">
+                                <Icon name="user" size={18} />
+                            </div>
+                            <div>
+                                <h2 id={`${prefix}-account-title`}>
+                                    Account information
+                                </h2>
+                                <p>
+                                    View your staff account and workspace
+                                    details.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="profile-fields">
+                            <label htmlFor={`${prefix}-profile-username`}>
+                                Username
+                                <div className="readonly-field">
+                                    <Icon name="user" size={16} />
+                                    <input
+                                        id={`${prefix}-profile-username`}
+                                        value={currentUser?.username ?? ""}
+                                        readOnly
+                                        tabIndex={-1}
+                                    />
+                                </div>
+                            </label>
+                            <label htmlFor={`${prefix}-profile-email`}>
+                                Work email
+                                <div className="readonly-field">
+                                    <Icon name="mail" size={16} />
+                                    <input
+                                        id={`${prefix}-profile-email`}
+                                        value="Not provided"
+                                        readOnly
+                                        tabIndex={-1}
+                                    />
+                                </div>
+                            </label>
+                            <label htmlFor={`${prefix}-profile-office`}>
+                                Office
+                                <div className="readonly-field">
+                                    <Icon name="grid" size={16} />
+                                    <input
+                                        id={`${prefix}-profile-office`}
+                                        value="WIL Office"
+                                        readOnly
+                                        tabIndex={-1}
+                                    />
+                                </div>
+                            </label>
+                            <label htmlFor={`${prefix}-profile-role`}>
+                                Role
+                                <div className="readonly-field">
+                                    <Icon name="shield" size={16} />
+                                    <input
+                                        id={`${prefix}-profile-role`}
+                                        value={roleLabel}
+                                        readOnly
+                                        tabIndex={-1}
+                                    />
+                                </div>
+                            </label>
+                        </div>
+                    </section>
+                    <section
+                        className="profile-danger-zone"
+                        aria-labelledby={`${prefix}-security-title`}
+                    >
+                        <div className="profile-security-icon">
+                            <Icon name="shield" size={18} />
                         </div>
                         <div>
-                            <h2>{currentUser?.username ?? "Staff account"}</h2>
-                            <p>WIL Office · {roleLabel}</p>
-                            <span>
-                                <i />
-                                {isInstructor
-                                    ? "Instructor workspace"
-                                    : "NAS Moderator workspace"}
-                            </span>
+                            <h3 id={`${prefix}-security-title`}>
+                                Account security
+                            </h3>
+                            <p>
+                                Change your account password. This action
+                                requires your current password.
+                            </p>
                         </div>
-                    </div>
-                    <div className="profile-fields">
-                        <label htmlFor={`${prefix}-profile-username`}>
-                            Username
-                            <div className="readonly-field">
-                                <Icon name="user" size={16} />
-                                <input
-                                    id={`${prefix}-profile-username`}
-                                    value={currentUser?.username ?? ""}
-                                    readOnly
-                                    tabIndex={-1}
-                                />
-                            </div>
-                        </label>
-                        <label htmlFor={`${prefix}-profile-email`}>
-                            Work email
-                            <div className="readonly-field">
-                                <Icon name="mail" size={16} />
-                                <input
-                                    id={`${prefix}-profile-email`}
-                                    value="Not provided"
-                                    readOnly
-                                    tabIndex={-1}
-                                />
-                            </div>
-                        </label>
-                        <label htmlFor={`${prefix}-profile-office`}>
-                            Office
-                            <div className="readonly-field">
-                                <Icon name="grid" size={16} />
-                                <input
-                                    id={`${prefix}-profile-office`}
-                                    value="WIL Office"
-                                    readOnly
-                                    tabIndex={-1}
-                                />
-                            </div>
-                        </label>
-                        <label htmlFor={`${prefix}-profile-role`}>
-                            Role
-                            <div className="readonly-field">
-                                <Icon name="shield" size={16} />
-                                <input
-                                    id={`${prefix}-profile-role`}
-                                    value={roleLabel}
-                                    readOnly
-                                    tabIndex={-1}
-                                />
-                            </div>
-                        </label>
-                    </div>
+                        <button
+                            type="button"
+                            className="profile-reset-button"
+                            onClick={() => {
+                                setPasswordSuccess("");
+                                setPasswordError("");
+                                setPasswordOpen(true);
+                            }}
+                        >
+                            Reset password
+                        </button>
+                    </section>
                 </section>
-                <aside>
-                    <section className="panel security-card">
-                        <div className="large-icon">
-                            <Icon name="shield" size={21} />
-                        </div>
-                        <h2>
-                            {isInstructor
-                                ? "Instructor access"
-                                : "Moderator access"}
-                        </h2>
-                        <p>
-                            {isInstructor
-                                ? "Manage consultation sessions and view submitted booking details."
-                                : "Review bookings, validate entries, and maintain the consultation queue."}
-                        </p>
-                        <div>
-                            <span>Workspace</span>
-                            <strong>
-                                {isInstructor
-                                    ? "WIL Instructor"
-                                    : "NAS Moderator"}
-                            </strong>
-                        </div>
-                    </section>
-                    <section className="panel danger-zone-card">
-                        <div className="danger-zone-header">
-                            <Icon name="info" size={16} />
-                            <h3>Account security</h3>
-                        </div>
-                        <p className="danger-zone-desc">
-                            Change your account password. Contact the WILQ
-                            administrator for other account changes.
-                        </p>
-                        <div className="danger-zone-actions">
-                            <button
-                                type="button"
-                                className="danger-zone-btn"
-                                onClick={() => {
-                                    setPasswordSuccess("");
-                                    setPasswordError("");
-                                    setPasswordOpen(true);
-                                }}
-                            >
-                                Reset password
-                            </button>
-                        </div>
-                    </section>
-                </aside>
             </div>
             {passwordOpen && (
                 <div

@@ -49,6 +49,10 @@ export default function BookingDetails() {
         : undefined;
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const [cancelAction, setCancelAction] = useState<"cancel" | "rebook" | null>(
+        null,
+    );
+    const [isCancelling, setIsCancelling] = useState(false);
 
     if (isInitialLoading) return <PageSkeleton kind="booking-details" />;
 
@@ -103,20 +107,32 @@ export default function BookingDetails() {
     const handleCancel = async () => {
         setError("");
         setMessage("");
-        if (!window.confirm("Cancel booking " + booking.reference + "?")) {
-            return;
-        }
+        setCancelAction("cancel");
+    };
+
+    const confirmCancellation = async () => {
+        if (!cancelAction) return;
+        const action = cancelAction;
+        setIsCancelling(true);
+        setError("");
         try {
             await cancelBooking(booking.reference);
-            setMessage(
-                "Booking cancelled. Its slot is now available to other groups.",
-            );
+            setCancelAction(null);
+            if (action === "rebook") {
+                navigate("/student/slots");
+            } else {
+                setMessage(
+                    "Booking cancelled. Its slot is now available to other groups.",
+                );
+            }
         } catch (reason) {
             setError(
                 reason instanceof Error
                     ? reason.message
                     : "The booking could not be cancelled.",
             );
+        } finally {
+            setIsCancelling(false);
         }
     };
 
@@ -127,23 +143,9 @@ export default function BookingDetails() {
             !booking.carryForward &&
             booking.status === "Approved"
         ) {
-            if (
-                !window.confirm(
-                    "Cancel this moved booking and choose another slot?",
-                )
-            ) {
-                return;
-            }
-            try {
-                await cancelBooking(booking.reference);
-            } catch (reason) {
-                setError(
-                    reason instanceof Error
-                        ? reason.message
-                        : "The moved booking could not be cancelled.",
-                );
-                return;
-            }
+            setError("");
+            setCancelAction("rebook");
+            return;
         }
         navigate("/student/slots");
     };
@@ -389,6 +391,77 @@ export default function BookingDetails() {
                     </section>
                 </aside>
             </div>
+            {cancelAction && (
+                <div
+                    className="modal-backdrop"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="cancel-booking-title"
+                    onClick={() => {
+                        if (!isCancelling) setCancelAction(null);
+                    }}
+                >
+                    <section
+                        className="password-reset-modal cancellation-modal"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="modal-header">
+                            <div className="modal-title-wrap">
+                                <div className="reset-modal-icon">
+                                    <Icon name="info" size={18} />
+                                </div>
+                                <div>
+                                    <h2 id="cancel-booking-title">
+                                        Cancel booking?
+                                    </h2>
+                                    <p>{booking.reference}</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                className="modal-close-button"
+                                onClick={() => setCancelAction(null)}
+                                disabled={isCancelling}
+                                aria-label="Close dialog"
+                            >
+                                <Icon name="close" size={15} />
+                            </button>
+                        </div>
+                        <div className="modal-body">
+                            <p className="modal-description">
+                                {cancelAction === "rebook"
+                                    ? "This will cancel the moved booking so you can choose another available slot. Continue?"
+                                    : "Are you sure you want to cancel this booking? Its slot will become available to other groups."}
+                            </p>
+                            {error && (
+                                <p className="form-error" role="alert">
+                                    {error}
+                                </p>
+                            )}
+                            <div className="modal-footer">
+                                <button
+                                    type="button"
+                                    className="modal-cancel-btn"
+                                    onClick={() => setCancelAction(null)}
+                                    disabled={isCancelling}
+                                >
+                                    Keep booking
+                                </button>
+                                <button
+                                    type="button"
+                                    className="danger-button"
+                                    onClick={() => void confirmCancellation()}
+                                    disabled={isCancelling}
+                                >
+                                    {isCancelling
+                                        ? "Cancelling..."
+                                        : "Cancel booking"}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            )}
         </main>
     );
 }

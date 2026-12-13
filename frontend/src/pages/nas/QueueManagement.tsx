@@ -1,4 +1,11 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+    Fragment,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
+import { useNavigate } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import { manilaDateKey } from "../../components/slotAvailability.ts";
@@ -10,6 +17,7 @@ import {
 } from "./NasComponents.tsx";
 
 export default function QueueManagement() {
+    const navigate = useNavigate();
     const { bookings, swapBookingSlots, isInitialLoading } = useNasData();
     const [reviewReference, setReviewReference] = useState<string | null>(null);
     const [movingReference, setMovingReference] = useState<string | null>(null);
@@ -365,6 +373,11 @@ export default function QueueManagement() {
                 <BookingReviewModal
                     booking={reviewBooking}
                     onClose={() => setReviewReference(null)}
+                    onReviewed={(status) =>
+                        navigate(
+                            `/nas/bookings?highlight=${encodeURIComponent(reviewBooking.reference)}&reviewed=${status}`,
+                        )
+                    }
                 />
             )}
         </main>

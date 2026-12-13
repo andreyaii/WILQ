@@ -392,8 +392,7 @@ export default function Slots() {
                         <Icon name="info" size={17} />
                         <span>
                             Your group already has an active booking (
-                            {activeBooking.reference}). Review it before making
-                            another booking.{" "}
+                            {activeBooking.reference}).{" "}
                             <button
                                 className="text-button"
                                 type="button"

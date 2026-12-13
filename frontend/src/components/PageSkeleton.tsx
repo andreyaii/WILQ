@@ -432,13 +432,13 @@ export default function PageSkeleton({ kind }: { kind: SkeletonKind }) {
             content = (
                 <>
                     <PageHeader />
-                    <section className="panel nas-bulk-panel skeleton-bulk-actions">
-                        <Block className="skeleton-button" />
-                    </section>
                     <section className="panel booking-list-panel">
                         <div className="skeleton-table-toolbar">
                             <Block className="skeleton-toggle" />
-                            <Block className="skeleton-input" />
+                            <div className="skeleton-toolbar-actions">
+                                <Block className="skeleton-input" />
+                                <Block className="skeleton-button" />
+                            </div>
                         </div>
                         <BookingTable columns={8} rows={8} />
                     </section>
