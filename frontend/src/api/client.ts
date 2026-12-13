@@ -11,8 +11,10 @@ export const tokenStore = {
     },
 };
 
-class ApiError extends Error {
+export class ApiError extends Error {
     status: number;
+    code?: string;
+    fieldErrors?: Record<string, unknown>;
 
     constructor(status: number, message: string) {
         super(message);
@@ -25,6 +27,7 @@ type RequestOptions = {
     method?: "GET" | "POST" | "PUT" | "DELETE";
     body?: unknown;
     auth?: boolean;
+    responseType?: "json" | "void";
 };
 
 type ApiOptions = Pick<RequestOptions, "auth">;
@@ -81,6 +84,15 @@ async function toApiError(response: Response): Promise<ApiError> {
             if (typeof detail === "string" && detail) {
                 message = detail;
             }
+            const error = new ApiError(response.status, message);
+            if (typeof record.code === "string") error.code = record.code;
+            if (record.fieldErrors && typeof record.fieldErrors === "object") {
+                error.fieldErrors = record.fieldErrors as Record<
+                    string,
+                    unknown
+                >;
+            }
+            return error;
         }
     } catch {
         // Use the fallback message for non-JSON responses.
@@ -168,7 +180,7 @@ async function request<T>(
         throw await toApiError(response);
     }
 
-    if (response.status === 204) {
+    if (response.status === 204 || options.responseType === "void") {
         return undefined as T;
     }
 
@@ -196,7 +208,10 @@ export const api = {
             body,
         }),
 
-    delete: <T>(endpoint: string, options: ApiOptions = {}) =>
+    delete: <T>(
+        endpoint: string,
+        options: ApiOptions & Pick<RequestOptions, "responseType"> = {},
+    ) =>
         request<T>(endpoint, {
             ...options,
             method: "DELETE",

@@ -51,4 +51,4 @@ export const addStudentGroupMember = (student: StudentDetails) =>
     api.post<ApiGroupMember>("/student/members", student);
 
 export const removeStudentGroupMember = (memberId: number) =>
-    api.delete<void>(`/student/members/${memberId}`);
+    api.delete<void>(`/student/members/${memberId}`, { responseType: "void" });

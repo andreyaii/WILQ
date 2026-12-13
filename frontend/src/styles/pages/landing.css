@@ -261,14 +261,6 @@
         width: 100%;
         margin-left: 0;
     }
-    .topbar {
-        padding: 0 22px;
-        flex-shrink: 0;
-    }
-    .top-context {
-        margin-right: auto;
-        margin-left: 14px;
-    }
     .content {
         padding: 28px 23px 40px;
     }
@@ -297,7 +289,6 @@
     }
 }
 @media (max-width: 600px) {
-    .top-context,
     .top-profile > div,
     .top-profile > svg,
     .top-divider {

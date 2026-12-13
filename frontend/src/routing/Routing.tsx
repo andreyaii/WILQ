@@ -3,11 +3,9 @@ import { Route, Routes, useLocation, useNavigate } from "react-router";
 import {
     type Route as AppRoute,
     InstructorSidebar,
-    InstructorTopbar,
     NasSidebar,
-    NasTopbar,
     StudentSidebar,
-    StudentTopbar,
+    WorkspaceTopbar,
 } from "../components/Navbar";
 import PageSkeleton from "../components/PageSkeleton";
 
@@ -73,7 +71,8 @@ export default function Routing() {
                         />
 
                         <div className="student-main">
-                            <InstructorTopbar
+                            <WorkspaceTopbar
+                                showNotifications={false}
                                 onOpen={() => setMobileOpen(true)}
                             />
 
@@ -120,7 +119,7 @@ export default function Routing() {
                         />
 
                         <div className="student-main">
-                            <NasTopbar onOpen={() => setMobileOpen(true)} />
+                            <WorkspaceTopbar onOpen={() => setMobileOpen(true)} />
 
                             <div className="student-content">
                                 <Routes>
@@ -163,9 +162,8 @@ export default function Routing() {
                     />
 
                     <div className="student-main">
-                        <StudentTopbar
+                        <WorkspaceTopbar
                             onOpen={() => setMobileOpen(true)}
-                            navigate={handleNavigate}
                         />
 
                         <div className="student-content">

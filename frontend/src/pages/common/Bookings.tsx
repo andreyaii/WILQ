@@ -107,11 +107,11 @@ export default function Bookings() {
                     </p>
                 </div>
                 <button
-                    className="primary-button"
+                    className="primary-button book-consultation"
                     type="button"
                     onClick={() => navigate("/student/slots")}
                 >
-                    <Icon name="calendar" size={17} />
+                    <Icon name="calendar" size={18} />
                     Book a consultation
                 </button>
             </div>

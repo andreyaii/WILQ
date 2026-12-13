@@ -117,6 +117,8 @@ export type StudentProfile = {
 };
 
 type WorkspaceState = {
+    // Unlike loadedUserId, this identifies the last successful response.
+    workspaceUserId: string | null;
     slots: ConsultationSlot[];
     bookings: Booking[];
     profile: StudentProfile;
@@ -194,6 +196,7 @@ const EMPTY_PROFILE: StudentProfile = {
 };
 
 const EMPTY_STATE: WorkspaceState = {
+    workspaceUserId: null,
     slots: [],
     bookings: [],
     profile: EMPTY_PROFILE,
@@ -487,6 +490,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             );
             if (requestId === requestVersion.current) {
                 setState({
+                    workspaceUserId: currentUser.id,
                     slots: [...slotsById.values()],
                     bookings,
                     profile: apiProfile,

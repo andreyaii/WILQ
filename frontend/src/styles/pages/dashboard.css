@@ -286,3 +286,422 @@
     color: #98a2b3;
     font-size: 9px;
 }
+
+/* Student group dashboard */
+/* The provider renders an extra alert above the viewport on failure.
+   This route supplies its own accessible error and retry inside the workspace. */
+#root:has(.student-dashboard) > .form-error {
+    display: none;
+}
+.student-layout:has(.student-dashboard) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: clip;
+}
+.student-main:has(.student-dashboard) {
+    height: 100%;
+    min-width: 0;
+}
+.student-main:has(.student-dashboard) > .topbar {
+    flex: none;
+}
+.student-content:has(.student-dashboard) {
+    min-width: 0;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+}
+.student-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    color: var(--ink);
+    font: 400 var(--type-body) / var(--leading-body) var(--font-sans);
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+}
+.student-dashboard :is(h1, h2, h3) {
+    letter-spacing: 0.02em;
+    line-height: var(--leading-tight);
+    font-weight: 700;
+}
+.student-dashboard h1 {
+    font-size: clamp(1.5rem, 2vw, 1.875rem);
+    margin-top: 4px;
+}
+.student-dashboard h2 {
+    font-size: var(--type-section);
+}
+.student-dashboard h3 {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    margin: 18px 0 10px;
+    color: var(--ink);
+}
+.student-dashboard .panel {
+    min-width: 0;
+    padding: 20px 22px;
+    box-shadow: var(--shadow-subtle);
+}
+.student-dashboard :is(.sd-header, .sd-line) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+}
+.student-dashboard .sd-header {
+    margin-bottom: 4px;
+    flex-wrap: nowrap;
+}
+.student-dashboard .sd-header time,
+.student-dashboard .sd-note,
+.student-dashboard .sd-label,
+.student-dashboard .sd-submitted {
+    font-size: 0.8125rem;
+    color: var(--muted);
+}
+.student-dashboard .sd-link {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    color: var(--navy);
+    font-weight: 600;
+    font-size: 0.8125rem;
+    text-underline-offset: 4px;
+    border-radius: 4px;
+}
+.student-dashboard .sd-tertiary {
+    color: var(--muted);
+    font-weight: 500;
+}
+.student-dashboard .sd-tertiary svg {
+    flex-shrink: 0;
+    stroke-width: 1.6;
+}
+.student-dashboard .sd-tertiary:hover {
+    color: var(--ink);
+}
+.student-dashboard .sd-link:is(:hover, :focus-visible) {
+    text-decoration: underline;
+}
+.student-dashboard :is(a, button):focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 3px;
+}
+.student-dashboard .sd-reminder {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 12px 16px;
+    background: #fffbef;
+    border: 1px solid #eee2bf;
+    border-radius: 12px;
+    color: var(--secondary);
+    font-size: 0.8125rem;
+}
+.student-dashboard .sd-reminder h2 {
+    margin-bottom: 2px;
+    color: var(--ink);
+    font-size: 0.9375rem;
+}
+.student-dashboard .sd-symbol {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--secondary);
+    background: var(--blue-soft);
+}
+.student-dashboard .sd-next {
+    display: flex;
+    flex-direction: column;
+}
+.student-dashboard .sd-empty {
+    margin: auto 0;
+    padding: 12px 0 4px;
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+}
+.student-dashboard .sd-empty h3 {
+    margin: 6px 0 0;
+    font-size: 1rem;
+}
+.student-dashboard .sd-empty p,
+.student-dashboard .sd-empty > svg {
+    color: var(--muted);
+}
+.student-dashboard .sd-history .sd-empty {
+    padding: 4px 0 6px;
+}
+.student-dashboard .sd-history .sd-empty h3 {
+    font-size: var(--type-body);
+    margin-top: 3px;
+}
+.student-dashboard .sd-purpose {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+.student-dashboard .sd-schedule {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    align-items: center;
+    gap: 14px 24px;
+    margin-top: 6px;
+}
+.student-dashboard .sd-fact {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+}
+.student-dashboard .sd-fact svg {
+    grid-row: span 2;
+}
+.student-dashboard .sd-when {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+.student-dashboard .sd-when p {
+    display: grid;
+    gap: 2px;
+}
+.student-dashboard .sd-when p strong {
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+.student-dashboard .sd-date {
+    display: grid;
+    justify-items: center;
+    min-width: 60px;
+    padding: 6px 8px;
+    color: var(--navy);
+    background: var(--blue-soft);
+    border-radius: 10px;
+    font-size: var(--type-small);
+    font-weight: 600;
+}
+.student-dashboard .sd-date strong {
+    font-size: 1.5rem;
+    line-height: var(--leading-tight);
+}
+.student-dashboard .sd-note,
+.student-dashboard .sd-queue {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-block: 3px;
+}
+.student-dashboard .sd-fact svg,
+.student-dashboard .sd-note svg {
+    color: var(--secondary);
+    flex-shrink: 0;
+}
+.student-dashboard .sd-queue {
+    margin: 12px 0 0;
+    gap: 6px 24px;
+    color: var(--muted);
+}
+.student-dashboard .sd-queue strong {
+    color: var(--ink);
+    margin-left: 4px;
+}
+.student-dashboard .sd-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: auto;
+    padding-top: 8px;
+}
+.student-dashboard .sd-footer:has(.sd-link + .sd-link),
+.student-dashboard .sd-footer:has(.sd-note) {
+    margin-top: 14px;
+    border-top: 1px solid #ece9e6;
+}
+.student-dashboard .sd-footer .sd-link:last-child {
+    margin-left: auto;
+}
+.student-dashboard .sd-history .sd-line {
+    margin-bottom: 10px;
+}
+.student-dashboard .sd-history li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 130px auto;
+    gap: 6px 18px;
+    align-items: center;
+    border-top: 1px solid #ece9e6;
+    padding-block: 12px;
+}
+.student-dashboard .sd-history li:last-child {
+    padding-bottom: 0;
+}
+.student-dashboard .sd-history strong {
+    font-weight: 600;
+}
+.student-dashboard .sd-record {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+}
+.student-dashboard .sd-record > svg {
+    margin-top: 3px;
+    color: var(--muted);
+}
+.student-dashboard .sd-submitted {
+    display: block;
+}
+.student-dashboard .status {
+    font-size: var(--type-small);
+    line-height: 1.5;
+    padding: 4px 10px;
+}
+.student-dashboard .status.status-approved {
+    color: #116345;
+}
+.student-dashboard .status:is(.status-pending, .status-paused) {
+    color: #864408;
+    background: var(--amber-soft);
+}
+.student-dashboard .status:is(.status-rejected, .status-no-show),
+.student-dashboard .sd-error h1 {
+    color: #a34450;
+}
+.student-dashboard .status-in-progress {
+    color: var(--navy);
+    background: var(--mustard-soft);
+}
+.student-dashboard .sd-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-inline-start: auto;
+    flex-shrink: 0;
+}
+.student-dashboard .sd-refresh {
+    display: inline-grid;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none;
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 12px;
+    background: var(--surface);
+    color: var(--navy);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+/* Reserve the full busy width and split spare space around the visible pair. */
+@container (width > 760px) {
+    .student-dashboard .sd-refresh {
+        grid-template-columns: 1fr auto auto 1fr;
+    }
+    .student-dashboard .sd-refresh svg {
+        grid-area: 1 / 2;
+        margin-inline-end: 8px;
+    }
+    .student-dashboard .sd-refresh span {
+        grid-area: 1 / 3;
+    }
+    .student-dashboard .sd-refresh::before {
+        content: "Refreshing…";
+        grid-area: 1 / 1 / 2 / -1;
+        padding-inline-start: calc(17px + 8px);
+        visibility: hidden;
+    }
+}
+.student-dashboard .sd-refresh[aria-disabled="false"]:hover {
+    background: var(--blue-soft);
+}
+.student-dashboard .sd-refresh:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+.student-dashboard .sd-refresh:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+@media (forced-colors: active) {
+    .student-dashboard .sd-refresh:focus-visible {
+        outline-color: Highlight;
+    }
+}
+.student-dashboard .sd-refresh[aria-disabled="true"] {
+    cursor: wait;
+    color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .student-dashboard .sd-refresh[aria-busy="true"] svg {
+        animation: sd-refresh-spin 1s linear infinite;
+    }
+}
+@keyframes sd-refresh-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+.student-dashboard .form-error {
+    margin: 0;
+    font-size: 0.8125rem;
+}
+.student-dashboard .sd-loading {
+    display: grid;
+    gap: 18px;
+}
+.student-dashboard .sd-loading .skeleton-block {
+    min-height: 13rem;
+}
+.student-dashboard .sd-loading > .skeleton-block:first-of-type {
+    width: min(75%, 300px);
+    min-height: 3.5rem;
+}
+@container (max-width: 760px) {
+    .student-dashboard .sd-refresh {
+        grid-template-columns: auto;
+        padding: 0;
+    }
+    .student-dashboard .sd-refresh span {
+        display: none;
+    }
+    .student-dashboard .sd-reminder {
+        grid-template-columns: auto 1fr;
+        align-items: start;
+    }
+    .student-dashboard .sd-reminder .sd-link {
+        grid-column: 2;
+        justify-self: start;
+    }
+}
+@container (max-width: 490px) {
+    .student-dashboard .sd-actions {
+        margin: 0;
+        flex-wrap: wrap;
+    }
+    .student-dashboard .sd-header {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .student-dashboard .panel {
+        padding: 16px;
+    }
+    .student-dashboard .sd-history li {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: start;
+    }
+    .student-dashboard .sd-history .status {
+        grid-area: auto;
+        justify-self: start;
+    }
+}

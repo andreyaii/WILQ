@@ -293,7 +293,7 @@ function NotificationMenu() {
     );
 }
 
-const navItems: { label: string; path: Route; icon: IconName }[] = [
+const studentNavItems: { label: string; path: Route; icon: IconName }[] = [
     { label: "Dashboard", path: "/student/dashboard", icon: "grid" },
     { label: "Available Slots", path: "/student/slots", icon: "calendar" },
     { label: "My Bookings", path: "/student/bookings", icon: "file" },
@@ -337,7 +337,7 @@ export function StudentSidebar({
                 <SidebarBrand onClose={onClose} />
                 <nav aria-label="Student navigation">
                     <span className="nav-label">Workspace</span>
-                    {navItems.map((item) => (
+                    {studentNavItems.map((item) => (
                         <button
                             key={item.path}
                             type="button"
@@ -488,27 +488,15 @@ export function NasSidebar({
     );
 }
 
-export function NasTopbar({ onOpen }: { onOpen: () => void }) {
-    return (
-        <header className="topbar">
-            <button
-                className="icon-button menu-button"
-                type="button"
-                onClick={onOpen}
-                aria-label="Open menu"
-            >
-                <Icon name="menu" />
-            </button>
-            <div className="top-context">
-                <span>NAS Moderator Workspace</span>
-                <strong>Booking review and queue management</strong>
-            </div>
-            <div className="top-actions">
-                <NotificationMenu />
-            </div>
-        </header>
-    );
-}
+const instructorNavItems: { label: string; path: Route; icon: IconName }[] = [
+    { label: "Dashboard", path: "/instructor/dashboard", icon: "grid" },
+    {
+        label: "Session Management",
+        path: "/instructor/session-management",
+        icon: "calendar",
+    },
+    { label: "Profile", path: "/instructor/profile", icon: "user" },
+];
 
 export function InstructorSidebar({
     route,
@@ -522,15 +510,6 @@ export function InstructorSidebar({
         navigate,
         onClose,
     );
-    const navItems: { label: string; path: Route; icon: IconName }[] = [
-        { label: "Dashboard", path: "/instructor/dashboard", icon: "grid" },
-        {
-            label: "Session Management",
-            path: "/instructor/session-management",
-            icon: "calendar",
-        },
-        { label: "Profile", path: "/instructor/profile", icon: "user" },
-    ];
     const goTo = (path: Route) => {
         navigate(path);
         onClose();
@@ -550,7 +529,7 @@ export function InstructorSidebar({
                 <SidebarBrand onClose={onClose} />
                 <nav aria-label="Instructor navigation">
                     <span className="nav-label">Workspace</span>
-                    {navItems.map((item) => {
+                    {instructorNavItems.map((item) => {
                         const active = route === item.path;
                         return (
                             <button
@@ -601,31 +580,12 @@ export function InstructorSidebar({
     );
 }
 
-export function InstructorTopbar({ onOpen }: { onOpen: () => void }) {
-    return (
-        <header className="topbar">
-            <button
-                className="icon-button menu-button"
-                type="button"
-                onClick={onOpen}
-                aria-label="Open menu"
-            >
-                <Icon name="menu" />
-            </button>
-            <div className="top-context">
-                <span>Instructor Workspace</span>
-                <strong>Consultation session management</strong>
-            </div>
-        </header>
-    );
-}
-
-export function StudentTopbar({
+export function WorkspaceTopbar({
     onOpen,
-    navigate: _navigate,
+    showNotifications = true,
 }: {
     onOpen: () => void;
-    navigate: (route: Route) => void;
+    showNotifications?: boolean;
 }) {
     return (
         <header className="topbar">
@@ -637,13 +597,11 @@ export function StudentTopbar({
             >
                 <Icon name="menu" />
             </button>
-            <div className="top-context">
-                <span>Student Group Workspace</span>
-                <strong>Consultation booking and queue</strong>
-            </div>
-            <div className="top-actions">
-                <NotificationMenu />
-            </div>
+            {showNotifications && (
+                <div className="top-actions">
+                    <NotificationMenu />
+                </div>
+            )}
         </header>
     );
 }

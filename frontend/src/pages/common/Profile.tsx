@@ -1,290 +1,1050 @@
-import { type SubmitEvent, useEffect, useState } from "react";
+import {
+    type ReactNode,
+    type SubmitEvent,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+} from "react";
 import { Navigate, useNavigate } from "react-router";
-import type { StudentDetails } from "../../api/studentGroup.ts";
-import { Icon } from "../../components/Icon.tsx";
-import PageSkeleton from "../../components/PageSkeleton.tsx";
-import { useAuth } from "../../context/AuthContext.tsx";
+import { ApiError } from "../../api/client";
+import type { StudentDetails } from "../../api/studentGroup";
+import { Icon } from "../../components/Icon";
+import PageSkeleton from "../../components/PageSkeleton";
+import { useAuth } from "../../context/AuthContext";
 import {
     type StudentProfile,
     useStudentData,
-} from "../../context/StudentDataContext.tsx";
+} from "../../context/StudentDataContext";
 
-type EditableStudentProfileField =
-    | "groupName"
-    | "program"
-    | "section"
-    | "email";
-
-const EMPTY_STUDENT_DETAILS: StudentDetails = {
+const emptyStudent: StudentDetails = {
     studentNumber: "",
     firstName: "",
     lastName: "",
     email: "",
 };
+const memberLimit = 5;
+const disclaimer =
+    "Student information is self-reported and not verified against official school records.";
 
-const memberCellClassName = (value: string) =>
-    value.trim() ? undefined : "profile-member-empty-cell";
+function cleanStudent(student: StudentDetails): StudentDetails {
+    return {
+        firstName: student.firstName.trim(),
+        lastName: student.lastName.trim(),
+        studentNumber: student.studentNumber.trim(),
+        email: student.email.trim(),
+    };
+}
 
-export default function Profile() {
-    const navigate = useNavigate();
-    const { currentUser, isInitializing, logout } = useAuth();
-    const {
-        profile,
-        updateProfile,
-        addGroupMember,
-        removeGroupMember,
-        resetPassword,
-        isInitialLoading,
-    } = useStudentData();
-    const [draft, setDraft] = useState<StudentProfile>(profile);
-    const [saved, setSaved] = useState(false);
-    const [error, setError] = useState("");
-    const [isSavingProfile, setIsSavingProfile] = useState(false);
-    const [isAddingMember, setIsAddingMember] = useState(false);
-    const [isSubmittingMember, setIsSubmittingMember] = useState(false);
-    const [removingMemberId, setRemovingMemberId] = useState<string | null>(
-        null,
-    );
-    const [membersExpanded, setMembersExpanded] = useState(false);
-    const [memberDraft, setMemberDraft] = useState<StudentDetails>(
-        EMPTY_STUDENT_DETAILS,
-    );
-    const [memberError, setMemberError] = useState("");
+function fullName(student: StudentDetails) {
+    return [student.firstName, student.lastName]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+}
 
-    // Password reset modal state
-    const [isResetModalOpen, setIsResetModalOpen] = useState(false);
-    const [currentPassword, setCurrentPassword] = useState("");
-    const [newPassword, setNewPassword] = useState("");
-    const [confirmNewPassword, setConfirmNewPassword] = useState("");
-    const [showPasswords, setShowPasswords] = useState(false);
-    const [resetError, setResetError] = useState("");
-    const [resetSuccess, setResetSuccess] = useState("");
-    const [isResettingPassword, setIsResettingPassword] = useState(false);
-    const [isProfileDirty, setIsProfileDirty] = useState(false);
+function incomplete(student: StudentDetails) {
+    return Object.values(cleanStudent(student)).some((value) => !value);
+}
 
+function useUnsavedChanges(dirty: boolean) {
     useEffect(() => {
-        if (!isProfileDirty) {
-            setDraft(profile);
-        }
-    }, [profile, isProfileDirty]);
-
-    // Close modal on Escape key
-    useEffect(() => {
-        if (!isResetModalOpen) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
-                setIsResetModalOpen(false);
+        if (!dirty) return;
+        const confirmLeave = () =>
+            window.confirm(
+                "Leave Group profile and discard your unsaved changes?",
+            );
+        const unload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = true;
+        };
+        // The workspace uses BrowserRouter with button-based sidebar navigation.
+        const onClick = (event: MouseEvent) => {
+            if (!(event.target instanceof Element)) return;
+            const link = event.target.closest(
+                '.sidebar .nav-item:not([aria-current]), .sidebar [aria-label="Log out"], a[href]',
+            );
+            if (link && !confirmLeave()) {
+                event.preventDefault();
+                event.stopPropagation();
             }
         };
-        window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [isResetModalOpen]);
-
-    const update = (field: EditableStudentProfileField, value: string) => {
-        setDraft((current) => ({ ...current, [field]: value }));
-        setIsProfileDirty(true);
-        setSaved(false);
-        setError("");
-    };
-
-    const updateLeader = (field: keyof StudentDetails, value: string) => {
-        setDraft((current) => ({
-            ...current,
-            leader: { ...current.leader, [field]: value },
-        }));
-        setIsProfileDirty(true);
-        setSaved(false);
-        setError("");
-    };
-
-    const removeMember = async (memberId: string) => {
-        const member = profile.members.find((item) => item.id === memberId);
-        if (!member) return;
-        if (!window.confirm(`Remove ${member.fullName} from the group?`))
-            return;
-
-        setRemovingMemberId(memberId);
-        try {
-            await removeGroupMember(memberId);
-            setMemberError("");
-        } catch (reason) {
-            setMemberError(
-                reason instanceof Error
-                    ? reason.message
-                    : "The member could not be removed.",
-            );
-        } finally {
-            setRemovingMemberId(null);
-        }
-    };
-
-    const addMember = async (event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const newMember: StudentDetails = {
-            studentNumber: memberDraft.studentNumber.trim(),
-            firstName: memberDraft.firstName.trim(),
-            lastName: memberDraft.lastName.trim(),
-            email: memberDraft.email.trim(),
-        };
-        const members = profile.members ?? [];
-
-        if (members.length >= 4) {
-            setMemberError(
-                "The group can have up to five people, including the group leader.",
-            );
-            return;
-        }
-        if (
-            !newMember.studentNumber ||
-            !newMember.firstName ||
-            !newMember.lastName ||
-            !newMember.email
-        ) {
-            setMemberError("Complete all student details.");
-            return;
-        }
-        if (
-            profile.leader.studentNumber.toLowerCase() ===
-                newMember.studentNumber.toLowerCase() ||
-            members.some(
-                (member) =>
-                    member.studentNumber.toLowerCase() ===
-                    newMember.studentNumber.toLowerCase(),
+        const onTraverse = (event: NavigateEvent) => {
+            if (
+                event.navigationType === "traverse" &&
+                event.destination.sameDocument &&
+                event.cancelable &&
+                !confirmLeave()
             )
+                event.preventDefault();
+        };
+        window.addEventListener("beforeunload", unload);
+        document.addEventListener("click", onClick, true);
+        window.navigation?.addEventListener("navigate", onTraverse);
+        return () => {
+            window.removeEventListener("beforeunload", unload);
+            document.removeEventListener("click", onClick, true);
+            window.navigation?.removeEventListener("navigate", onTraverse);
+        };
+    }, [dirty]);
+}
+
+function ProfileDialog({
+    title,
+    children,
+    busy,
+    onCancel,
+}: {
+    title: string;
+    children: ReactNode;
+    busy: boolean;
+    onCancel: () => void;
+}) {
+    const ref = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        const dialog = ref.current;
+        if (!dialog) return;
+        const trigger = document.activeElement;
+        dialog.showModal();
+        dialog.querySelector("input")?.focus();
+        return () => {
+            dialog.close();
+            if (trigger instanceof HTMLElement && trigger.isConnected)
+                trigger.focus();
+        };
+    }, []);
+    return (
+        <dialog
+            className="gp-dialog"
+            ref={ref}
+            aria-labelledby="gp-dialog-title"
+            onCancel={(event) => {
+                event.preventDefault();
+                if (!busy) onCancel();
+            }}
+        >
+            <h2 id="gp-dialog-title">{title}</h2>
+            {children}
+        </dialog>
+    );
+}
+
+function Feedback({
+    message,
+    error = false,
+}: {
+    message: string;
+    error?: boolean;
+}) {
+    return (
+        <div
+            className={error ? "gp-error" : "gp-success"}
+            role={error ? "alert" : "status"}
+        >
+            {message && (
+                <>
+                    <Icon name={error ? "info" : "check"} size={16} />
+                    {message}
+                </>
+            )}
+        </div>
+    );
+}
+
+function useFeedback() {
+    const [message, setMessage] = useState("");
+    useEffect(() => {
+        if (!message) return;
+        const timer = window.setTimeout(() => setMessage(""), 4500);
+        return () => window.clearTimeout(timer);
+    }, [message]);
+    return [message, setMessage] as const;
+}
+
+const prompts = {
+    groupName: "Enter group name",
+    program: "Select your program",
+    section: "Enter section",
+    contact: "Enter group contact email",
+    firstName: "Enter first name",
+    lastName: "Enter last name",
+    studentNumber: "Enter student number",
+    email: "Enter email address",
+};
+type FieldKey = keyof typeof prompts;
+type Issues = Partial<Record<FieldKey, string>>;
+
+function useValidation() {
+    const [issues, setIssues] = useState<Issues>({});
+    function report(form: HTMLFormElement, next: Issues) {
+        setIssues(next);
+        const first = Object.keys(next)[0];
+        if (first)
+            requestAnimationFrame(() =>
+                form
+                    .querySelector<HTMLInputElement>('[name="' + first + '"]')
+                    ?.focus(),
+            );
+        return Boolean(first);
+    }
+    function validate(form: HTMLFormElement, extra: Issues = {}) {
+        const next: Issues = {};
+        for (const input of form.querySelectorAll<
+            HTMLInputElement | HTMLSelectElement
+        >("input, select")) {
+            const name = input.name as FieldKey;
+            if (
+                !Object.hasOwn(prompts, name) ||
+                (input instanceof HTMLInputElement && input.readOnly)
+            )
+                continue;
+            if (input.required && !input.value.trim())
+                next[name] = prompts[name] + ".";
+            else if (input.validity.typeMismatch)
+                next[name] = "Enter a valid email address.";
+            else if (extra[name]) next[name] = extra[name];
+        }
+        return report(form, next);
+    }
+    function clear(name: FieldKey) {
+        setIssues((previous) => ({ ...previous, [name]: undefined }));
+    }
+    function reportConflict(form: HTMLFormElement, reason: unknown) {
+        if (!(reason instanceof Error)) return false;
+        if (
+            reason instanceof ApiError &&
+            reason.status === 409 &&
+            reason.code === "LEADER_IDENTITY_CONFLICT"
         ) {
-            setMemberError(
-                "A group member with that student number already exists.",
-            );
-            return;
+            const next: Issues = {};
+            for (const key of ["studentNumber", "email"] as const) {
+                const issue = reason.fieldErrors?.[key];
+                if (typeof issue === "string" && issue) next[key] = issue;
+            }
+            return report(form, next);
         }
+        if (reason.message === "Email already belongs to another student")
+            return report(form, {
+                email: "Another student uses this email address.",
+            });
+        if (reason.message === "Student already belongs to a group")
+            return report(form, {
+                studentNumber: "This student already belongs to a group.",
+            });
+        return false;
+    }
+    return { issues, validate, clear, reportConflict };
+}
+type Validation = ReturnType<typeof useValidation>;
 
-        setIsSubmittingMember(true);
-        try {
-            await addGroupMember(newMember);
-            setMemberDraft(EMPTY_STUDENT_DETAILS);
-            setMemberError("");
-            setIsAddingMember(false);
-            setMembersExpanded(true);
-            setSaved(false);
-        } catch (reason) {
-            setMemberError(
-                reason instanceof Error
-                    ? reason.message
-                    : "The member could not be added.",
-            );
-        } finally {
-            setIsSubmittingMember(false);
-        }
-    };
+function ProfileField({
+    name,
+    label,
+    validation,
+    ...props
+}: {
+    name: FieldKey;
+    label: string;
+    validation: Validation;
+} & React.InputHTMLAttributes<HTMLInputElement>) {
+    const error = validation.issues[name];
+    const id = useId();
+    return (
+        <div className="gp-field">
+            <label htmlFor={id}>{label}</label>
+            <div className="gp-input">
+                <input
+                    {...props}
+                    name={name}
+                    id={id}
+                    placeholder={props.readOnly ? undefined : prompts[name]}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={
+                        error ? id + "-error" : props["aria-describedby"]
+                    }
+                    onChange={(event) => {
+                        validation.clear(name);
+                        props.onChange?.(event);
+                    }}
+                />
+                {props.readOnly && <Icon name="lock" size={15} />}
+            </div>
+            {error && (
+                <small id={id + "-error"} className="gp-error" role="alert">
+                    <Icon name="info" size={16} />
+                    {error}
+                </small>
+            )}
+        </div>
+    );
+}
 
+function StudentFields({
+    student,
+    onChange,
+    locked = false,
+    member = false,
+    validation,
+}: {
+    student: StudentDetails;
+    onChange: (next: StudentDetails) => void;
+    locked?: boolean;
+    member?: boolean;
+    validation: Validation;
+}) {
+    function field(key: keyof StudentDetails, label: string, limit: number) {
+        const readOnly = locked && key === "studentNumber";
+        return (
+            <>
+                <ProfileField
+                    label={label}
+                    validation={validation}
+                    name={key}
+                    value={student[key]}
+                    type={key === "email" ? "email" : "text"}
+                    required
+                    maxLength={limit}
+                    readOnly={readOnly}
+                    aria-describedby={readOnly ? "gp-locked" : undefined}
+                    onChange={(event) =>
+                        onChange({ ...student, [key]: event.target.value })
+                    }
+                />
+                {readOnly && (
+                    <small className="sr-only" id="gp-locked">
+                        The saved student number cannot be changed.
+                    </small>
+                )}
+            </>
+        );
+    }
+    const number = field("studentNumber", "Student number", 50);
+    return (
+        <>
+            {member && number}
+            <div className="gp-row">
+                {field("firstName", "First name", 100)}
+                {field("lastName", "Last name", 100)}
+            </div>
+            {!member && number}
+            {field(
+                "email",
+                member ? "Email address" : "Leader email address",
+                255,
+            )}
+        </>
+    );
+}
+
+function AddMember({
+    onClose,
+    onAdded,
+    profileDirty,
+}: {
+    onClose: () => void;
+    onAdded: () => void;
+    profileDirty: boolean;
+}) {
+    const { profile, addGroupMember } = useStudentData();
+    const [draft, setDraft] = useState(emptyStudent);
+    const validation = useValidation();
+    const dirty = Object.values(draft).some(Boolean);
+    useUnsavedChanges(dirty && !profileDirty);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
     const submit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const groupName = draft.groupName.trim();
-        const groupCode = draft.groupCode.trim();
-        const program = draft.program.trim();
-        const section = draft.section.trim();
-        const leader = {
-            studentNumber: draft.leader.studentNumber.trim(),
-            firstName: draft.leader.firstName.trim(),
-            lastName: draft.leader.lastName.trim(),
-            email: draft.leader.email.trim(),
-        };
-        if (!groupName || !program || !section) {
-            setError("Group name, program, and section are required.");
-            return;
-        }
+        if (busy) return;
+        const student = cleanStudent(draft);
+        const form = event.currentTarget;
+        const issues: Issues = {};
+        if (profile.members.length >= memberLimit - 1)
+            return setError("All four additional member places are taken.");
+        const people = [profile.leader, ...profile.members];
         if (
-            !leader.studentNumber ||
-            !leader.firstName ||
-            !leader.lastName ||
-            !leader.email
-        ) {
-            setError("Complete all group leader details before saving.");
-            return;
-        }
-        setIsSavingProfile(true);
+            people.some(
+                (person) =>
+                    person.studentNumber.toUpperCase() ===
+                    student.studentNumber.toUpperCase(),
+            )
+        )
+            issues.studentNumber =
+                "This student number is already in your group.";
+        if (
+            people.some(
+                (person) =>
+                    person.email.toLowerCase() === student.email.toLowerCase(),
+            )
+        )
+            issues.email = "This email address is already in your group.";
+        if (validation.validate(form, issues)) return;
+        setBusy(true);
+        setError("");
         try {
-            await updateProfile({
-                ...draft,
-                groupName,
-                groupCode,
-                program,
-                section,
-                leader,
-                representative: `${leader.firstName} ${leader.lastName}`,
-            });
-            setSaved(true);
-            setError("");
-            setIsProfileDirty(false);
+            await addGroupMember(student);
+            onAdded();
         } catch (reason) {
-            setSaved(false);
+            setBusy(false);
+            if (validation.reportConflict(form, reason)) return;
             setError(
                 reason instanceof Error
                     ? reason.message
-                    : "Profile changes could not be saved.",
+                    : "Could not add this member. Please try again.",
             );
-        } finally {
-            setIsSavingProfile(false);
         }
     };
+    const cancel = () => {
+        if (!dirty || window.confirm("Discard the new member’s details?"))
+            onClose();
+    };
+    return (
+        <ProfileDialog title="Add member" onCancel={cancel} busy={busy}>
+            <form noValidate onSubmit={submit} aria-busy={busy}>
+                <fieldset disabled={busy}>
+                    <StudentFields
+                        student={draft}
+                        validation={validation}
+                        member
+                        onChange={(value) => {
+                            setDraft(value);
+                            setError("");
+                        }}
+                    />
+                    <p>{disclaimer}</p>
+                    <Feedback error message={error} />
+                    <div className="gp-actions">
+                        <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={cancel}
+                        >
+                            Cancel
+                        </button>
+                        <button type="submit" className="primary-button">
+                            {busy ? "Adding…" : "Add member"}
+                        </button>
+                    </div>
+                </fieldset>
+            </form>
+        </ProfileDialog>
+    );
+}
 
-    const handlePasswordReset = async (event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setResetError("");
-        setResetSuccess("");
-
-        if (newPassword !== confirmNewPassword) {
-            setResetError(
-                "New passwords do not match. Please verify both fields.",
-            );
+function GroupMembers({
+    profile,
+    disabled,
+    profileDirty,
+}: {
+    profile: StudentProfile;
+    disabled: boolean;
+    profileDirty: boolean;
+}) {
+    const { removeGroupMember, loadError } = useStudentData();
+    const [open, setOpen] = useState(false);
+    const [removing, setRemoving] = useState<string | null>(null);
+    const [error, setError] = useState("");
+    const [message, setMessage] = useFeedback();
+    const heading = useRef<HTMLHeadingElement>(null);
+    const { leader, members } = profile;
+    // A saved leader has a student number (the student table's primary key).
+    const hasLeader = Boolean(leader.studentNumber);
+    const roster = [
+        ...(hasLeader
+            ? [{ student: leader, isLeader: true, id: undefined }]
+            : []),
+        ...members.map((student) => ({
+            student,
+            isLeader: false,
+            id: student.id,
+        })),
+    ];
+    const count = roster.length;
+    const full = members.length >= memberLimit - 1;
+    const remove = async (id: string, name: string) => {
+        if (removing || !window.confirm("Remove " + name + " from the group?"))
             return;
-        }
-
-        setIsResettingPassword(true);
+        setRemoving(id);
+        setMessage("");
+        setError("");
         try {
-            await resetPassword(currentPassword, newPassword);
+            await removeGroupMember(id);
+            setMessage("Member removed.");
+            heading.current?.focus();
         } catch (reason) {
-            setResetError(
+            setError(
                 reason instanceof Error
                     ? reason.message
-                    : "Failed to update password.",
+                    : "Could not remove the member. Please try again.",
             );
-            setIsResettingPassword(false);
+        } finally {
+            setRemoving(null);
+        }
+    };
+    return (
+        <section
+            className="panel gp-members"
+            aria-labelledby="gp-members-title"
+        >
+            <div className="gp-bar">
+                <div>
+                    <h2 id="gp-members-title" ref={heading} tabIndex={-1}>
+                        Group members
+                    </h2>
+                    <p>
+                        {hasLeader
+                            ? `${count} of ${memberLimit} members, including the leader.`
+                            : `${count} of ${memberLimit} members. One place is reserved for the leader.`}
+                    </p>
+                </div>
+                <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={disabled || full || Boolean(removing)}
+                    onClick={() => {
+                        setMessage("");
+                        setError("");
+                        setOpen(true);
+                    }}
+                >
+                    <span aria-hidden="true" className="gp-plus">
+                        +
+                    </span>{" "}
+                    Add member
+                </button>
+            </div>
+            {full && (
+                <p>
+                    {hasLeader
+                        ? "Your group has reached the five-member limit."
+                        : "All four additional member places are taken."}
+                </p>
+            )}
+            {hasLeader && incomplete(leader) && (
+                <p>Complete the missing group leader details above.</p>
+            )}
+            <Feedback error message={error} />
+            <Feedback message={loadError ? "" : message} />
+            {count === 0 ? (
+                <div className="gp-empty">
+                    <strong>No members yet</strong>
+                    <p>Save your group leader's details to get started.</p>
+                </div>
+            ) : (
+                <table aria-labelledby="gp-members-title">
+                    <thead>
+                        <tr>
+                            <th scope="col">Student number</th>
+                            <th scope="col">Name / Email</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {roster.map(({ student: person, isLeader, id }) => {
+                            const name =
+                                fullName(person) || person.studentNumber;
+                            return (
+                                <tr key={person.studentNumber}>
+                                    <td data-label="Student number">
+                                        {person.studentNumber}
+                                    </td>
+                                    <td>
+                                        <strong>
+                                            {fullName(person) ||
+                                                "Name incomplete"}
+                                        </strong>
+                                        <span>
+                                            {person.email || "Email missing"}
+                                        </span>
+                                    </td>
+                                    <td data-label="Role">
+                                        {isLeader ? (
+                                            <strong className="gp-leader">
+                                                Leader
+                                            </strong>
+                                        ) : (
+                                            "Member"
+                                        )}
+                                    </td>
+                                    <td>
+                                        {!isLeader && id && (
+                                            <button
+                                                type="button"
+                                                className="gp-remove"
+                                                disabled={
+                                                    disabled ||
+                                                    Boolean(removing)
+                                                }
+                                                aria-label={
+                                                    "Remove " +
+                                                    name +
+                                                    " from group"
+                                                }
+                                                onClick={() =>
+                                                    void remove(id, name)
+                                                }
+                                            >
+                                                {removing === id
+                                                    ? "Removing…"
+                                                    : "Remove"}
+                                            </button>
+                                        )}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            )}
+            {open && (
+                <AddMember
+                    profileDirty={profileDirty}
+                    onClose={() => setOpen(false)}
+                    onAdded={() => {
+                        setOpen(false);
+                        setMessage("Member added.");
+                        heading.current?.focus();
+                    }}
+                />
+            )}
+        </section>
+    );
+}
+
+function PasswordDialog({ onClose }: { onClose: () => void }) {
+    const navigate = useNavigate();
+    const { logout } = useAuth();
+    const { resetPassword } = useStudentData();
+    const [visible, setVisible] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [changed, setChanged] = useState(false);
+    const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (busy) return;
+        const data = new FormData(event.currentTarget);
+        const current = String(data.get("current"));
+        const password = String(data.get("password"));
+        if (!current.trim() || !password.trim())
+            return setError("Enter your current and new passwords.");
+        if (password !== data.get("confirm"))
+            return setError("The new passwords do not match.");
+        if (current === password)
+            return setError("Choose a different new password.");
+        setBusy(true);
+        setError("");
+        try {
+            await resetPassword(current, password);
+        } catch (reason) {
+            setError(
+                reason instanceof Error
+                    ? reason.message
+                    : "The password could not be changed.",
+            );
+            setBusy(false);
             return;
         }
-
-        setResetSuccess("Password updated. Signing you out...");
-        let authNotice: { type: "success" | "error"; message: string } = {
+        setChanged(true);
+        let authNotice = {
             type: "success",
             message: "Password updated. Sign in again with your new password.",
         };
         try {
             await logout();
-        } catch (reason) {
-            console.error(
-                "Could not complete server sign-out after the password changed.",
-                reason,
-            );
+        } catch {
             authNotice = {
                 type: "error",
                 message:
                     "Password updated, but server sign-out could not be confirmed. Please sign in again.",
             };
         }
-        setIsResettingPassword(false);
         navigate("/login", { replace: true, state: { authNotice } });
     };
+    const type = visible ? "text" : "password";
+    return (
+        <ProfileDialog title="Change password" onCancel={onClose} busy={busy}>
+            <form onSubmit={submit}>
+                <fieldset disabled={busy}>
+                    <label>
+                        Current password
+                        <input
+                            type={type}
+                            name="current"
+                            autoComplete="current-password"
+                            required
+                        />
+                    </label>
+                    <label>
+                        New password
+                        <input
+                            type={type}
+                            name="password"
+                            autoComplete="new-password"
+                            minLength={8}
+                            maxLength={64}
+                            required
+                            aria-describedby="gp-password-length"
+                        />
+                        <small id="gp-password-length">
+                            Use 8 to 64 characters.
+                        </small>
+                    </label>
+                    <label>
+                        Confirm new password
+                        <input
+                            type={type}
+                            name="confirm"
+                            autoComplete="new-password"
+                            minLength={8}
+                            maxLength={64}
+                            required
+                        />
+                    </label>
+                    <label className="gp-show">
+                        <input
+                            type="checkbox"
+                            checked={visible}
+                            onChange={(event) =>
+                                setVisible(event.target.checked)
+                            }
+                        />
+                        Show passwords
+                    </label>
+                    <Feedback error message={error} />
+                    {changed && (
+                        <p role="status">Password updated. Signing you out…</p>
+                    )}
+                    <div className="gp-actions">
+                        <button
+                            className="secondary-button"
+                            type="button"
+                            onClick={onClose}
+                        >
+                            Cancel
+                        </button>
+                        <button className="primary-button" type="submit">
+                            {busy ? "Changing…" : "Change password"}
+                        </button>
+                    </div>
+                </fieldset>
+            </form>
+        </ProfileDialog>
+    );
+}
 
-    const openResetModal = () => {
-        setResetError("");
-        setResetSuccess("");
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmNewPassword("");
-        setIsResetModalOpen(true);
-    };
+const programs = ["BSCS", "BSIT", "Not applicable"];
+type GroupField = "groupName" | "program" | "section" | "email";
+type ProfileEdits = Partial<Pick<StudentProfile, GroupField | "leader">>;
 
-    if (isInitializing) return <PageSkeleton kind="student-profile" />;
+function ProfileLoadError({ stale = false }: { stale?: boolean }) {
+    const { refresh, loadError, isLoading } = useStudentData();
+    return (
+        <div className="panel gp-bar">
+            <p role="alert">
+                {stale
+                    ? "The displayed profile may be out of date. "
+                    : "We couldn’t load your group profile. "}
+                {loadError}
+            </p>
+            <button
+                className="secondary-button"
+                type="button"
+                disabled={isLoading}
+                onClick={() => void refresh().catch(() => undefined)}
+            >
+                Retry
+            </button>
+        </div>
+    );
+}
+
+function ProfileEditor() {
+    const { profile, updateProfile, isLoading, loadError } = useStudentData();
+    const [edits, setEdits] = useState<ProfileEdits>({});
+    const [saving, setSaving] = useState(false);
+    const [saved, setSaved] = useFeedback();
+    const validation = useValidation();
+    const [error, setError] = useState("");
+    const [membershipConflict, setMembershipConflict] = useState(false);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const [passwordOpen, setPasswordOpen] = useState(false);
+    const draft = { ...profile, ...edits };
+    const leader = cleanStudent(draft.leader);
+    const dirty =
+        (["groupName", "program", "section", "email"] as const).some(
+            (field) => draft[field].trim() !== profile[field].trim(),
+        ) ||
+        (Object.keys(leader) as (keyof StudentDetails)[]).some(
+            (field) => leader[field] !== profile.leader[field].trim(),
+        );
+    useUnsavedChanges(dirty);
+    const disabled = isLoading || Boolean(loadError) || saving;
+    function edit(change: ProfileEdits) {
+        if (change.leader) {
+            setMembershipConflict(false);
+            if (change.leader.studentNumber !== draft.leader.studentNumber)
+                validation.clear("email");
+        }
+        setEdits((current) => ({ ...current, ...change }));
+        setSaved("");
+        setError("");
+    }
+    function field(key: GroupField, label: string, maxLength: number) {
+        return (
+            <ProfileField
+                label={label}
+                validation={validation}
+                name={key === "email" ? "contact" : key}
+                type={key === "email" ? "email" : "text"}
+                required={key !== "email"}
+                maxLength={maxLength}
+                value={draft[key]}
+                onChange={(event) => edit({ [key]: event.target.value })}
+            />
+        );
+    }
+    async function submit(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!dirty || disabled) return;
+        const form = event.currentTarget;
+        if (
+            validation.validate(
+                form,
+                fullName(leader).length > 100
+                    ? {
+                          lastName:
+                              "Use at most 100 characters for the full name, including the space.",
+                      }
+                    : {},
+            )
+        )
+            return;
+        setMembershipConflict(false);
+        setSaving(true);
+        setError("");
+        try {
+            await updateProfile({
+                ...edits,
+                leader,
+                representative: fullName(leader),
+            });
+            setEdits({});
+            setSaved("Changes saved.");
+        } catch (reason) {
+            if (
+                reason instanceof ApiError &&
+                reason.status === 409 &&
+                reason.code === "LEADER_ALREADY_IN_ANOTHER_GROUP"
+            ) {
+                setMembershipConflict(true);
+                requestAnimationFrame(() => heading.current?.focus());
+                return;
+            }
+            if (validation.reportConflict(form, reason)) return;
+            setError(
+                reason instanceof Error
+                    ? reason.message
+                    : "Profile changes could not be saved.",
+            );
+        } finally {
+            setSaving(false);
+        }
+    }
+    return (
+        <main className="student-page group-profile">
+            <header className="page-header">
+                <div>
+                    <h1>Group profile</h1>
+                    <p>
+                        Manage your group information, members, and account
+                        settings.
+                    </p>
+                </div>
+            </header>
+            {loadError && <ProfileLoadError stale />}
+            <form
+                className="panel gp-details"
+                aria-busy={saving}
+                noValidate
+                onSubmit={submit}
+            >
+                <fieldset disabled={disabled}>
+                    <section aria-labelledby="gp-group">
+                        <h2 id="gp-group">Group information</h2>
+                        <div className="gp-row gp-name">
+                            {field("groupName", "Group name", 80)}
+                            <label>
+                                Group code
+                                <span className="gp-input">
+                                    <input value={profile.groupCode} readOnly />
+                                    <Icon name="lock" size={15} />
+                                </span>
+                            </label>
+                        </div>
+                        <div className="gp-row gp-name">
+                            <div className="gp-field">
+                                <label htmlFor="gp-program">Program</label>
+                                <div className="gp-input gp-program">
+                                    <select
+                                        required
+                                        id="gp-program"
+                                        name="program"
+                                        value={draft.program}
+                                        aria-invalid={Boolean(
+                                            validation.issues.program,
+                                        )}
+                                        aria-describedby={
+                                            validation.issues.program
+                                                ? "gp-program-error"
+                                                : undefined
+                                        }
+                                        onChange={(event) => {
+                                            validation.clear("program");
+                                            edit({
+                                                program: event.target.value,
+                                            });
+                                        }}
+                                    >
+                                        <option value="" disabled>
+                                            Select your program
+                                        </option>
+                                        {profile.program &&
+                                            !programs.includes(
+                                                profile.program,
+                                            ) && (
+                                                <option
+                                                    disabled
+                                                    value={profile.program}
+                                                >
+                                                    {profile.program}
+                                                </option>
+                                            )}
+                                        {programs.map((program) => (
+                                            <option
+                                                key={program}
+                                                value={program}
+                                            >
+                                                {program}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                {validation.issues.program && (
+                                    <small
+                                        id="gp-program-error"
+                                        className="gp-error"
+                                        role="alert"
+                                    >
+                                        <Icon name="info" size={16} />
+                                        {validation.issues.program}
+                                    </small>
+                                )}
+                            </div>
+                            {field("section", "Section", 30)}
+                        </div>
+                        {field("email", "Group contact email (optional)", 160)}
+                    </section>
+                    <section aria-labelledby="gp-leader">
+                        <div className="gp-leader-heading">
+                            <h2
+                                ref={heading}
+                                id="gp-leader"
+                                tabIndex={-1}
+                                aria-describedby={
+                                    membershipConflict
+                                        ? "gp-membership-error"
+                                        : undefined
+                                }
+                            >
+                                Group leader
+                            </h2>
+                            {membershipConflict && (
+                                <span
+                                    className="gp-error"
+                                    role="alert"
+                                    id="gp-membership-error"
+                                >
+                                    <Icon name="info" size={16} />
+                                    Student already belongs to another group.
+                                </span>
+                            )}
+                        </div>
+                        <StudentFields
+                            student={draft.leader}
+                            validation={validation}
+                            locked={Boolean(profile.leader.studentNumber)}
+                            onChange={(value) => edit({ leader: value })}
+                        />
+                    </section>
+                </fieldset>
+                <div className="gp-bar gp-save">
+                    <div>
+                        <p>{disclaimer}</p>
+                        <Feedback error message={error} />
+                    </div>
+                    <Feedback message={saved} />
+                    <button
+                        type="submit"
+                        className="primary-button"
+                        disabled={!dirty || disabled}
+                    >
+                        {saving ? (
+                            <>
+                                <span
+                                    className="gp-spinner"
+                                    aria-hidden="true"
+                                />
+                                Saving…
+                            </>
+                        ) : (
+                            "Save changes"
+                        )}
+                    </button>
+                </div>
+            </form>
+            <GroupMembers
+                profile={profile}
+                disabled={disabled}
+                profileDirty={dirty}
+            />
+            <section
+                className="panel gp-bar gp-security"
+                aria-labelledby="gp-security"
+            >
+                <div>
+                    <h2 id="gp-security">Account security</h2>
+                    <p>Changing your password signs you out.</p>
+                </div>
+                <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                        if (
+                            !dirty ||
+                            window.confirm(
+                                "Changing your password signs you out and discards unsaved profile changes. Continue?",
+                            )
+                        )
+                            setPasswordOpen(true);
+                    }}
+                >
+                    Change password
+                </button>
+            </section>
+            {passwordOpen && (
+                <PasswordDialog onClose={() => setPasswordOpen(false)} />
+            )}
+        </main>
+    );
+}
+
+export default function Profile() {
+    const { currentUser, isInitializing } = useAuth();
+    const { workspaceUserId, isInitialLoading, isLoading, profile } =
+        useStudentData();
+    if (isInitializing || isInitialLoading)
+        return <PageSkeleton kind="student-profile" />;
     if (currentUser?.role !== "STUDENT_GROUP") {
         const profilePath =
             currentUser?.role === "NAS"
@@ -294,739 +1054,14 @@ export default function Profile() {
                   : "/login";
         return <Navigate to={profilePath} replace />;
     }
-    if (isInitialLoading) return <PageSkeleton kind="student-profile" />;
-
-    return (
-        <main className="student-page">
-            <div className="page-header">
-                <div>
-                    <span className="eyebrow">Group information</span>
-                    <h1>Student Profile</h1>
-                    <p>Manage your profile details and consultation group.</p>
-                </div>
-            </div>
-
-            <div className="profile-layout">
-                <section className="panel profile-card">
-                    <section
-                        className="profile-account-section"
-                        aria-labelledby="profile-account-title"
-                    >
-                        <div className="profile-section-heading">
-                            <div className="profile-section-icon">
-                                <Icon name="user" size={18} />
-                            </div>
-                            <div>
-                                <h2 id="profile-account-title">
-                                    Group account information
-                                </h2>
-                                <p>
-                                    Keep your group and leader details up to
-                                    date.
-                                </p>
-                            </div>
-                        </div>
-                        <form onSubmit={submit}>
-                            <div className="profile-fields">
-                                <label htmlFor="profile-group">
-                                    Group name *
-                                    <div>
-                                        <Icon name="users" size={16} />
-                                        <input
-                                            id="profile-group"
-                                            value={draft.groupName}
-                                            onChange={(event) =>
-                                                update(
-                                                    "groupName",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                            maxLength={80}
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-group-code">
-                                    Group code
-                                    <div
-                                        className="readonly-field"
-                                        title="Group code cannot be edited"
-                                    >
-                                        <Icon name="hash" size={16} />
-                                        <input
-                                            id="profile-group-code"
-                                            value={draft.groupCode}
-                                            readOnly
-                                            tabIndex={-1}
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-program">
-                                    Program *
-                                    <div>
-                                        <Icon name="grid" size={16} />
-                                        <input
-                                            id="profile-program"
-                                            value={draft.program}
-                                            onChange={(event) =>
-                                                update(
-                                                    "program",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                            maxLength={40}
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-section">
-                                    Section *
-                                    <div>
-                                        <Icon name="hash" size={16} />
-                                        <input
-                                            id="profile-section"
-                                            value={draft.section}
-                                            onChange={(event) =>
-                                                update(
-                                                    "section",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                            maxLength={30}
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-leader-student-number">
-                                    Leader student number *
-                                    <div
-                                        className={
-                                            profile.leader.studentNumber
-                                                ? "readonly-field"
-                                                : undefined
-                                        }
-                                        title={
-                                            profile.leader.studentNumber
-                                                ? "Student number cannot be changed after it is saved"
-                                                : undefined
-                                        }
-                                    >
-                                        <Icon name="hash" size={16} />
-                                        <input
-                                            id="profile-leader-student-number"
-                                            value={draft.leader.studentNumber}
-                                            onChange={(event) =>
-                                                updateLeader(
-                                                    "studentNumber",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={50}
-                                            required
-                                            readOnly={Boolean(
-                                                profile.leader.studentNumber,
-                                            )}
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-leader-first-name">
-                                    Leader first name *
-                                    <div>
-                                        <Icon name="user" size={16} />
-                                        <input
-                                            id="profile-leader-first-name"
-                                            value={draft.leader.firstName}
-                                            onChange={(event) =>
-                                                updateLeader(
-                                                    "firstName",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={100}
-                                            required
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-leader-last-name">
-                                    Leader last name *
-                                    <div>
-                                        <Icon name="user" size={16} />
-                                        <input
-                                            id="profile-leader-last-name"
-                                            value={draft.leader.lastName}
-                                            onChange={(event) =>
-                                                updateLeader(
-                                                    "lastName",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={100}
-                                            required
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-leader-email">
-                                    Leader email *
-                                    <div>
-                                        <Icon name="mail" size={16} />
-                                        <input
-                                            id="profile-leader-email"
-                                            type="email"
-                                            value={draft.leader.email}
-                                            onChange={(event) =>
-                                                updateLeader(
-                                                    "email",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={255}
-                                            required
-                                            placeholder="name@example.com"
-                                        />
-                                    </div>
-                                </label>
-                                <label htmlFor="profile-email">
-                                    Contact email
-                                    <div>
-                                        <Icon name="mail" size={16} />
-                                        <input
-                                            id="profile-email"
-                                            type="email"
-                                            value={draft.email}
-                                            onChange={(event) =>
-                                                update(
-                                                    "email",
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={160}
-                                            placeholder="name@example.com"
-                                        />
-                                    </div>
-                                </label>
-                            </div>
-                            {error && (
-                                <div
-                                    className="form-error profile-message"
-                                    role="alert"
-                                >
-                                    <Icon name="info" size={16} />
-                                    {error}
-                                </div>
-                            )}
-                            {saved && (
-                                <div
-                                    className="form-success profile-message"
-                                    role="status"
-                                >
-                                    <Icon name="check" size={16} />
-                                    Changes saved.
-                                </div>
-                            )}
-                            <div className="profile-footer">
-                                <p>
-                                    <Icon name="shield" size={15} />
-                                    Student details are self-reported and are
-                                    not verified against an official student
-                                    list.
-                                </p>
-                                <button
-                                    className="primary-button"
-                                    type="submit"
-                                    disabled={isSavingProfile}
-                                >
-                                    <Icon name="check" size={16} />
-                                    {isSavingProfile
-                                        ? "Saving..."
-                                        : "Save Changes"}
-                                </button>
-                            </div>
-                        </form>
-                    </section>
-                    <section
-                        className="profile-members"
-                        aria-labelledby="profile-members-title"
-                    >
-                        <div className="profile-members-header">
-                            <div>
-                                <h3 id="profile-members-title">
-                                    Group members
-                                </h3>
-                                <p>
-                                    Group size: {1 + profile.members.length} / 5
-                                    (including the group leader)
-                                </p>
-                            </div>
-                            <div className="profile-members-actions">
-                                <button
-                                    className={`profile-members-toggle${membersExpanded ? " is-expanded" : ""}`}
-                                    type="button"
-                                    aria-expanded={membersExpanded}
-                                    aria-controls="profile-members-list"
-                                    onClick={() =>
-                                        setMembersExpanded(
-                                            (expanded) => !expanded,
-                                        )
-                                    }
-                                >
-                                    {membersExpanded
-                                        ? "Hide members"
-                                        : "Show members"}
-                                </button>
-                                <button
-                                    className="profile-add-member-button"
-                                    type="button"
-                                    onClick={() => {
-                                        setMembersExpanded(true);
-                                        setIsAddingMember(true);
-                                        setMemberError("");
-                                    }}
-                                    disabled={profile.members.length >= 4}
-                                    title={
-                                        profile.members.length >= 4
-                                            ? "The group has reached its five-person limit."
-                                            : undefined
-                                    }
-                                >
-                                    + Add Member
-                                </button>
-                            </div>
-                        </div>
-                        <div
-                            className="profile-members-list"
-                            id="profile-members-list"
-                            hidden={!membersExpanded}
-                        >
-                            {isAddingMember && profile.members.length < 4 && (
-                                <form
-                                    className="profile-member-form"
-                                    onSubmit={addMember}
-                                >
-                                    <label htmlFor="member-student-number">
-                                        Student number *
-                                        <input
-                                            id="member-student-number"
-                                            value={memberDraft.studentNumber}
-                                            onChange={(event) =>
-                                                setMemberDraft((current) => ({
-                                                    ...current,
-                                                    studentNumber:
-                                                        event.target.value,
-                                                }))
-                                            }
-                                            maxLength={50}
-                                            autoComplete="off"
-                                            required
-                                        />
-                                    </label>
-                                    <label htmlFor="member-first-name">
-                                        First name *
-                                        <input
-                                            id="member-first-name"
-                                            value={memberDraft.firstName}
-                                            onChange={(event) =>
-                                                setMemberDraft((current) => ({
-                                                    ...current,
-                                                    firstName:
-                                                        event.target.value,
-                                                }))
-                                            }
-                                            maxLength={100}
-                                            required
-                                        />
-                                    </label>
-                                    <label htmlFor="member-last-name">
-                                        Last name *
-                                        <input
-                                            id="member-last-name"
-                                            value={memberDraft.lastName}
-                                            onChange={(event) =>
-                                                setMemberDraft((current) => ({
-                                                    ...current,
-                                                    lastName:
-                                                        event.target.value,
-                                                }))
-                                            }
-                                            maxLength={100}
-                                            required
-                                        />
-                                    </label>
-                                    <label htmlFor="member-email">
-                                        Email *
-                                        <input
-                                            id="member-email"
-                                            type="email"
-                                            value={memberDraft.email}
-                                            onChange={(event) =>
-                                                setMemberDraft((current) => ({
-                                                    ...current,
-                                                    email: event.target.value,
-                                                }))
-                                            }
-                                            maxLength={255}
-                                            required
-                                            placeholder="name@example.com"
-                                        />
-                                    </label>
-                                    <p className="profile-member-help">
-                                        Student details are self-reported and
-                                        are not checked against an official
-                                        student list.
-                                    </p>
-                                    {memberError && (
-                                        <div
-                                            className="form-error profile-member-error"
-                                            role="alert"
-                                        >
-                                            <Icon name="info" size={16} />
-                                            {memberError}
-                                        </div>
-                                    )}
-                                    <div className="profile-member-form-actions">
-                                        <button
-                                            className="secondary-button"
-                                            type="button"
-                                            onClick={() => {
-                                                setIsAddingMember(false);
-                                                setMemberDraft(
-                                                    EMPTY_STUDENT_DETAILS,
-                                                );
-                                                setMemberError("");
-                                            }}
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            className="primary-button"
-                                            type="submit"
-                                            disabled={isSubmittingMember}
-                                        >
-                                            {isSubmittingMember
-                                                ? "Adding..."
-                                                : "Add member"}
-                                        </button>
-                                    </div>
-                                </form>
-                            )}
-                            <div className="profile-member-table-wrap">
-                                <table className="profile-member-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Student number</th>
-                                            <th>First name</th>
-                                            <th>Last name</th>
-                                            <th>Email</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr className="profile-leader-row">
-                                            <td
-                                                className={memberCellClassName(
-                                                    profile.leader
-                                                        .studentNumber,
-                                                )}
-                                            >
-                                                {profile.leader.studentNumber}
-                                            </td>
-                                            <td
-                                                className={memberCellClassName(
-                                                    profile.leader.firstName,
-                                                )}
-                                            >
-                                                {profile.leader.firstName}
-                                            </td>
-                                            <td
-                                                className={memberCellClassName(
-                                                    profile.leader.lastName,
-                                                )}
-                                            >
-                                                {profile.leader.lastName}
-                                            </td>
-                                            <td
-                                                className={memberCellClassName(
-                                                    profile.leader.email,
-                                                )}
-                                            >
-                                                {profile.leader.email}
-                                            </td>
-                                            <td>
-                                                <span className="profile-leader-badge">
-                                                    Leader
-                                                </span>
-                                            </td>
-                                        </tr>
-                                        {profile.members.length === 0 ? (
-                                            <tr>
-                                                <td
-                                                    colSpan={5}
-                                                    className="profile-members-empty"
-                                                >
-                                                    No additional members added
-                                                    yet.
-                                                </td>
-                                            </tr>
-                                        ) : (
-                                            profile.members.map((member) => (
-                                                <tr key={member.id}>
-                                                    <td
-                                                        className={memberCellClassName(
-                                                            member.studentNumber,
-                                                        )}
-                                                    >
-                                                        {member.studentNumber}
-                                                    </td>
-                                                    <td
-                                                        className={memberCellClassName(
-                                                            member.firstName,
-                                                        )}
-                                                    >
-                                                        {member.firstName}
-                                                    </td>
-                                                    <td
-                                                        className={memberCellClassName(
-                                                            member.lastName,
-                                                        )}
-                                                    >
-                                                        {member.lastName}
-                                                    </td>
-                                                    <td
-                                                        className={memberCellClassName(
-                                                            member.email,
-                                                        )}
-                                                    >
-                                                        {member.email}
-                                                    </td>
-                                                    <td>
-                                                        <button
-                                                            type="button"
-                                                            className="profile-remove-member"
-                                                            disabled={
-                                                                !member.id ||
-                                                                removingMemberId ===
-                                                                    member.id
-                                                            }
-                                                            onClick={() => {
-                                                                if (member.id) {
-                                                                    void removeMember(
-                                                                        member.id,
-                                                                    );
-                                                                }
-                                                            }}
-                                                        >
-                                                            {removingMemberId ===
-                                                            member.id
-                                                                ? "Removing..."
-                                                                : "Remove"}
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            ))
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </section>
-                    <section
-                        className="profile-danger-zone"
-                        aria-labelledby="profile-danger-title"
-                    >
-                        <div className="profile-security-icon">
-                            <Icon name="shield" size={18} />
-                        </div>
-                        <div>
-                            <h3 id="profile-danger-title">Account security</h3>
-                            <p>
-                                Change the group account password. This action
-                                requires your current password.
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            className="profile-reset-button"
-                            onClick={openResetModal}
-                        >
-                            Reset Password
-                        </button>
-                    </section>
-                </section>
-            </div>
-
-            {/* Centered password reset modal with blurred backdrop */}
-            {isResetModalOpen && (
-                <div
-                    className="modal-backdrop"
-                    onClick={() => setIsResetModalOpen(false)}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="modal-reset-title"
-                >
-                    <div
-                        className="password-reset-modal"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="modal-header">
-                            <div className="modal-title-wrap">
-                                <div className="reset-modal-icon">
-                                    <Icon name="lock" size={18} />
-                                </div>
-                                <div>
-                                    <h2 id="modal-reset-title">
-                                        Reset password
-                                    </h2>
-                                    <p>
-                                        Change your group account login password
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                className="modal-close-button"
-                                onClick={() => setIsResetModalOpen(false)}
-                                aria-label="Close dialog"
-                            >
-                                <Icon name="close" size={15} />
-                            </button>
-                        </div>
-
-                        <form
-                            onSubmit={handlePasswordReset}
-                            className="modal-body"
-                        >
-                            <p className="modal-description">
-                                Enter your current password to authenticate,
-                                then set a new password for your group account.
-                            </p>
-
-                            <div className="reset-field">
-                                <label htmlFor="modal-curr-pass">
-                                    Current password
-                                </label>
-                                <div className="reset-input">
-                                    <Icon name="lock" size={16} />
-                                    <input
-                                        id="modal-curr-pass"
-                                        type={
-                                            showPasswords ? "text" : "password"
-                                        }
-                                        value={currentPassword}
-                                        onChange={(e) =>
-                                            setCurrentPassword(e.target.value)
-                                        }
-                                        placeholder="Enter current password"
-                                        required
-                                        autoFocus
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="reset-field">
-                                <label htmlFor="modal-new-pass">
-                                    New password
-                                </label>
-                                <div className="reset-input">
-                                    <Icon name="lock" size={16} />
-                                    <input
-                                        id="modal-new-pass"
-                                        type={
-                                            showPasswords ? "text" : "password"
-                                        }
-                                        value={newPassword}
-                                        onChange={(e) =>
-                                            setNewPassword(e.target.value)
-                                        }
-                                        placeholder="At least 8 characters"
-                                        minLength={8}
-                                        required
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="reset-field">
-                                <label htmlFor="modal-confirm-pass">
-                                    Confirm new password
-                                </label>
-                                <div className="reset-input">
-                                    <Icon name="lock" size={16} />
-                                    <input
-                                        id="modal-confirm-pass"
-                                        type={
-                                            showPasswords ? "text" : "password"
-                                        }
-                                        value={confirmNewPassword}
-                                        onChange={(e) =>
-                                            setConfirmNewPassword(
-                                                e.target.value,
-                                            )
-                                        }
-                                        placeholder="Repeat new password"
-                                        required
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="reset-toggle-wrap">
-                                <button
-                                    type="button"
-                                    className="text-button"
-                                    aria-pressed={showPasswords}
-                                    onClick={() =>
-                                        setShowPasswords(!showPasswords)
-                                    }
-                                >
-                                    <Icon name="eye" size={14} />
-                                    <span>
-                                        {showPasswords
-                                            ? "Hide passwords"
-                                            : "Show passwords"}
-                                    </span>
-                                </button>
-                            </div>
-
-                            {resetError && (
-                                <div
-                                    className="form-error reset-message"
-                                    role="alert"
-                                >
-                                    <Icon name="info" size={15} />
-                                    <span>{resetError}</span>
-                                </div>
-                            )}
-
-                            {resetSuccess && (
-                                <div
-                                    className="form-success reset-message"
-                                    role="status"
-                                >
-                                    <Icon name="check" size={15} />
-                                    <span>{resetSuccess}</span>
-                                </div>
-                            )}
-
-                            <div className="modal-footer">
-                                <button
-                                    type="button"
-                                    className="modal-cancel-btn"
-                                    onClick={() => setIsResetModalOpen(false)}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    className="primary-button reset-submit-btn"
-                                    type="submit"
-                                    disabled={isResettingPassword}
-                                >
-                                    <Icon name="lock" size={15} />
-                                    {isResettingPassword
-                                        ? "Updating..."
-                                        : "Update password"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-        </main>
-    );
+    if (workspaceUserId !== currentUser.id || !profile.groupCode) {
+        if (isLoading) return <PageSkeleton kind="student-profile" />;
+        return (
+            <main className="student-page group-profile">
+                <h1>Group profile</h1>
+                <ProfileLoadError />
+            </main>
+        );
+    }
+    return <ProfileEditor key={currentUser.id} />;
 }

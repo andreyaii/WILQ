@@ -166,29 +166,17 @@
     margin-left: 250px;
 }
 .topbar {
-    height: 72px;
+    flex: none;
+    height: 56px;
     background: #fff;
     border-bottom: 1px solid #e7e2db;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 34px;
+    padding: 0 var(--workspace-padding);
     position: sticky;
     top: 0;
     z-index: 20;
-    box-shadow: 0 2px 8px rgba(45, 42, 53, 0.025);
-}
-.top-context span {
-    display: block;
-    color: var(--muted);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-}
-.top-context strong {
-    display: block;
-    font-size: 12px;
-    margin-top: 2px;
 }
 .top-actions,
 .top-profile {
@@ -196,10 +184,13 @@
     align-items: center;
 }
 .top-actions {
+    margin-inline-start: auto;
     gap: 16px;
 }
 .notification {
     position: relative;
+    min-width: 44px;
+    min-height: 44px;
     border: 0;
     background: transparent;
     color: #5e6a7f;

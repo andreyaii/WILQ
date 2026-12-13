@@ -74,6 +74,66 @@
 .slot-picker {
     padding: 23px;
 }
+.student-page.available-slots {
+    container-type: inline-size;
+    font: var(--font-weight-normal) var(--type-body) / var(--leading-body) var(--font-sans);
+}
+.available-slots :is(h1, h2, h3) {
+    letter-spacing: 0.02em;
+    line-height: var(--leading-tight);
+}
+.available-slots .page-header h1 {
+    font-size: var(--type-page-title);
+    font-weight: var(--font-weight-bold);
+}
+.available-slots :is(h2, .slot-column-header) {
+    font-weight: var(--font-weight-semibold);
+}
+.available-slots .page-header {
+    margin-bottom: 18px;
+}
+.available-slots .stepper {
+    margin: 0 0 20px;
+    max-width: 540px;
+}
+.available-slots .step {
+    font-size: var(--type-small);
+    font-weight: var(--font-weight-semibold);
+    color: var(--muted);
+}
+.available-slots .step.active {
+    color: var(--navy);
+}
+.available-slots .step.done {
+    color: var(--green);
+}
+.available-slots .step span {
+    display: inline;
+}
+.available-slots .step i {
+    font-size: inherit;
+}
+.available-slots .stepper-item > b {
+    min-width: 12px;
+    margin: 0 12px;
+    background: var(--line);
+}
+.available-slots .stepper-item > b.done {
+    background: var(--green);
+}
+@container (max-width: 480px) {
+    .available-slots .step {
+        flex-direction: column;
+        gap: 4px;
+    }
+    .available-slots .stepper-item > b {
+        margin: 0 3px 24px;
+        min-width: 4px;
+    }
+    .available-slots .slot-picker {
+        padding: 16px;
+    }
+}
 .slot-toolbar,
 .availability-heading {
     display: flex;
