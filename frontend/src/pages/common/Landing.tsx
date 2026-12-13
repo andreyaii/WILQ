@@ -305,13 +305,13 @@ export default function Landing({
                                         : "alert"
                                 }
                             >
-                                <Icon
-                                    name={
-                                        notice.type === "success"
-                                            ? "check"
-                                            : "danger"
-                                    }
-                                />
+                                {notice.type === "success" ? (
+                                    <Icon name="check" />
+                                ) : registerPage ? (
+                                    <Icon name="danger" />
+                                ) : (
+                                    <Icon name="info" size={16} />
+                                )}
                                 {notice.message}
                             </div>
                         )}

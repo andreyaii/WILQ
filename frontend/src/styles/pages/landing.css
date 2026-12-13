@@ -723,7 +723,8 @@
     text-align: left;
     font-weight: 600;
 }
-.auth-error {
+.auth-error,
+.auth-login .auth-notice[role="alert"] {
     align-items: center;
     gap: 6px;
     color: #a34450;
@@ -747,6 +748,19 @@
 .auth-notice[role="status"] {
     background: var(--green-soft);
     color: #105c41;
+}
+.auth-login .auth-notice[role="alert"] {
+    border: 1px solid #e5b7bd;
+}
+.auth-login .auth-notice[role="alert"] svg {
+    margin-top: 0;
+}
+.auth-login .auth-notice[role="alert"]:focus {
+    outline: 1px solid transparent;
+    outline-offset: 2px;
+}
+.auth-login .auth-notice[role="alert"]:focus-visible {
+    outline-color: #c76b75;
 }
 .registration-column :is(a, button):focus-visible,
 .landing-auth :is(a, button):focus-visible {
