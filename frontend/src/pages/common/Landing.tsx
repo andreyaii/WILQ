@@ -157,9 +157,7 @@ export default function Landing({ onLogin }: LandingProps) {
                 setGroupName("");
                 setProjectType("");
 
-                setSuccess(
-                    "Account created successfully!",
-                );
+                setSuccess("Account created successfully!");
             } else {
                 const account = await login({
                     username: username.trim(),

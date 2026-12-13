@@ -49,9 +49,9 @@ export default function BookingDetails() {
         : undefined;
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
-    const [cancelAction, setCancelAction] = useState<"cancel" | "rebook" | null>(
-        null,
-    );
+    const [cancelAction, setCancelAction] = useState<
+        "cancel" | "rebook" | null
+    >(null);
     const [isCancelling, setIsCancelling] = useState(false);
 
     if (isInitialLoading) return <PageSkeleton kind="booking-details" />;

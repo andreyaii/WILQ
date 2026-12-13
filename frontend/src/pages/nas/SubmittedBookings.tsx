@@ -474,14 +474,12 @@ export default function SubmittedBookings() {
                                                 <button
                                                     className="view-button"
                                                     type="button"
-                                                    onClick={() =>
-                                                        {
-                                                            setReviewSuccess("");
-                                                            setReviewReference(
-                                                                booking.reference,
-                                                            );
-                                                        }
-                                                    }
+                                                    onClick={() => {
+                                                        setReviewSuccess("");
+                                                        setReviewReference(
+                                                            booking.reference,
+                                                        );
+                                                    }}
                                                 >
                                                     Review{" "}
                                                     <Icon

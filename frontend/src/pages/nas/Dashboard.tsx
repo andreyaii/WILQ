@@ -430,7 +430,9 @@ export default function NasDashboard({
                                             <section className="nas-submission-group nas-completed-group">
                                                 <h3>
                                                     Completed (
-                                                    {completedSubmissions.length}
+                                                    {
+                                                        completedSubmissions.length
+                                                    }
                                                     )
                                                 </h3>
                                                 {completedSubmissions.map(

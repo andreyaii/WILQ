@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { getInstructorDayStatus } from "../../api/booking.ts";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     manilaDateKey,
     slotHasPassed,
 } from "../../components/slotAvailability.ts";
-import { getInstructorDayStatus } from "../../api/booking.ts";
 import { useAuth } from "../../context/AuthContext.tsx";
 import {
     type ConsultationSessionStatus,
@@ -607,7 +607,9 @@ export default function SessionManagement() {
                         <button
                             type="button"
                             className="instructor-end-button"
-                            disabled={Boolean(activeSessionEntry) || isMovingBookings}
+                            disabled={
+                                Boolean(activeSessionEntry) || isMovingBookings
+                            }
                             onClick={openEndOfDayDialog}
                         >
                             End for Today
@@ -660,11 +662,11 @@ export default function SessionManagement() {
                             </button>
                         </div>
                         <p className="instructor-eod-description">
-                            Only selected groups are carried forward.
-                            Unselected bookings remain on today's schedule
-                            and cannot be started after the day is closed.
-                            Existing confirmed bookings are never moved;
-                            groups without an available slot remain pending.
+                            Only selected groups are carried forward. Unselected
+                            bookings remain on today's schedule and cannot be
+                            started after the day is closed. Existing confirmed
+                            bookings are never moved; groups without an
+                            available slot remain pending.
                         </p>
                         {movableQueue.length > 0 ? (
                             <div className="instructor-move-list">
