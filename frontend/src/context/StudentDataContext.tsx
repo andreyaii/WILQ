@@ -37,12 +37,7 @@ import {
 import { useAuth } from "./AuthContext";
 
 export type BookingStatus =
-    | "Pending"
-    | "Approved"
-    | "Completed"
-    | "Cancelled"
-    | "Rejected"
-    | "No Show";
+    "Pending" | "Approved" | "Completed" | "Cancelled" | "Rejected" | "No Show";
 
 export type ConsultationSlot = {
     id: string;
@@ -72,6 +67,12 @@ export type BookingSchedule = {
     endTime: string;
 };
 
+export type BookingSubmissionResult = {
+    booking: Booking;
+    schedule: BookingSchedule;
+    instructor: string;
+};
+
 export type StudentMember = StudentDetails & {
     id?: string;
     fullName: string;
@@ -97,6 +98,12 @@ export type Booking = {
     actualStartAt?: string;
     actualEndAt?: string;
     reviewResult?: string;
+    reviewHistory?: {
+        reviewResult: string | null;
+        reviewedAt: string | null;
+    }[];
+    cancelledAt?: string;
+    noShowAt?: string;
     deleted?: boolean;
     movedForward?: boolean;
     carryForward?: boolean;
@@ -155,8 +162,12 @@ type StudentDataValue = WorkspaceState & {
     createBooking: (
         slotId: string,
         purpose: string,
-        notes: string,
-    ) => Promise<Booking>;
+    ) => Promise<BookingSubmissionResult>;
+    reconcileBookingAttempt: (
+        slotId: string,
+        purpose: string,
+        previousReferences: string[],
+    ) => Promise<BookingSubmissionResult | null>;
     cancelBooking: (reference: string) => Promise<void>;
     updateBookingStatus: (
         reference: string,
@@ -308,6 +319,9 @@ function mapApiBooking(booking: ApiBooking): Booking {
         actualStartAt: booking.actualStart ?? undefined,
         actualEndAt: booking.actualEnd ?? undefined,
         reviewResult: booking.reviewResult ?? undefined,
+        reviewHistory: booking.reviewHistory,
+        cancelledAt: booking.cancelledAt ?? undefined,
+        noShowAt: booking.noShowAt ?? undefined,
         deleted: booking.deleted,
         movedForward: booking.movedForward,
         carryForward: booking.carryForward,
@@ -714,11 +728,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             };
         };
 
-        const createBooking = async (
-            slotId: string,
-            purpose: string,
-            notes: string,
-        ) => {
+        const createBooking = async (slotId: string, purpose: string) => {
             const slotIdNumber = Number(slotId);
             if (!Number.isSafeInteger(slotIdNumber)) {
                 throw new Error("The selected slot has an invalid identifier.");
@@ -726,12 +736,52 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             const response = await createBookingRequest(
                 slotIdNumber,
                 purpose.trim(),
-                notes.trim(),
             );
             setSelectedSlotId(null);
             applyBooking(response);
             await refreshAfterMutation();
-            return mapApiBooking(response);
+            return {
+                booking: mapApiBooking(response),
+                schedule: {
+                    date: response.slotDate,
+                    startTime: timeValue(response.slotStartTime),
+                    endTime: timeValue(response.slotEndTime),
+                },
+                instructor: response.instructor,
+            };
+        };
+
+        const reconcileBookingAttempt = async (
+            slotId: string,
+            purpose: string,
+            previousReferences: string[],
+        ) => {
+            const slotIdNumber = Number(slotId);
+            if (!Number.isSafeInteger(slotIdNumber)) {
+                throw new Error("The selected slot has an invalid identifier.");
+            }
+            const knownReferences = new Set(previousReferences);
+            const latestBookings = await getStudentBookings();
+            const matchingBooking = latestBookings.find(
+                (booking) =>
+                    !knownReferences.has(booking.reference) &&
+                    booking.slotId === slotIdNumber &&
+                    booking.purpose === purpose &&
+                    !booking.deleted,
+            );
+            if (!matchingBooking) return null;
+
+            applyBooking(matchingBooking);
+            await refreshAfterMutation();
+            return {
+                booking: mapApiBooking(matchingBooking),
+                schedule: {
+                    date: matchingBooking.slotDate,
+                    startTime: timeValue(matchingBooking.slotStartTime),
+                    endTime: timeValue(matchingBooking.slotEndTime),
+                },
+                instructor: matchingBooking.instructor,
+            };
         };
 
         const cancelBooking = async (reference: string) => {
@@ -808,7 +858,10 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                 groupName: profile.groupName.trim(),
                 projectType: profile.projectType.trim(),
                 program: profile.program.trim(),
-                section: profile.section.trim(),
+                section:
+                    profile.program === "Not applicable"
+                        ? null
+                        : profile.section.trim() || null,
                 email: profile.email.trim(),
                 contactNumber: profile.contactNumber?.trim() ?? "",
                 representative: profile.representative.trim(),
@@ -856,6 +909,15 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
 
         const removeGroupMember = async (memberId: string) => {
             await removeStudentGroupMember(Number(memberId));
+            setState((current) => ({
+                ...current,
+                profile: {
+                    ...current.profile,
+                    members: current.profile.members.filter(
+                        (member) => member.id !== memberId,
+                    ),
+                },
+            }));
             await refreshAfterMutation();
         };
 
@@ -896,6 +958,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                 runTransition(reference, "no-show"),
             endForToday,
             createBooking,
+            reconcileBookingAttempt,
             cancelBooking,
             updateBookingStatus,
             deleteBooking,

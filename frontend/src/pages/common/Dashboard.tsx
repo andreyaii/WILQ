@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+import BookingConsultationInfo, {
+    consultationScheduleLabel,
+} from "../../components/BookingConsultationInfo";
 import { Icon } from "../../components/Icon";
 import { manilaDateKey } from "../../components/slotAvailability";
 import { useAuth } from "../../context/AuthContext";
@@ -80,7 +83,7 @@ function CarryReminder({ item }: { item: Item }) {
 }
 
 function NextConsultation({ summary }: { summary: Summary }) {
-    const { getSlot } = useStudentData();
+    const { getSlot, getBookingSchedule } = useStudentData();
     const item = summary.featured;
     if (!item)
         return (
@@ -101,10 +104,24 @@ function NextConsultation({ summary }: { summary: Summary }) {
 
     const { booking, displayStatus, session } = item;
     const slot = getSlot(booking.slotId);
+    const schedule = getBookingSchedule(booking.reference);
     const active = item.state === "current";
     const pending = displayStatus === "Pending";
     const carried = item.state === "carried";
     const past = item.state === "past";
+    const scheduleDate = carried ? undefined : (schedule?.date ?? slot?.date);
+    const scheduleStart = carried
+        ? undefined
+        : (schedule?.startTime ?? slot?.startTime);
+    const scheduleEnd = carried
+        ? undefined
+        : (schedule?.endTime ?? slot?.endTime);
+    const scheduleLabel = carried
+        ? "Schedule"
+        : consultationScheduleLabel(
+              booking.status,
+              booking.movedForward ?? false,
+          );
     const position =
         !carried && !pending && !past && !active
             ? queuePosition(booking.queueOrder)
@@ -114,8 +131,9 @@ function NextConsultation({ summary }: { summary: Summary }) {
         item.state === "upcoming" &&
         !pending &&
         (position !== undefined ||
-            !slot ||
-            estimate?.slice(0, 16) !== slot.date + "T" + slot.startTime);
+            !scheduleDate ||
+            !scheduleStart ||
+            estimate?.slice(0, 16) !== `${scheduleDate}T${scheduleStart}`);
 
     return (
         <section className="panel sd-next">
@@ -123,8 +141,23 @@ function NextConsultation({ summary }: { summary: Summary }) {
                 <h2>{carried ? "Awaiting a new slot" : "Your consultation"}</h2>
                 <Status status={displayStatus} />
             </div>
-            <h3 className="sd-purpose">{booking.purpose}</h3>
-            {carried ? (
+            <BookingConsultationInfo
+                reference={booking.reference}
+                date={scheduleDate}
+                scheduleLabel={scheduleLabel}
+                startTime={scheduleStart}
+                endTime={scheduleEnd}
+                scheduleFallback={
+                    carried ? "Awaiting available slot" : "Time unavailable"
+                }
+                instructor={
+                    carried
+                        ? "Not assigned"
+                        : slot?.instructor || "Not assigned"
+                }
+                bookingType={booking.purpose}
+            />
+            {carried && (
                 <p>
                     {booking.carryForwardDate &&
                         "Your group has priority from " +
@@ -132,109 +165,58 @@ function NextConsultation({ summary }: { summary: Summary }) {
                             ". "}
                     Booking another consultation will cancel this request.
                 </p>
-            ) : (
-                <>
-                    {booking.movedForward && (
-                        <p className="sd-note">
-                            <Icon name="info" size={16} />
-                            Your consultation was rescheduled.
-                        </p>
+            )}
+            {!carried && booking.movedForward && (
+                <p className="sd-note">
+                    <Icon name="info" size={16} />
+                    Your consultation was rescheduled.
+                </p>
+            )}
+            {!schedule && !slot && !showEstimate && !active && !carried && (
+                <p>Schedule unavailable. Check your booking details.</p>
+            )}
+            {past && (
+                <p className="sd-note">
+                    The scheduled time has passed. Check the booking details
+                    before choosing another slot.
+                </p>
+            )}
+            {item.state === "waiting" && (
+                <p className="sd-note">
+                    Awaiting a start update. Refresh to check your status.
+                </p>
+            )}
+            {(position !== undefined ||
+                showEstimate ||
+                (active && session?.actualStartAt)) && (
+                <div className="sd-queue">
+                    {position !== undefined && (
+                        <span>
+                            Queue position <strong>#{position}</strong>
+                        </span>
                     )}
-                    {slot && (
-                        <div className="sd-schedule">
-                            <div className="sd-when">
-                                <time
-                                    className="sd-date"
-                                    dateTime={slot.date}
-                                    aria-label={formatDate(slot.date)}
-                                >
-                                    {formatDate(slot.date, {
-                                        weekday: undefined,
-                                        day: undefined,
-                                        year: undefined,
-                                    })}
-                                    <strong>
-                                        {Number(slot.date.slice(8, 10))}
-                                    </strong>
-                                    {formatDate(slot.date, {
-                                        month: undefined,
-                                        day: undefined,
-                                        year: undefined,
-                                    })}
-                                </time>
-                                <p>
-                                    <span className="sd-label">
-                                        {pending
-                                            ? "Requested schedule"
-                                            : active || past
-                                              ? "Scheduled time"
-                                              : "Confirmed schedule"}
-                                        {" · "}
-                                        {slot.date.slice(0, 4)}
-                                    </span>
-                                    <strong>
-                                        {formatTime(slot.startTime)} &ndash;{" "}
-                                        {formatTime(slot.endTime)}
-                                    </strong>
-                                </p>
-                            </div>
-                            {slot.instructor && (
-                                <p className="sd-fact">
-                                    <Icon name="user" size={17} />
-                                    <span className="sd-label">Instructor</span>
-                                    <span>{slot.instructor}</span>
-                                </p>
-                            )}
-                        </div>
+                    {showEstimate && estimate && (
+                        <span>
+                            Estimated start{" "}
+                            <strong>
+                                {estimate.slice(0, 10) !==
+                                    (scheduleDate ?? slot?.date) &&
+                                    formatDate(estimate.slice(0, 10)) + " "}
+                                {formatTime(estimate.slice(11, 16))}
+                            </strong>
+                        </span>
                     )}
-                    {!slot && !showEstimate && !active && (
-                        <p>Schedule unavailable. Check your booking details.</p>
+                    {active && session?.actualStartAt && (
+                        <span>
+                            Actual start{" "}
+                            <strong>
+                                {formatTime(
+                                    session.actualStartAt.slice(11, 16),
+                                )}
+                            </strong>
+                        </span>
                     )}
-                    {past && (
-                        <p className="sd-note">
-                            The scheduled time has passed. Check the booking
-                            details before choosing another slot.
-                        </p>
-                    )}
-                    {item.state === "waiting" && (
-                        <p className="sd-note">
-                            Awaiting a start update. Refresh to check your
-                            status.
-                        </p>
-                    )}
-                    {(position !== undefined ||
-                        showEstimate ||
-                        (active && session?.actualStartAt)) && (
-                        <div className="sd-queue">
-                            {position !== undefined && (
-                                <span>
-                                    Queue position <strong>#{position}</strong>
-                                </span>
-                            )}
-                            {showEstimate && estimate && (
-                                <span>
-                                    Estimated start{" "}
-                                    <strong>
-                                        {estimate.slice(0, 10) !== slot?.date &&
-                                            formatDate(estimate.slice(0, 10)) +
-                                                " "}
-                                        {formatTime(estimate.slice(11, 16))}
-                                    </strong>
-                                </span>
-                            )}
-                            {active && session?.actualStartAt && (
-                                <span>
-                                    Actual start{" "}
-                                    <strong>
-                                        {formatTime(
-                                            session.actualStartAt.slice(11, 16),
-                                        )}
-                                    </strong>
-                                </span>
-                            )}
-                        </div>
-                    )}
-                </>
+                </div>
             )}
             <div className="sd-footer">
                 {pending && !past && !carried && (

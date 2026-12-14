@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link } from "react-router";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
@@ -10,12 +10,7 @@ import {
 } from "../../context/StudentDataContext.tsx";
 
 type FilterStatus =
-    | "All"
-    | "Pending"
-    | "Approved"
-    | "Completed"
-    | "Cancelled"
-    | "No Show";
+    "All" | "Pending" | "Approved" | "Completed" | "Cancelled" | "No Show";
 const PAGE_SIZE = 6;
 
 function StatusBadge({ status }: { status: BookingStatus }) {
@@ -31,10 +26,22 @@ function StatusBadge({ status }: { status: BookingStatus }) {
     );
 }
 
+function shortenReference(reference: string) {
+    return reference.length > 18
+        ? `${reference.slice(0, 10)}…${reference.slice(-5)}`
+        : reference;
+}
+
 export default function Bookings() {
-    const navigate = useNavigate();
-    const { myBookings, getSlot, getBookingSchedule, isInitialLoading } =
-        useStudentData();
+    const {
+        myBookings,
+        getSlot,
+        getBookingSchedule,
+        isInitialLoading,
+        isLoading,
+        loadError,
+        refresh,
+    } = useStudentData();
     const [filter, setFilter] = useState<FilterStatus>("All");
     const [query, setQuery] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
@@ -60,11 +67,11 @@ export default function Bookings() {
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }, [myBookings, filter, query, getSlot]);
 
-    useEffect(() => {
-        setCurrentPage(1);
-    }, []);
-
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    useEffect(() => {
+        setCurrentPage((page) => Math.min(page, totalPages));
+    }, [totalPages]);
+
     const startIndex = (currentPage - 1) * PAGE_SIZE;
     const paginatedBookings = filtered.slice(
         startIndex,
@@ -96,73 +103,110 @@ export default function Bookings() {
     if (isInitialLoading) return <PageSkeleton kind="bookings" />;
 
     return (
-        <main className="student-page">
+        <main className="student-page my-bookings">
             <div className="page-header">
                 <div>
-                    <span className="eyebrow">Your consultation history</span>
                     <h1>My bookings</h1>
-                    <p>
-                        Track request status, review consultation details, and
-                        manage eligible bookings.
-                    </p>
+                    <p>View and manage your consultation bookings.</p>
                 </div>
-                <button
+                <Link
                     className="primary-button book-consultation"
-                    type="button"
-                    onClick={() => navigate("/student/slots")}
+                    to="/student/slots"
                 >
                     <Icon name="calendar" size={18} />
                     Book a consultation
-                </button>
+                </Link>
             </div>
 
             <section className="panel booking-list-panel">
                 <div className="table-toolbar">
                     <div
-                        className="tabs"
-                        role="tablist"
+                        className="booking-filters-viewport"
+                        role="group"
                         aria-label="Filter bookings"
                     >
-                        {filters.map((value) => (
-                            <button
-                                key={value}
-                                type="button"
-                                role="tab"
-                                aria-selected={filter === value}
-                                className={filter === value ? "active" : ""}
-                                onClick={() => setFilter(value)}
-                            >
-                                {value}
-                                <span>{countFor(value)}</span>
-                            </button>
-                        ))}
+                        <div className="tabs booking-filters">
+                            {filters.map((value) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    aria-label={`${value} bookings (${countFor(value)})`}
+                                    aria-pressed={filter === value}
+                                    className={filter === value ? "active" : ""}
+                                    onClick={() => {
+                                        setFilter(value);
+                                        setCurrentPage(1);
+                                    }}
+                                >
+                                    {value}
+                                    <span>{countFor(value)}</span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
-                    <label className="search-box">
-                        <Icon name="file" size={15} />
+                    <label className="search-box booking-search">
+                        <Icon name="search" size={16} />
                         <input
                             type="search"
                             value={query}
-                            onChange={(event) => setQuery(event.target.value)}
+                            onChange={(event) => {
+                                setQuery(event.target.value);
+                                setCurrentPage(1);
+                            }}
                             placeholder="Search bookings"
                             aria-label="Search bookings"
+                            autoComplete="off"
                         />
                     </label>
                 </div>
 
-                {filtered.length > 0 ? (
+                {loadError && (
+                    <div className="bookings-load-error" role="alert">
+                        <Icon name="info" size={16} />
+                        <p>
+                            {myBookings.length === 0
+                                ? "We couldn’t load your bookings."
+                                : "Couldn’t refresh bookings. Your previously loaded information is shown."}{" "}
+                            {loadError}
+                        </p>
+                        <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={isLoading}
+                            onClick={() =>
+                                void refresh().catch(() => undefined)
+                            }
+                        >
+                            {isLoading ? "Retrying…" : "Retry"}
+                        </button>
+                    </div>
+                )}
+                {isLoading && !loadError && (
+                    <p
+                        className="bookings-refresh-status"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        {myBookings.length === 0
+                            ? "Loading bookings…"
+                            : "Updating bookings…"}
+                    </p>
+                )}
+
+                {isLoading && myBookings.length === 0 ? null : filtered.length >
+                  0 ? (
                     <>
                         <div className="table-scroll">
-                            <table>
+                            <table aria-label="My consultation bookings">
                                 <thead>
                                     <tr>
-                                        <th>Booking reference</th>
-                                        <th>Consultation</th>
-                                        <th>Date &amp; time</th>
-                                        <th>Facilitator</th>
-                                        <th className="status-col">
+                                        <th scope="col">Consultation</th>
+                                        <th scope="col">Date &amp; time</th>
+                                        <th scope="col">Facilitator</th>
+                                        <th className="status-col" scope="col">
                                             Booking status
                                         </th>
-                                        <th>Details</th>
+                                        <th scope="col">Details</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -173,97 +217,78 @@ export default function Bookings() {
                                         );
                                         return (
                                             <tr key={booking.reference}>
-                                                <td>
-                                                    <strong>
-                                                        {booking.reference}
-                                                    </strong>
-                                                    <span>
-                                                        Submitted{" "}
-                                                        {new Date(
-                                                            booking.createdAt,
-                                                        ).toLocaleDateString(
-                                                            "en-PH",
-                                                            {
-                                                                month: "short",
-                                                                day: "numeric",
-                                                                year: "numeric",
-                                                            },
-                                                        )}
-                                                    </span>
-                                                </td>
-                                                <td>
+                                                <td className="consultation-cell">
                                                     <strong>
                                                         {booking.purpose}
                                                     </strong>
                                                     <span>
-                                                        {slot?.topic ??
-                                                            "Consultation slot"}
+                                                        Ref{" "}
+                                                        <span
+                                                            className="booking-reference"
+                                                            aria-label={`Booking reference ${booking.reference}`}
+                                                            title={
+                                                                booking.reference
+                                                            }
+                                                        >
+                                                            {shortenReference(
+                                                                booking.reference,
+                                                            )}
+                                                        </span>
                                                     </span>
                                                 </td>
-                                                <td>
+                                                <td data-label="Date & time">
                                                     <strong>
                                                         {booking.carryForward
                                                             ? "Awaiting available slot"
-                                                            : slot
+                                                            : slot &&
+                                                                schedule?.date
                                                               ? formatDate(
-                                                                    schedule?.date ??
-                                                                        slot.date,
-                                                                    {
-                                                                        year: undefined,
-                                                                    },
+                                                                    schedule.date,
                                                                 )
-                                                              : "Schedule unavailable"}
+                                                              : slot
+                                                                ? formatDate(
+                                                                      slot.date,
+                                                                  )
+                                                                : "Schedule unavailable"}
                                                     </strong>
                                                     <span>
                                                         {booking.carryForward
-                                                            ? `Priority for ${formatDate(booking.carryForwardDate ?? slot?.date ?? "")}`
-                                                            : booking.status ===
-                                                                "No Show"
-                                                              ? "Please book another available consultation slot."
-                                                              : slot
-                                                                ? formatTime(
-                                                                      schedule?.startTime ??
-                                                                          slot.startTime,
-                                                                  ) +
-                                                                  " – " +
-                                                                  formatTime(
-                                                                      schedule?.endTime ??
-                                                                          slot.endTime,
-                                                                  )
-                                                                : "Check support details"}
+                                                            ? booking.carryForwardDate
+                                                                ? `Priority from ${formatDate(booking.carryForwardDate)}`
+                                                                : "Priority for the next available slot"
+                                                            : slot
+                                                              ? `${formatTime(schedule?.startTime ?? slot.startTime)} – ${formatTime(schedule?.endTime ?? slot.endTime)}`
+                                                              : "Check booking details"}
                                                     </span>
                                                 </td>
-                                                <td>
+                                                <td data-label="Facilitator">
                                                     <strong>
-                                                        {slot?.instructor ??
+                                                        {slot?.instructor ||
                                                             "Not assigned"}
                                                     </strong>
-                                                    <span>
-                                                        {slot?.location ?? ""}
-                                                    </span>
                                                 </td>
                                                 <td className="status-cell">
                                                     <StatusBadge
                                                         status={booking.status}
                                                     />
                                                 </td>
-                                                <td>
-                                                    <button
+                                                <td className="details-cell">
+                                                    <Link
                                                         className="view-button"
-                                                        type="button"
-                                                        onClick={() =>
-                                                            navigate(
-                                                                "/student/bookings/" +
-                                                                    booking.reference,
+                                                        to={
+                                                            "/student/bookings/" +
+                                                            encodeURIComponent(
+                                                                booking.reference,
                                                             )
                                                         }
+                                                        aria-label={`View details for ${booking.purpose}, reference ${booking.reference}`}
                                                     >
                                                         View details{" "}
                                                         <Icon
                                                             name="arrow"
                                                             size={14}
                                                         />
-                                                    </button>
+                                                    </Link>
                                                 </td>
                                             </tr>
                                         );
@@ -277,84 +302,82 @@ export default function Bookings() {
                                 {filtered.length} booking
                                 {filtered.length === 1 ? "" : "s"}
                             </span>
-                            <div className="pagination-controls">
-                                <button
-                                    type="button"
-                                    aria-label="Previous page"
-                                    disabled={currentPage === 1}
-                                    onClick={() =>
-                                        setCurrentPage((p) =>
-                                            Math.max(1, p - 1),
-                                        )
-                                    }
+                            {totalPages > 1 && (
+                                <nav
+                                    className="pagination-controls"
+                                    aria-label="Booking pages"
                                 >
-                                    ‹
-                                </button>
-                                {Array.from(
-                                    { length: totalPages },
-                                    (_, i) => i + 1,
-                                ).map((page) => (
                                     <button
-                                        key={page}
                                         type="button"
-                                        className={
-                                            currentPage === page ? "active" : ""
-                                        }
-                                        onClick={() => setCurrentPage(page)}
-                                        aria-current={
-                                            currentPage === page
-                                                ? "page"
-                                                : undefined
+                                        aria-label="Previous page"
+                                        disabled={currentPage === 1}
+                                        onClick={() =>
+                                            setCurrentPage((page) =>
+                                                Math.max(1, page - 1),
+                                            )
                                         }
                                     >
-                                        {page}
+                                        ‹
                                     </button>
-                                ))}
-                                <button
-                                    type="button"
-                                    aria-label="Next page"
-                                    disabled={currentPage === totalPages}
-                                    onClick={() =>
-                                        setCurrentPage((p) =>
-                                            Math.min(totalPages, p + 1),
-                                        )
-                                    }
-                                >
-                                    ›
-                                </button>
-                            </div>
+                                    {Array.from(
+                                        { length: totalPages },
+                                        (_, i) => i + 1,
+                                    ).map((page) => (
+                                        <button
+                                            key={page}
+                                            type="button"
+                                            className={
+                                                currentPage === page
+                                                    ? "active"
+                                                    : ""
+                                            }
+                                            onClick={() => setCurrentPage(page)}
+                                            aria-current={
+                                                currentPage === page
+                                                    ? "page"
+                                                    : undefined
+                                            }
+                                        >
+                                            {page}
+                                        </button>
+                                    ))}
+                                    <button
+                                        type="button"
+                                        aria-label="Next page"
+                                        disabled={currentPage === totalPages}
+                                        onClick={() =>
+                                            setCurrentPage((page) =>
+                                                Math.min(totalPages, page + 1),
+                                            )
+                                        }
+                                    >
+                                        ›
+                                    </button>
+                                </nav>
+                            )}
                         </div>
                     </>
                 ) : (
-                    <div className="empty-state panel-empty">
-                        <div className="empty-state-icon">
-                            <Icon
-                                name={
-                                    myBookings.length === 0 ? "file" : "search"
-                                }
-                                size={23}
-                            />
-                        </div>
+                    <div className="empty-state booking-empty">
                         <h2>
                             {myBookings.length === 0
                                 ? "No bookings yet"
-                                : "No matching bookings"}
+                                : query.trim()
+                                  ? "No matching bookings"
+                                  : `No ${
+                                        filter === "Cancelled"
+                                            ? "cancelled or rejected"
+                                            : filter.toLowerCase()
+                                    } bookings`}
                         </h2>
                         <p>
                             {myBookings.length === 0
-                                ? "When you book a consultation, its reference, schedule, and status will appear here."
-                                : "Try another status filter or a different search term."}
+                                ? "Your consultation bookings will appear here."
+                                : query.trim()
+                                  ? "No bookings match your current search and status filter."
+                                  : "There are no bookings in this status. Choose another filter to see more."}
                         </p>
-                        {myBookings.length === 0 ? (
-                            <button
-                                className="primary-button"
-                                type="button"
-                                onClick={() => navigate("/student/slots")}
-                            >
-                                View available slots{" "}
-                                <Icon name="arrow" size={16} />
-                            </button>
-                        ) : (
+                        {myBookings.length > 0 && (
                             <button
                                 className="secondary-button"
                                 type="button"

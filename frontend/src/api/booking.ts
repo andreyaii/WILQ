@@ -34,6 +34,12 @@ export type ApiBooking = {
     slotEndTime: string;
     instructor: string;
     reviewResult: string | null;
+    reviewHistory?: {
+        reviewResult: string | null;
+        reviewedAt: string | null;
+    }[];
+    cancelledAt?: string | null;
+    noShowAt?: string | null;
     deleted: boolean;
     slotOpen: boolean;
     slotCapacity: number;
@@ -42,6 +48,20 @@ export type ApiBooking = {
     movedForward: boolean;
     carryForward: boolean;
     carryForwardDate: string | null;
+};
+
+export type BookingVerification = {
+    reference: string;
+    groupName: string;
+    groupCode: string;
+    consultationStart: string;
+    consultationEnd: string;
+    bookingType: string;
+    instructor: string;
+    operationalStatus: string;
+    bookingStatus: string;
+    reviewResult: string | null;
+    reviewStatus: string;
 };
 
 export type EndForTodayResponse = {
@@ -62,9 +82,17 @@ export const getStudentBookings = () =>
 export const getNasBookings = () => api.get<ApiBooking[]>("/nas/bookings");
 export const getInstructorBookings = () =>
     api.get<ApiBooking[]>("/instructor/bookings");
+export const verifyNasBooking = (reference: string) =>
+    api.get<BookingVerification>(
+        `/nas/bookings/verification/${encodeURIComponent(reference)}`,
+    );
+export const verifyInstructorBooking = (reference: string) =>
+    api.get<BookingVerification>(
+        `/instructor/bookings/verification/${encodeURIComponent(reference)}`,
+    );
 
-export const createBooking = (slotId: number, purpose: string, notes: string) =>
-    api.post<ApiBooking>("/student/bookings", { slotId, purpose, notes });
+export const createBooking = (slotId: number, purpose: string) =>
+    api.post<ApiBooking>("/student/bookings", { slotId, purpose });
 
 export const cancelBooking = (id: number) =>
     api.delete<ApiBooking>(`/student/bookings/${id}`);

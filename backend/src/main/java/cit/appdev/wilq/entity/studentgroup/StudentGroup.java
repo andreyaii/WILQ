@@ -42,6 +42,7 @@ public class StudentGroup {
     private String projectType;
 
     private String program;
+    @Column(name = "section", nullable = true)
     private String section;
     private String email;
     private String contactNumber;

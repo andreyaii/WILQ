@@ -10,7 +10,6 @@ type SkeletonKind =
     | "student-profile"
     | "staff-profile"
     | "slots"
-    | "confirmation"
     | "booking-details"
     | "session-management";
 
@@ -33,14 +32,16 @@ function Block({
 function PageHeader({
     titleWidth = "42%",
     withAction = false,
+    showEyebrow = true,
 }: {
     titleWidth?: string;
     withAction?: boolean;
+    showEyebrow?: boolean;
 }) {
     return (
         <div className="page-header skeleton-page-header">
             <div>
-                <Block className="skeleton-eyebrow" />
+                {showEyebrow && <Block className="skeleton-eyebrow" />}
                 <Block
                     className="skeleton-heading"
                     style={{ width: titleWidth }}
@@ -331,33 +332,25 @@ function Calendar() {
 function BookingDetails() {
     return (
         <>
-            <PageHeader titleWidth="35%" withAction />
-            <div className="details-layout">
-                <div>
-                    <section className="panel booking-detail-card">
-                        <div className="detail-card-heading">
-                            <Block className="skeleton-stat-icon" />
-                            <Lines count={2} />
-                        </div>
-                        <div className="detail-grid skeleton-detail-grid">
-                            {Array.from({ length: 6 }, (_, index) => (
-                                <Lines count={2} key={index} />
-                            ))}
-                        </div>
-                    </section>
-                    <section className="panel updates-card">
-                        <Lines count={5} />
-                    </section>
-                </div>
-                <aside>
-                    <section className="panel queue-card">
-                        <Lines count={5} />
-                        <Block className="skeleton-button" />
-                    </section>
-                    <section className="panel instructions">
-                        <Lines count={4} />
-                    </section>
-                </aside>
+            <PageHeader titleWidth="35%" withAction showEyebrow={false} />
+            <div className="booking-details-content">
+                <section className="panel booking-overview-card">
+                    <div className="booking-details-skeleton-heading">
+                        <Lines count={1} />
+                        <Block className="skeleton-badge" />
+                    </div>
+                    <div className="booking-details-skeleton-facts">
+                        {Array.from({ length: 2 }, (_, index) => (
+                            <Lines count={2} key={index} />
+                        ))}
+                    </div>
+                    <div className="booking-details-skeleton-meta">
+                        <Lines count={2} />
+                    </div>
+                </section>
+                <section className="panel booking-history-card">
+                    <Lines count={3} />
+                </section>
             </div>
         </>
     );
@@ -415,15 +408,16 @@ export default function PageSkeleton({ kind }: { kind: SkeletonKind }) {
             content = <Dashboard staff instructor />;
             break;
         case "bookings":
+            className = "my-bookings";
             content = (
                 <>
-                    <PageHeader withAction />
+                    <PageHeader withAction showEyebrow={false} />
                     <section className="panel booking-list-panel">
                         <div className="skeleton-table-toolbar">
                             <Block className="skeleton-toggle" />
                             <Block className="skeleton-input" />
                         </div>
-                        <BookingTable />
+                        <BookingTable columns={5} />
                     </section>
                 </>
             );
@@ -469,35 +463,12 @@ export default function PageSkeleton({ kind }: { kind: SkeletonKind }) {
             content = (
                 <>
                     <PageHeader titleWidth="32%" withAction />
-                    <Block className="skeleton-stepper" />
                     <Calendar />
                 </>
             );
             break;
-        case "confirmation":
-            content = (
-                <>
-                    <PageHeader titleWidth="34%" />
-                    <Block className="skeleton-stepper" />
-                    <div className="review-layout">
-                        <section className="panel confirm-card">
-                            <div className="review-hero">
-                                <Block className="skeleton-stat-icon" />
-                                <Lines count={2} />
-                            </div>
-                            <div className="skeleton-confirm-fields">
-                                <Lines count={6} />
-                            </div>
-                            <Block className="skeleton-button" />
-                        </section>
-                        <aside className="panel instructions">
-                            <Lines count={5} />
-                        </aside>
-                    </div>
-                </>
-            );
-            break;
         case "booking-details":
+            className = "booking-details-page";
             content = <BookingDetails />;
             break;
         case "session-management":

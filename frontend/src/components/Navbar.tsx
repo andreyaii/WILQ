@@ -15,7 +15,6 @@ export type Route =
     | "/login"
     | "/student/dashboard"
     | "/student/slots"
-    | "/student/booking-confirmation"
     | "/student/bookings"
     | "/student/bookings/:bookingId"
     | "/student/profile"
@@ -24,6 +23,7 @@ export type Route =
     | "/nas/bookings"
     | "/nas/queue"
     | "/nas/profile"
+    | "/booking-verification"
     | "/instructor/dashboard"
     | "/instructor/profile"
     | "/instructor/session-management";
@@ -314,9 +314,7 @@ export function StudentSidebar({
     const isActive = (path: Route) =>
         path === "/student/bookings"
             ? route === path || route.startsWith(path + "/")
-            : route === path ||
-              (path === "/student/slots" &&
-                  route.startsWith("/student/booking-confirmation"));
+            : route === path;
 
     const goTo = (path: Route) => {
         navigate(path);
@@ -404,6 +402,11 @@ const nasNavItems: { label: string; path: Route; icon: IconName }[] = [
     { label: "Dashboard", path: "/nas/dashboard", icon: "grid" },
     { label: "Submitted Bookings", path: "/nas/bookings", icon: "file" },
     { label: "Consultation Queue", path: "/nas/queue", icon: "users" },
+    {
+        label: "Booking verification",
+        path: "/booking-verification",
+        icon: "search",
+    },
     { label: "Profile", path: "/nas/profile", icon: "user" },
 ];
 
@@ -443,10 +446,18 @@ export function NasSidebar({
                             type="button"
                             className={
                                 "nav-item " +
-                                (route === item.path ? "active" : "")
+                                (route === item.path ||
+                                (item.path === "/booking-verification" &&
+                                    route.startsWith("/booking-verification/"))
+                                    ? "active"
+                                    : "")
                             }
                             aria-current={
-                                route === item.path ? "page" : undefined
+                                route === item.path ||
+                                (item.path === "/booking-verification" &&
+                                    route.startsWith("/booking-verification/"))
+                                    ? "page"
+                                    : undefined
                             }
                             onClick={() => goTo(item.path)}
                         >
@@ -495,6 +506,11 @@ const instructorNavItems: { label: string; path: Route; icon: IconName }[] = [
         path: "/instructor/session-management",
         icon: "calendar",
     },
+    {
+        label: "Booking verification",
+        path: "/booking-verification",
+        icon: "search",
+    },
     { label: "Profile", path: "/instructor/profile", icon: "user" },
 ];
 
@@ -530,7 +546,10 @@ export function InstructorSidebar({
                 <nav aria-label="Instructor navigation">
                     <span className="nav-label">Workspace</span>
                     {instructorNavItems.map((item) => {
-                        const active = route === item.path;
+                        const active =
+                            route === item.path ||
+                            (item.path === "/booking-verification" &&
+                                route.startsWith("/booking-verification/"));
                         return (
                             <button
                                 key={item.path}

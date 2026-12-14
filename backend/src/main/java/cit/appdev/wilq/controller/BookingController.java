@@ -7,6 +7,7 @@ import cit.appdev.wilq.dto.request.booking.ReviewRequest;
 import cit.appdev.wilq.dto.request.booking.QueueSwapRequest;
 import cit.appdev.wilq.dto.request.slot.SlotRequest;
 import cit.appdev.wilq.dto.response.BookingResponse;
+import cit.appdev.wilq.dto.response.BookingVerificationResponse;
 import cit.appdev.wilq.dto.response.EndForTodayResponse;
 import cit.appdev.wilq.dto.response.SlotResponse;
 import cit.appdev.wilq.dto.response.StudentNotificationResponse;
@@ -75,6 +76,11 @@ public class BookingController {
         return service.all();
     }
 
+    @GetMapping("/nas/bookings/verification/{reference}")
+    public BookingVerificationResponse verifyNasBooking(@PathVariable String reference) {
+        return service.verifyForNas(reference);
+    }
+
     @PostMapping("/nas/bookings/{id}/review")
     public BookingResponse review(@AuthenticationPrincipal AuthenticatedAccount a, @PathVariable Long id,
             @Valid @RequestBody ReviewRequest r) {
@@ -111,6 +117,13 @@ public class BookingController {
     @GetMapping("/instructor/bookings")
     public List<BookingResponse> queue(@AuthenticationPrincipal AuthenticatedAccount a) {
         return service.instructorQueue(a.id());
+    }
+
+    @GetMapping("/instructor/bookings/verification/{reference}")
+    public BookingVerificationResponse verifyInstructorBooking(
+            @AuthenticationPrincipal AuthenticatedAccount a,
+            @PathVariable String reference) {
+        return service.verifyForInstructor(a.id(), reference);
     }
 
     @PostMapping("/instructor/bookings/move-remaining")

@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
 import java.util.Locale;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -27,11 +28,23 @@ public class StudentService {
                         "Student not found"));
     }
 
+    public String normalizedNumber(StudentRequest request) {
+        return request.getStudentNumber().trim().toUpperCase(Locale.ROOT);
+    }
+
+    public boolean existsByNumber(String number) {
+        return students.existsById(number);
+    }
+
+    public Optional<Student> emailOwner(StudentRequest request) {
+        return students.findByEmailIgnoreCase(request.getEmail().trim().toLowerCase(Locale.ROOT));
+    }
+
     public Student saveProfile(StudentRequest request) {
-        String studentNumber = request.getStudentNumber().trim().toUpperCase(Locale.ROOT);
+        String studentNumber = normalizedNumber(request);
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
 
-        students.findByEmailIgnoreCase(email)
+        emailOwner(request)
                 .filter(existing -> !existing.getStudentNumber().equals(studentNumber))
                 .ifPresent(existing -> {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already belongs to another student");

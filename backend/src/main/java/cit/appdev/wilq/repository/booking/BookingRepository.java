@@ -17,6 +17,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface BookingRepository extends JpaRepository<Booking, Long> {
+    Optional<Booking> findByReference(String reference);
+
     // Find a student group's bookings, newest submissions first
     List<Booking> findByStudentGroup_IdOrderBySubmittedAtDesc(Long id);
 

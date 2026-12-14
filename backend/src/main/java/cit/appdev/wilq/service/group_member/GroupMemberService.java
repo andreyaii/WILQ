@@ -4,6 +4,7 @@ import cit.appdev.wilq.service.studentgroup.StudentGroupService;
 import cit.appdev.wilq.service.student.StudentService;
 import cit.appdev.wilq.dto.request.groupmember.GroupMemberRequest;
 import cit.appdev.wilq.dto.response.GroupMemberResponse;
+import cit.appdev.wilq.exception.GroupProfileIncompleteException;
 import cit.appdev.wilq.entity.student.Student;
 import cit.appdev.wilq.entity.studentgroup.StudentGroup;
 import cit.appdev.wilq.mapper.GroupMemberMapper;
@@ -49,20 +50,37 @@ public class GroupMemberService {
 
     public GroupMemberResponse add(Long groupId, GroupMemberRequest request) {
         StudentGroup group = lock(groupId);
-        if (!request.isLeader()
-                && members.findByStudentGroup_Id(groupId).stream().filter(member -> !member.isLeader()).count() >= 4) {
+        if (!isProfileComplete(group)) {
+            throw new GroupProfileIncompleteException();
+        }
+        if (members.findByStudentGroup_Id(groupId).stream().filter(member -> !member.isLeader()).count() >= 4) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A group can have at most four additional members");
         }
         String studentNumber = request.getStudentNumber().trim().toUpperCase(Locale.ROOT);
         if (members.existsByStudent_StudentNumber(studentNumber)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Student already belongs to a group");
         }
-        if (request.isLeader() && members.findByStudentGroup_IdAndIsLeaderTrue(groupId).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Group already has a leader");
-        }
         Student student = students.saveProfile(request);
         return GroupMemberMapper
-                .toResponse(members.save(GroupMemberMapper.toEntity(group, student, request.isLeader())));
+                .toResponse(members.save(GroupMemberMapper.toEntity(group, student, false)));
+    }
+
+    private boolean isProfileComplete(StudentGroup group) {
+        if (group.getGroupName() == null || group.getGroupName().isBlank()) return false;
+        if (group.getProgram() == null || group.getProgram().isBlank()) return false;
+        if (!"Not applicable".equals(group.getProgram())
+                && ("BSCS".equals(group.getProgram()) || "BSIT".equals(group.getProgram()))
+                && (group.getSection() == null || group.getSection().isBlank())) return false;
+        return members.findByStudentGroup_IdAndIsLeaderTrue(group.getId())
+                .map(m -> {
+                    Student student = m.getStudent();
+                    return student != null
+                            && student.getStudentNumber() != null && !student.getStudentNumber().isBlank()
+                            && student.getFirstName() != null && !student.getFirstName().isBlank()
+                            && student.getLastName() != null && !student.getLastName().isBlank()
+                            && student.getEmail() != null && !student.getEmail().isBlank();
+                })
+                .orElse(false);
     }
 
 }

@@ -444,54 +444,6 @@
     font-size: var(--type-body);
     margin-top: 3px;
 }
-.student-dashboard .sd-purpose {
-    font-size: 1.25rem;
-    font-weight: 700;
-}
-.student-dashboard .sd-schedule {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-    align-items: center;
-    gap: 14px 24px;
-    margin-top: 6px;
-}
-.student-dashboard .sd-fact {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 8px;
-}
-.student-dashboard .sd-fact svg {
-    grid-row: span 2;
-}
-.student-dashboard .sd-when {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-.student-dashboard .sd-when p {
-    display: grid;
-    gap: 2px;
-}
-.student-dashboard .sd-when p strong {
-    font-size: 1.0625rem;
-    font-weight: 600;
-}
-.student-dashboard .sd-date {
-    display: grid;
-    justify-items: center;
-    min-width: 60px;
-    padding: 6px 8px;
-    color: var(--navy);
-    background: var(--blue-soft);
-    border-radius: 10px;
-    font-size: var(--type-small);
-    font-weight: 600;
-}
-.student-dashboard .sd-date strong {
-    font-size: 1.5rem;
-    line-height: var(--leading-tight);
-}
 .student-dashboard .sd-note,
 .student-dashboard .sd-queue {
     display: flex;
@@ -500,7 +452,6 @@
     gap: 4px 10px;
     margin-block: 3px;
 }
-.student-dashboard .sd-fact svg,
 .student-dashboard .sd-note svg {
     color: var(--secondary);
     flex-shrink: 0;
@@ -520,12 +471,11 @@
     flex-wrap: wrap;
     gap: 4px 12px;
     margin-top: auto;
-    padding-top: 8px;
+    padding-top: 0;
 }
 .student-dashboard .sd-footer:has(.sd-link + .sd-link),
 .student-dashboard .sd-footer:has(.sd-note) {
     margin-top: 14px;
-    border-top: 1px solid #ece9e6;
 }
 .student-dashboard .sd-footer .sd-link:last-child {
     margin-left: auto;
@@ -695,6 +645,13 @@
     }
     .student-dashboard .panel {
         padding: 16px;
+    }
+    .student-dashboard .booking-summary-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+    .student-dashboard .booking-qr {
+        justify-items: start;
     }
     .student-dashboard .sd-history li {
         grid-template-columns: minmax(0, 1fr);

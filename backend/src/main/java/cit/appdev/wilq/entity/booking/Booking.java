@@ -58,6 +58,12 @@ public class Booking {
     @Column(nullable = false)
     private LocalDateTime submittedAt;
 
+    @Column(name = "cancelled_at", nullable = true)
+    private LocalDateTime cancelledAt;
+
+    @Column(name = "no_show_at", nullable = true)
+    private LocalDateTime noShowAt;
+
     @Column(nullable = false)
     private LocalDateTime expectedStartTime;
 

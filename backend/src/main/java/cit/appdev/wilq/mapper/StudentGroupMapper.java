@@ -17,8 +17,16 @@ public class StudentGroupMapper {
     public static StudentGroup updateEntity(StudentGroup group, StudentGroupRequest request) {
         group.setGroupName(request.getGroupName());
         group.setProjectType(request.getProjectType());
-        group.setProgram(request.getProgram());
-        group.setSection(request.getSection());
+        String oldProgram = group.getProgram();
+        String oldSection = group.getSection();
+        String program = request.getProgram() == null ? null : request.getProgram().trim();
+        String section = request.getSection() == null ? null : request.getSection().trim();
+        group.setProgram(program);
+        if ("Not applicable".equals(program)) {
+            group.setSection("Not applicable".equals(oldProgram) ? oldSection : null);
+        } else {
+            group.setSection(section == null || section.isBlank() ? null : section);
+        }
         group.setEmail(request.getEmail());
         group.setContactNumber(request.getContactNumber());
         group.setRepresentative(request.getRepresentative());
@@ -33,7 +41,8 @@ public class StudentGroupMapper {
                     .orElse("");
         }
         return new StudentGroupResponse(group.getId(), group.getAccount().getId(), group.getGroupName(),
-                group.getProjectType(), "WILQ-G" + group.getId(), group.getProgram(), group.getSection(),
+                group.getProjectType(), "WILQ-G" + group.getId(), group.getProgram(),
+                "Not applicable".equals(group.getProgram()) ? null : group.getSection(),
                 group.getEmail(), group.getContactNumber(), leader,
                 members.stream().map(GroupMemberMapper::toResponse).toList());
     }

@@ -40,7 +40,7 @@ export const updateStudentGroup = (profile: {
     groupName: string;
     projectType: string;
     program: string;
-    section: string;
+    section: string | null;
     email: string;
     contactNumber: string;
     representative: string;

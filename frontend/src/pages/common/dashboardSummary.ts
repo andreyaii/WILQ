@@ -4,6 +4,7 @@ import type {
     ConsultationSession,
     StudentProfile,
 } from "../../context/StudentDataContext";
+import { isGroupProfileComplete } from "./profileCompletion";
 
 export type DashboardStatus = BookingStatus | "In Progress" | "Paused";
 
@@ -29,21 +30,8 @@ export function dashboardState(
     return loadError ? "stale" : "ready";
 }
 
-export function isProfileIncomplete({
-    groupName,
-    program,
-    section,
-    leader,
-}: StudentProfile) {
-    return [
-        groupName,
-        program,
-        section,
-        leader.studentNumber,
-        leader.firstName,
-        leader.lastName,
-        leader.email,
-    ].some((value) => !value?.trim());
+export function isProfileIncomplete({ ...profile }: StudentProfile) {
+    return !isGroupProfileComplete(profile);
 }
 
 // Spring returns LocalDateTime in Manila time, without a UTC offset.

@@ -95,5 +95,6 @@ export async function verifyStudentSlot(slotId: string) {
             : !ids.has(slotId)
               ? "This consultation time is no longer available. Please choose another time."
               : "",
+        bookingReferences: bookings.map((booking) => booking.reference),
     };
 }

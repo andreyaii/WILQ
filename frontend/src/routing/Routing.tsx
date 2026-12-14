@@ -1,5 +1,11 @@
 import { lazy, Suspense, useState } from "react";
-import { Route, Routes, useLocation, useNavigate } from "react-router";
+import {
+    Navigate,
+    Route,
+    Routes,
+    useLocation,
+    useNavigate,
+} from "react-router";
 import {
     type Route as AppRoute,
     InstructorSidebar,
@@ -9,9 +15,11 @@ import {
 } from "../components/Navbar";
 import PageSkeleton from "../components/PageSkeleton";
 
+import { useAuth } from "../context/AuthContext";
 import { NasDataProvider } from "../context/NasDataContext";
 import { StudentDataProvider } from "../context/StudentDataContext";
 import Bookings from "../pages/common/Bookings";
+import BookingVerification from "../pages/common/BookingVerification";
 import Dashboard from "../pages/common/Dashboard";
 import Landing from "../pages/common/Landing";
 import Profile from "../pages/common/Profile";
@@ -22,7 +30,6 @@ import NasProfile from "../pages/nas/Profile";
 import QueueManagement from "../pages/nas/QueueManagement";
 import SubmittedBookings from "../pages/nas/SubmittedBookings";
 
-import BookingConfirmation from "../pages/studentgroup/BookingConfirmation";
 import BookingDetails from "../pages/studentgroup/BookingDetails";
 
 const Slots = lazy(() => import("../pages/studentgroup/Slots"));
@@ -35,18 +42,33 @@ import ScrollToTop from "./ScrollToTop";
 export default function Routing() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { currentUser } = useAuth();
 
     const [mobileOpen, setMobileOpen] = useState(false);
 
-    const isInstructorPage = location.pathname.startsWith("/instructor");
-    const isStudentPage = location.pathname.startsWith("/student");
-    const isNasPage = location.pathname.startsWith("/nas");
+    const isBookingVerificationPath =
+        location.pathname === "/booking-verification" ||
+        location.pathname.startsWith("/booking-verification/");
+    const isInstructorPage =
+        location.pathname.startsWith("/instructor") ||
+        (isBookingVerificationPath && currentUser?.role === "INSTRUCTOR");
+    const isStudentPage =
+        location.pathname.startsWith("/student") ||
+        (isBookingVerificationPath && currentUser?.role === "STUDENT_GROUP");
+    const isNasPage =
+        location.pathname.startsWith("/nas") ||
+        (isBookingVerificationPath && currentUser?.role === "NAS");
 
     const handleNavigate = (path: AppRoute) => {
         navigate(path);
     };
 
     const handleLogin = (role: RoleName) => {
+        if (isBookingVerificationPath && role !== "STUDENT_GROUP") {
+            navigate(location.pathname, { replace: true });
+            return;
+        }
+
         const dashboardPaths: Record<RoleName, string> = {
             STUDENT_GROUP: "/student/dashboard",
             NAS: "/nas/dashboard",
@@ -98,6 +120,16 @@ export default function Routing() {
                                     />
 
                                     <Route
+                                        path="/booking-verification"
+                                        element={<BookingVerification />}
+                                    />
+
+                                    <Route
+                                        path="/booking-verification/:reference"
+                                        element={<BookingVerification />}
+                                    />
+
+                                    <Route
                                         path="*"
                                         element={
                                             <NasDashboard mode="instructor" />
@@ -119,7 +151,9 @@ export default function Routing() {
                         />
 
                         <div className="student-main">
-                            <WorkspaceTopbar onOpen={() => setMobileOpen(true)} />
+                            <WorkspaceTopbar
+                                onOpen={() => setMobileOpen(true)}
+                            />
 
                             <div className="student-content">
                                 <Routes>
@@ -144,6 +178,16 @@ export default function Routing() {
                                     />
 
                                     <Route
+                                        path="/booking-verification"
+                                        element={<BookingVerification />}
+                                    />
+
+                                    <Route
+                                        path="/booking-verification/:reference"
+                                        element={<BookingVerification />}
+                                    />
+
+                                    <Route
                                         path="*"
                                         element={<NasDashboard />}
                                     />
@@ -162,9 +206,7 @@ export default function Routing() {
                     />
 
                     <div className="student-main">
-                        <WorkspaceTopbar
-                            onOpen={() => setMobileOpen(true)}
-                        />
+                        <WorkspaceTopbar onOpen={() => setMobileOpen(true)} />
 
                         <div className="student-content">
                             <Routes>
@@ -188,12 +230,24 @@ export default function Routing() {
 
                                 <Route
                                     path="/student/booking-confirmation"
-                                    element={<BookingConfirmation />}
+                                    element={
+                                        <Navigate
+                                            to="/student/slots"
+                                            replace
+                                            state={location.state}
+                                        />
+                                    }
                                 />
 
                                 <Route
                                     path="/student/booking-confirmation/review"
-                                    element={<BookingConfirmation isReview />}
+                                    element={
+                                        <Navigate
+                                            to="/student/slots"
+                                            replace
+                                            state={location.state}
+                                        />
+                                    }
                                 />
 
                                 <Route
@@ -214,6 +268,26 @@ export default function Routing() {
                                 <Route
                                     path="/student/support"
                                     element={<Support />}
+                                />
+
+                                <Route
+                                    path="/booking-verification"
+                                    element={
+                                        <Navigate
+                                            to="/student/dashboard"
+                                            replace
+                                        />
+                                    }
+                                />
+
+                                <Route
+                                    path="/booking-verification/:reference"
+                                    element={
+                                        <Navigate
+                                            to="/student/dashboard"
+                                            replace
+                                        />
+                                    }
                                 />
 
                                 <Route path="*" element={<Dashboard />} />
