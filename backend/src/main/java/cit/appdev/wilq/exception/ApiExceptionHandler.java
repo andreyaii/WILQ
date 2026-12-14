@@ -7,6 +7,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.Map;
+import java.util.LinkedHashMap;
+
+import cit.appdev.wilq.dto.request.account.StaffProfileRequest;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -41,7 +44,14 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> validation(MethodArgumentNotValidException e) {
+    public ResponseEntity<Map<String, Object>> validation(MethodArgumentNotValidException e) {
+        if (e.getBindingResult().getTarget() instanceof StaffProfileRequest) {
+            Map<String, String> errors = new LinkedHashMap<>();
+            for (var error : e.getBindingResult().getFieldErrors()) {
+                errors.put(error.getField(), error.getDefaultMessage());
+            }
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid staff profile", "fieldErrors", errors));
+        }
         return ResponseEntity.badRequest().body(Map.of("message", "Invalid request: "
                 + e.getBindingResult().getFieldErrors().stream().map(f -> f.getField()).distinct().toList()));
     }

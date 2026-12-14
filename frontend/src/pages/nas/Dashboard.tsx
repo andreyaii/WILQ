@@ -16,6 +16,13 @@ function timeRange(booking: NasBooking) {
         .join(" \u2013 ");
 }
 
+function scheduledTimeRange(booking: NasBooking) {
+    return [booking.scheduledStartTime, booking.scheduledEndTime]
+        .filter(Boolean)
+        .map(formatNasTime)
+        .join(" \u2013 ");
+}
+
 function WeekCalendar({
     bookings,
     todayKey,
@@ -349,19 +356,21 @@ export default function NasDashboard({
             : submissionFilter === "upcoming"
               ? upcomingSubmissions
               : allCompletedSubmissions;
-    const recent = instructorView
-        ? orderedBookings
-        : orderedBookings.slice(0, 8);
+    const recent = orderedBookings;
     const queuePreview = bookings
         .filter(
             (booking) =>
                 booking.status === "Valid" &&
                 booking.scheduledDate === todayKey,
         )
-        .sort((left, right) =>
-            `${left.scheduledDate}${left.scheduledStartTime}${left.instructor}`.localeCompare(
-                `${right.scheduledDate}${right.scheduledStartTime}${right.instructor}`,
-            ),
+        .sort(
+            (left, right) =>
+                left.queueOrder - right.queueOrder ||
+                left.scheduledStartTime.localeCompare(
+                    right.scheduledStartTime,
+                ) ||
+                left.instructor.localeCompare(right.instructor) ||
+                left.reference.localeCompare(right.reference),
         )
         .slice(0, 4);
     const calendarBookings = recent.filter(
@@ -417,18 +426,89 @@ export default function NasDashboard({
                 </section>
             ) : (
                 <>
-                    <section
-                        className="staff-metrics"
-                        aria-label="Booking summary"
-                    >
-                        {metrics.map(([label, value, icon]) => (
-                            <article key={label} className="panel">
-                                <span>{label}</span>
-                                <Icon name={icon} size={18} />
-                                <strong>{value}</strong>
-                            </article>
-                        ))}
-                    </section>
+                    <div className="staff-overview">
+                        <section
+                            className="staff-metrics"
+                            aria-label="Booking summary"
+                        >
+                            {metrics.map(([label, value, icon]) => (
+                                <article key={label} className="panel">
+                                    <div className="staff-metric-heading">
+                                        <span>{label}</span>
+                                        <Icon name={icon} size={16} />
+                                    </div>
+                                    <strong>{value}</strong>
+                                </article>
+                            ))}
+                        </section>
+                        <section className="panel sd-history staff-queue">
+                            <div className="sd-line">
+                                <h2>Today's queue</h2>
+                                {!instructorView && (
+                                    <Link className="sd-link" to="/nas/queue">
+                                        Manage queue{" "}
+                                        <Icon name="arrow" size={14} />
+                                    </Link>
+                                )}
+                            </div>
+                            {queuePreview.length ? (
+                                queuePreview.map((booking, index) => (
+                                    <div
+                                        className="nas-queue-preview-row"
+                                        key={booking.reference}
+                                    >
+                                        <span
+                                            className={
+                                                "nas-position" +
+                                                (index === 0 ? " first" : "")
+                                            }
+                                            aria-label={
+                                                "Preview position " + (index + 1)
+                                            }
+                                            title={
+                                                "Preview position " +
+                                                (index + 1) +
+                                                "; queue order " +
+                                                (booking.queueOrder + 1)
+                                            }
+                                        >
+                                            {index + 1}
+                                        </span>
+                                        <div>
+                                            <strong>{booking.groupName}</strong>
+                                            <span className="sd-submitted">
+                                                {scheduledTimeRange(booking) ||
+                                                    "Schedule unavailable"}
+                                            </span>
+                                            {!instructorView &&
+                                                booking.instructor !==
+                                                    "Not assigned" && (
+                                                    <span className="nas-queue-instructor">
+                                                        {booking.instructor}
+                                                    </span>
+                                                )}
+                                        </div>
+                                        <span
+                                            className={
+                                                "status nas-queue-state state-" +
+                                                booking.queueStatus
+                                                    .toLowerCase()
+                                                    .replace(" ", "-")
+                                            }
+                                        >
+                                            {booking.queueStatus}
+                                        </span>
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="sd-empty">
+                                    <p>
+                                        No valid bookings scheduled for today.
+                                    </p>
+                                </div>
+                            )}
+                        </section>
+                    </div>
                     <section className="panel">
                         <div className="sd-line">
                             <h2>Consultation bookings</h2>
@@ -543,53 +623,6 @@ export default function NasDashboard({
                                     </div>
                                 )}
                             </>
-                        )}
-                    </section>
-                    <section className="panel sd-history">
-                        <div className="sd-line">
-                            <h2>Today's queue</h2>
-                            {!instructorView && (
-                                <Link className="sd-link" to="/nas/queue">
-                                    Manage queue <Icon name="arrow" size={14} />
-                                </Link>
-                            )}
-                        </div>
-                        {queuePreview.length ? (
-                            queuePreview.map((booking, index) => (
-                                <div
-                                    className="nas-queue-preview-row"
-                                    key={booking.reference}
-                                >
-                                    <span
-                                        className={
-                                            "nas-position" +
-                                            (index === 0 ? " first" : "")
-                                        }
-                                    >
-                                        {index + 1}
-                                    </span>
-                                    <div>
-                                        <strong>{booking.groupName}</strong>
-                                        <span className="sd-submitted">
-                                            {booking.reference}
-                                        </span>
-                                    </div>
-                                    <span
-                                        className={
-                                            "status nas-queue-state state-" +
-                                            booking.queueStatus
-                                                .toLowerCase()
-                                                .replace(" ", "-")
-                                        }
-                                    >
-                                        {booking.queueStatus}
-                                    </span>
-                                </div>
-                            ))
-                        ) : (
-                            <div className="sd-empty">
-                                <p>No valid bookings scheduled for today.</p>
-                            </div>
                         )}
                     </section>
                 </>

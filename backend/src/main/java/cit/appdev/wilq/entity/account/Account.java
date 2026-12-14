@@ -41,9 +41,17 @@ public class Account implements UserDetails {
     @Column(nullable = false, unique = true)
     private String username;
 
+    @Column(name = "institutional_email")
+    private String email;
+
     @Column(nullable = false)
     @lombok.Setter
     private String password;
+
+    public void updateProfile(String username, String email) {
+        this.username = username;
+        this.email = email;
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

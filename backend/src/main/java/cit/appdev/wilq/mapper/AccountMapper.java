@@ -9,6 +9,7 @@ public class AccountMapper {
         return new AccountResponse(
                 account.getId(),
                 account.getUsername(),
-                account.getRole().getRoleName());
+                account.getRole().getRoleName(),
+                account.getEmail());
     }
 }

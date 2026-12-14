@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import cit.appdev.wilq.dto.request.account.PasswordRequest;
+import cit.appdev.wilq.dto.request.account.StaffProfileRequest;
 import cit.appdev.wilq.dto.response.AccountResponse;
 import cit.appdev.wilq.service.account.AccountService;
 import cit.appdev.wilq.security.AuthenticatedAccount;
@@ -26,6 +27,12 @@ public class AccountController {
     @GetMapping("/me")
     public AccountResponse getAccount(@AuthenticationPrincipal AuthenticatedAccount account) {
         return accountService.getAccount(account.id());
+    }
+
+    @PutMapping("/me")
+    public AccountResponse updateProfile(@AuthenticationPrincipal AuthenticatedAccount account,
+            @Valid @RequestBody StaffProfileRequest request) {
+        return accountService.updateProfile(account.id(), request);
     }
 
     @PutMapping("/password")
