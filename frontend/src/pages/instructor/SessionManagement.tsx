@@ -1,41 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
-import { getInstructorDayStatus } from "../../api/booking.ts";
-import { Icon } from "../../components/Icon.tsx";
-import PageSkeleton from "../../components/PageSkeleton.tsx";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getInstructorDayStatus, reopenToday } from "../../api/booking";
+import { formatConsultationTime } from "../../components/BookingConsultationInfo";
+import BookingReference from "../../components/BookingReference";
+import BookingStatusBadge from "../../components/BookingStatusBadge";
+import PageSkeleton from "../../components/PageSkeleton";
 import {
     manilaDateKey,
     slotHasPassed,
-} from "../../components/slotAvailability.ts";
-import { useAuth } from "../../context/AuthContext.tsx";
+} from "../../components/slotAvailability";
+import { useAuth } from "../../context/AuthContext";
 import {
-    type ConsultationSessionStatus,
-    type ConsultationSlot,
+    type Booking,
     formatDate,
     formatTime,
     useStudentData,
-} from "../../context/StudentDataContext.tsx";
+} from "../../context/StudentDataContext";
+import { Feedback, ProfileDialog } from "../common/ProfileDialogs";
+import { useFeedback } from "../common/ProfileForm";
+import { BookingSuccessToast } from "../nas/NasComponents";
+import Availability from "./Availability";
 
-function isFutureSlot(slot: ConsultationSlot) {
-    return !slotHasPassed(slot);
-}
+const views = ["Today's sessions", "Manage availability"] as const;
 
-function SessionBadge({
-    status,
-}: {
-    status: ConsultationSessionStatus | "Not Started";
-}) {
-    return (
-        <span
-            className={
-                "instructor-session-badge session-" +
-                status.toLowerCase().replace(" ", "-")
-            }
-        >
-            <i />
-            {status}
-        </span>
-    );
-}
+type Confirmation =
+    | { kind: "reopen"; date: string }
+    | { kind: "end" | "no-show"; reference: string }
+    | { kind: "close"; date: string; references: string[] };
 
 export default function SessionManagement() {
     const { currentUser, isInitializing } = useAuth();
@@ -44,7 +34,6 @@ export default function SessionManagement() {
         slots,
         sessions,
         refresh,
-        getBookingSchedule,
         setSlotOpen,
         startConsultation,
         pauseConsultation,
@@ -53,24 +42,36 @@ export default function SessionManagement() {
         noShowConsultation,
         endForToday,
         isInitialLoading,
+        isLoading,
+        loadError,
+        workspaceUserId,
     } = useStudentData();
-    const [selectedDate, setSelectedDate] = useState("");
-    const [selectedMoveReferences, setSelectedMoveReferences] = useState<
-        string[]
-    >([]);
-    const [isMovingBookings, setIsMovingBookings] = useState(false);
-    const [isEndOfDayOpen, setIsEndOfDayOpen] = useState(false);
-    const [dayClosed, setDayClosed] = useState<boolean | null>(null);
-    const [feedback, setFeedback] = useState<{
-        type: "success" | "error";
-        message: string;
-    } | null>(null);
+    const [view, setView] = useState(0);
+    const availability = view === 1;
+    const [now, setNow] = useState(Date.now);
+    const todayKey = manilaDateKey(now);
+    const [day, setDay] = useState<{
+        date: string;
+        closed: boolean | null;
+        error?: string;
+    }>();
+    const dayRequest = useRef(0);
+    const showStatusError = day?.date === todayKey && day.error;
+    const dayClosed = day?.date === todayKey ? day.closed : null;
+    const [dialog, setDialog] = useState<Confirmation | null>(null);
+    const [selected, setSelected] = useState<string[]>([]);
+    const [busy, setBusy] = useState(false);
+    const pending = useRef(false);
+    const [error, setError] = useState("");
+    const [success, notify] = useFeedback(3000);
+    const refreshOnEntry = useRef(!isInitialLoading && !isLoading);
+    const locked = busy || isLoading || !!loadError;
 
     const slotsById = useMemo(
         () => new Map(slots.map((slot) => [slot.id, slot])),
         [slots],
     );
-    const todayKey = manilaDateKey();
+
     const approvedQueue = useMemo(
         () =>
             bookings
@@ -108,8 +109,14 @@ export default function SessionManagement() {
         [bookings],
     );
     const movableQueue = useMemo(
-        () => approvedQueue.filter((booking) => !booking.movedForward),
-        [approvedQueue],
+        () =>
+            approvedQueue.filter(
+                (booking) =>
+                    !booking.movedForward &&
+                    booking.operationalStatus === "Approved" &&
+                    !sessions[booking.reference],
+            ),
+        [approvedQueue, sessions],
     );
     const activeSessionEntry = Object.entries(sessions).find(
         ([, session]) =>
@@ -124,672 +131,713 @@ export default function SessionManagement() {
     const currentSessionStatus = currentBooking
         ? (sessions[currentBooking.reference]?.status ?? "Not Started")
         : "Not Started";
-    const currentSchedule = currentBooking
-        ? getBookingSchedule(currentBooking.reference)
-        : undefined;
-    const futureSlots = useMemo(
-        () =>
-            slots
-                .filter(isFutureSlot)
-                .sort((left, right) =>
-                    (left.date + left.startTime).localeCompare(
-                        right.date + right.startTime,
-                    ),
-                ),
-        [slots],
-    );
-    const slotDates = useMemo(
-        () => [...new Set(futureSlots.map((slot) => slot.date))],
-        [futureSlots],
-    );
-    const slotsForDate = futureSlots.filter(
-        (slot) => slot.date === selectedDate,
-    );
 
-    useEffect(() => {
-        if (!slotDates.includes(selectedDate)) {
-            setSelectedDate(slotDates[0] ?? "");
-        }
-    }, [selectedDate, slotDates]);
+    const upcoming = approvedQueue.filter((b) => b !== currentBooking);
+    const reference = currentBooking?.reference;
+    const expected = currentBooking?.expectedStartAt;
+    // Spring returns a Manila LocalDateTime without a zone offset.
+    const expectedAt = expected ? Date.parse(expected + "+08:00") : NaN;
+    const noShowAllowed = expectedAt <= now;
+    const canStart =
+        dayClosed === false &&
+        currentBooking?.operationalStatus === "Approved" &&
+        !activeSessionEntry;
+    const canClose = dayClosed === false && !activeSessionEntry;
+    const changed =
+        dialog &&
+        !busy &&
+        (dialog.kind === "reopen"
+            ? dialog.date !== todayKey || dayClosed !== true
+            : dialog.kind === "close"
+              ? !canClose ||
+                dialog.date !== todayKey ||
+                dialog.references.length !== movableQueue.length ||
+                movableQueue.some(
+                    (b, i) => dialog.references[i] !== b.reference,
+                )
+              : dialog.reference !== reference ||
+                (dialog.kind === "end"
+                    ? currentSessionStatus !== "In Progress"
+                    : !canStart || !noShowAllowed));
 
-    useEffect(() => {
-        const refreshData = () => {
-            void refresh().catch(() => undefined);
-        };
-        refreshData();
-        window.addEventListener("focus", refreshData);
-        return () => window.removeEventListener("focus", refreshData);
-    }, [refresh]);
-
-    useEffect(() => {
+    const loadDay = useCallback(async () => {
         if (isInitializing || currentUser?.role !== "INSTRUCTOR") return;
+        const id = ++dayRequest.current;
+        setDay(undefined);
+        try {
+            const closed = await getInstructorDayStatus(todayKey);
+            if (id === dayRequest.current) setDay({ date: todayKey, closed });
+        } catch (reason) {
+            if (id === dayRequest.current)
+                setDay({
+                    date: todayKey,
+                    closed: null,
+                    error:
+                        reason instanceof Error
+                            ? reason.message
+                            : "Could not load today's status.",
+                });
+        }
+    }, [currentUser, isInitializing, todayKey]);
 
-        let active = true;
-        setDayClosed(null);
-        getInstructorDayStatus(todayKey)
-            .then((closed) => {
-                if (active) setDayClosed(closed);
-            })
-            .catch((error) => {
-                if (active) {
-                    setFeedback({
-                        type: "error",
-                        message:
-                            error instanceof Error
-                                ? error.message
-                                : "Today's consultation status could not be loaded.",
-                    });
-                }
-            });
+    useEffect(() => {
+        if (refreshOnEntry.current) {
+            refreshOnEntry.current = false;
+            void refresh().catch(() => undefined);
+        }
+        void loadDay();
+        const timer = window.setInterval(() => setNow(Date.now()), 10000);
+        function reload() {
+            setNow(Date.now());
+            void loadDay();
+            void refresh().catch(() => undefined);
+        }
+        window.addEventListener("focus", reload);
         return () => {
-            active = false;
+            dayRequest.current++;
+            window.clearInterval(timer);
+            window.removeEventListener("focus", reload);
         };
-    }, [currentUser?.role, isInitializing, todayKey]);
+    }, [loadDay, refresh]);
 
-    const runControl = async (
-        action: (reference: string) =>
-            | {
-                  success: boolean;
-                  error?: string;
-              }
-            | Promise<{
-                  success: boolean;
-                  error?: string;
-              }>,
-        successMessage: string,
-    ) => {
-        if (!currentBooking) return;
-        try {
-            const result = await action(currentBooking.reference);
-            setFeedback(
-                result.success
-                    ? { type: "success", message: successMessage }
-                    : {
-                          type: "error",
-                          message:
-                              result.error ??
-                              "The session could not be updated.",
-                      },
-            );
-        } catch (error) {
-            setFeedback({
-                type: "error",
-                message:
-                    error instanceof Error
-                        ? error.message
-                        : "The session could not be updated.",
-            });
-        }
-    };
-
-    const handleSlotOpenChange = async (slotId: string, isOpen: boolean) => {
-        try {
-            await setSlotOpen(slotId, isOpen);
-            setFeedback({
-                type: "success",
-                message: `Consultation slot ${isOpen ? "opened" : "closed"}.`,
-            });
-        } catch (error) {
-            setFeedback({
-                type: "error",
-                message:
-                    error instanceof Error
-                        ? error.message
-                        : "The consultation slot could not be updated.",
-            });
-        }
-    };
-
-    const handleEnd = () => {
-        if (!currentBooking) return;
-        const confirmed = window.confirm(
-            `End the consultation for ${currentBooking.groupName ?? "this group"} (${currentBooking.reference})?`,
+    useEffect(() => {
+        if (!Number.isFinite(expectedAt) || noShowAllowed) return;
+        const timer = window.setTimeout(
+            () => setNow(Date.now()),
+            Math.min(expectedAt - Date.now(), 86400000),
         );
-        if (confirmed) {
-            runControl(
-                endConsultation,
-                "Consultation ended. The next approved group is now eligible.",
-            );
-        }
-    };
+        return () => window.clearTimeout(timer);
+    }, [expectedAt, noShowAllowed]);
 
-    const handleNoShow = () => {
-        if (!currentBooking) return;
-        const confirmed = window.confirm(
-            `Mark ${currentBooking.groupName ?? "this group"} (${currentBooking.reference}) as a no-show? They will need to book another consultation.`,
-        );
-        if (confirmed) {
-            void runControl(
-                noShowConsultation,
-                "Group marked no-show. They have been notified to rebook.",
-            );
-        }
-    };
-
-    const moveGroups = async (references: string[]) => {
-        if (isMovingBookings || dayClosed !== false) return;
-        setIsMovingBookings(true);
-        setFeedback(null);
+    function time(booking: Booking) {
+        const slot = slotsById.get(booking.slotId);
+        const range = formatConsultationTime(slot?.startTime, slot?.endTime);
+        return slot && slot.date !== todayKey
+            ? formatDate(slot.date) + " " + range
+            : range;
+    }
+    async function run(operation: () => Promise<string>) {
+        if (pending.current || locked || changed) return;
+        const trigger = document.activeElement;
+        pending.current = true;
+        setBusy(true);
+        setError("");
+        notify("");
         try {
-            const result = await endForToday(references);
-            setSelectedMoveReferences([]);
-            setIsEndOfDayOpen(false);
-            setDayClosed(true);
-            setFeedback({
-                type: "success",
-                message: `End for Today complete: ${result.assigned} assigned, ${result.pending} pending, ${result.failed} failed.`,
-            });
-        } catch (error) {
-            setFeedback({
-                type: "error",
-                message: `End for Today failed: 0 assigned, 0 pending, ${references.length} failed. ${
-                    error instanceof Error
-                        ? error.message
-                        : "The selected groups could not be moved."
-                }`,
-            });
+            const message = await operation();
+            setDialog(null);
+            notify(message);
+        } catch (reason) {
+            if (!dialog || dialog.kind === "close" || dialog.kind === "reopen")
+                void loadDay();
+            setError(
+                reason instanceof Error
+                    ? reason.message
+                    : "The update failed. Please try again.",
+            );
         } finally {
-            setIsMovingBookings(false);
+            pending.current = false;
+            setBusy(false);
+            requestAnimationFrame(() => {
+                if (document.activeElement !== document.body) return;
+                if (trigger instanceof HTMLElement && trigger.isConnected)
+                    trigger.focus();
+                if (document.activeElement !== document.body) return;
+                const next = document.querySelector<HTMLButtonElement>(
+                    ".instructor-page .session-controls button:enabled",
+                );
+                (
+                    next ?? document.getElementById("session-tab-" + view)
+                )?.focus();
+            });
         }
-    };
-
-    const openEndOfDayDialog = () => {
-        setSelectedMoveReferences([]);
-        setIsEndOfDayOpen(true);
-    };
-
-    if (isInitialLoading) return <PageSkeleton kind="session-management" />;
-
-    return (
-        <main className="student-page instructor-page">
-            <div className="page-header">
-                <div>
-                    <span className="eyebrow">Instructor operations</span>
-                    <h1>Session management</h1>
-                    <p>
-                        Open booking slots, run the consultation queue, and keep
-                        succeeding groups on schedule.
-                    </p>
-                </div>
-            </div>
-
-            {feedback && (
-                <div
-                    className={"instructor-feedback " + feedback.type}
-                    role="status"
-                >
-                    <Icon
-                        name={feedback.type === "success" ? "check" : "info"}
-                        size={16}
-                    />
-                    <span>{feedback.message}</span>
-                    <button
-                        type="button"
-                        aria-label="Dismiss message"
-                        onClick={() => setFeedback(null)}
-                    >
-                        <Icon name="close" size={14} />
-                    </button>
-                </div>
-            )}
-
-            <section className="instructor-session-grid">
-                <article className="panel instructor-panel current-consultation">
-                    <div className="instructor-panel-heading">
-                        <div>
-                            <span className="eyebrow">Queue control</span>
-                            <h2>Current consultation</h2>
-                        </div>
-                        {currentBooking && (
-                            <SessionBadge status={currentSessionStatus} />
-                        )}
-                    </div>
-
-                    {currentBooking ? (
-                        <>
-                            <div className="instructor-current-group">
-                                <span>Eligible group</span>
-                                <h3>{currentBooking.groupName}</h3>
-                                <p>
-                                    {currentBooking.program || "Program"} ·{" "}
-                                    {currentBooking.section || "Section"}
-                                </p>
-                            </div>
-                            <div className="instructor-detail-grid">
-                                <div>
-                                    <span>Booking reference</span>
-                                    <strong>{currentBooking.reference}</strong>
-                                </div>
-                                <div>
-                                    <span>Purpose</span>
-                                    <strong>{currentBooking.purpose}</strong>
-                                </div>
-                                <div>
-                                    <span>Schedule</span>
-                                    <strong>
-                                        {currentSchedule
-                                            ? `${formatDate(currentSchedule.date)} · ${formatTime(currentSchedule.startTime)}–${formatTime(currentSchedule.endTime)}`
-                                            : "Schedule unavailable"}
-                                    </strong>
-                                </div>
-                                <div>
-                                    <span>Location</span>
-                                    <strong>
-                                        {slots.find(
-                                            (slot) =>
-                                                slot.id ===
-                                                currentBooking.slotId,
-                                        )?.location ?? "Not assigned"}
-                                    </strong>
-                                </div>
-                                {sessions[currentBooking.reference]
-                                    ?.actualStartAt && (
-                                    <div>
-                                        <span>Actual start</span>
-                                        <strong>
-                                            {new Date(
-                                                sessions[
-                                                    currentBooking.reference
-                                                ].actualStartAt,
-                                            ).toLocaleTimeString("en-PH", {
-                                                hour: "numeric",
-                                                minute: "2-digit",
-                                            })}
-                                        </strong>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="instructor-session-controls">
-                                {currentSessionStatus === "Not Started" && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="primary-button"
-                                            disabled={dayClosed !== false}
-                                            onClick={() =>
-                                                runControl(
-                                                    startConsultation,
-                                                    "Consultation started.",
-                                                )
-                                            }
-                                        >
-                                            <Icon name="check" size={16} />
-                                            Start consultation
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="instructor-end-button"
-                                            disabled={dayClosed !== false}
-                                            onClick={handleNoShow}
-                                        >
-                                            Mark no-show
-                                        </button>
-                                    </>
-                                )}
-                                {currentSessionStatus === "In Progress" && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="secondary-button"
-                                            onClick={() =>
-                                                runControl(
-                                                    pauseConsultation,
-                                                    "Consultation paused. Succeeding times will account for the pause.",
-                                                )
-                                            }
-                                        >
-                                            <Icon name="clock" size={16} />
-                                            Pause consultation
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="instructor-end-button"
-                                            onClick={handleEnd}
-                                        >
-                                            End consultation
-                                        </button>
-                                    </>
-                                )}
-                                {currentSessionStatus === "Paused" && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="primary-button"
-                                            onClick={() =>
-                                                runControl(
-                                                    resumeConsultation,
-                                                    "Consultation resumed.",
-                                                )
-                                            }
-                                        >
-                                            <Icon name="check" size={16} />
-                                            Resume consultation
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="instructor-end-button"
-                                            onClick={handleEnd}
-                                        >
-                                            End consultation
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                            <p className="instructor-control-note">
-                                Booking approval and consultation session status
-                                are tracked separately.
-                            </p>
-                        </>
-                    ) : (
-                        <div className="empty-state instructor-empty-state">
-                            <div className="empty-state-icon">
-                                <Icon name="users" size={22} />
-                            </div>
-                            <h3>
-                                {dayClosed
-                                    ? "Consultations ended for today"
-                                    : "No approved group is waiting"}
-                            </h3>
-                            <p>
-                                {dayClosed
-                                    ? "No more consultations can be started today."
-                                    : "Groups appear here after NAS approves their booking, in queue order."}
-                            </p>
-                        </div>
-                    )}
-                </article>
-
-                <article className="panel instructor-panel slot-management">
-                    <div className="instructor-panel-heading">
-                        <div>
-                            <span className="eyebrow">
-                                Booking availability
-                            </span>
-                            <h2>Consultation slots</h2>
-                        </div>
-                    </div>
-                    <p className="instructor-panel-description">
-                        Open a time for new student bookings or close it to stop
-                        additional requests. Existing bookings are kept.
-                    </p>
-                    {slotDates.length > 0 ? (
-                        <>
-                            <label
-                                className="instructor-date-select"
-                                htmlFor="instructor-slot-date"
-                            >
-                                Consultation date
-                                <select
-                                    id="instructor-slot-date"
-                                    value={selectedDate}
-                                    onChange={(event) =>
-                                        setSelectedDate(event.target.value)
-                                    }
-                                >
-                                    {slotDates.map((date) => (
-                                        <option key={date} value={date}>
-                                            {formatDate(date)}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <div className="instructor-slot-list">
-                                {slotsForDate.map((slot) => {
-                                    const isOpen = slot.isOpen !== false;
-                                    return (
-                                        <div
-                                            className="instructor-slot-row"
-                                            key={slot.id}
-                                        >
-                                            <div>
-                                                <strong>
-                                                    {formatTime(slot.startTime)}
-                                                    {" – "}
-                                                    {formatTime(slot.endTime)}
-                                                </strong>
-                                            </div>
-                                            <span
-                                                className={
-                                                    "instructor-slot-state " +
-                                                    (isOpen ? "open" : "closed")
-                                                }
-                                            >
-                                                {isOpen ? "Open" : "Closed"}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                className={
-                                                    "instructor-slot-toggle " +
-                                                    (isOpen ? "close" : "open")
-                                                }
-                                                onClick={() =>
-                                                    void handleSlotOpenChange(
-                                                        slot.id,
-                                                        !isOpen,
-                                                    )
-                                                }
-                                            >
-                                                {isOpen
-                                                    ? "Close slot"
-                                                    : "Open slot"}
-                                            </button>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </>
-                    ) : (
-                        <div className="empty-state instructor-empty-state">
-                            <h3>No upcoming slots</h3>
-                            <p>
-                                Future consultation slots will appear here when
-                                they are available.
-                            </p>
-                        </div>
-                    )}
-                </article>
-            </section>
-
-            {dayClosed === false && (
-                <section className="panel instructor-panel instructor-move-panel">
-                    <div className="instructor-panel-heading">
-                        <div>
-                            <span className="eyebrow">Daily close</span>
-                            <h2>End for Today</h2>
-                            <p>
-                                End today's consultation activities at any time.
-                                Choose which unfinished groups to carry forward;
-                                they are assigned the earliest existing open
-                                slots in queue order. Groups without a slot stay
-                                pending until you open one.
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            className="instructor-end-button"
-                            disabled={
-                                Boolean(activeSessionEntry) || isMovingBookings
+    }
+    function control(action: typeof startConsultation, message: string) {
+        if (!reference) return;
+        void run(async () => {
+            const result = await action(reference);
+            if (!result.success) throw new Error(result.error);
+            return message;
+        });
+    }
+    function confirm() {
+        if (!dialog) return;
+        if (dialog.kind === "reopen") {
+            void run(async () => {
+                await reopenToday(dialog.date);
+                dayRequest.current++;
+                setDay({ date: dialog.date, closed: false });
+                await refresh().catch(() => undefined);
+                return "Consultations reopened for today.";
+            });
+            return;
+        }
+        if (dialog.kind === "end")
+            control(endConsultation, "Consultation ended.");
+        else if (dialog.kind === "no-show")
+            control(noShowConsultation, "Group marked as a no-show.");
+        else
+            void run(async () => {
+                const result = await endForToday(selected);
+                dayRequest.current++;
+                setDay({ date: result.date, closed: true });
+                return (
+                    "Day closed. " +
+                    result.assigned +
+                    " assigned, " +
+                    result.pending +
+                    " waiting" +
+                    (result.failed ? ", " + result.failed + " failed" : "") +
+                    "."
+                );
+            });
+    }
+    function open(value: Confirmation | null) {
+        setError("");
+        setDialog(value);
+        setSelected([]);
+    }
+    function renderSelection() {
+        if (!movableQueue.length)
+            return <p>No eligible groups remain to carry forward.</p>;
+        const allSelected = selected.length === movableQueue.length;
+        return (
+            <fieldset className="carry-selection" disabled={busy || !!changed}>
+                <legend>Carry forward</legend>
+                {movableQueue.length > 1 && (
+                    <label>
+                        <input
+                            type="checkbox"
+                            ref={(input) => {
+                                if (input)
+                                    input.indeterminate =
+                                        selected.length > 0 && !allSelected;
+                            }}
+                            checked={allSelected}
+                            onChange={(e) =>
+                                setSelected(
+                                    e.target.checked
+                                        ? movableQueue.map((b) => b.reference)
+                                        : [],
+                                )
                             }
-                            onClick={openEndOfDayDialog}
-                        >
-                            End for Today
-                        </button>
-                    </div>
-                </section>
-            )}
-
-            {dayClosed === true && (
-                <section className="panel instructor-panel instructor-move-panel">
-                    <div className="instructor-panel-heading">
-                        <div>
-                            <span className="eyebrow">Daily close</span>
-                            <h2>Consultations ended for today</h2>
-                            <p>
-                                Current-day sessions and bookings are closed.
-                                Pending carry-forward groups will be assigned
-                                before ordinary bookings when new slots open.
-                            </p>
-                        </div>
-                    </div>
-                </section>
-            )}
-
-            {isEndOfDayOpen && (
-                <div className="instructor-eod-backdrop">
-                    <section
-                        className="instructor-eod-dialog"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="instructor-eod-title"
-                    >
-                        <div className="instructor-panel-heading">
-                            <div>
-                                <span className="eyebrow">
-                                    Daily close · {formatDate(todayKey)}
-                                </span>
-                                <h2 id="instructor-eod-title">
-                                    End consultations for today?
-                                </h2>
-                            </div>
-                            <button
-                                type="button"
-                                className="modal-close-button"
-                                aria-label="Close dialog"
-                                disabled={isMovingBookings}
-                                onClick={() => setIsEndOfDayOpen(false)}
-                            >
-                                <Icon name="close" size={15} />
-                            </button>
-                        </div>
-                        <p className="instructor-eod-description">
-                            Only selected groups are carried forward. Unselected
-                            bookings remain on today's schedule and cannot be
-                            started after the day is closed. Existing confirmed
-                            bookings are never moved; groups without an
-                            available slot remain pending.
-                        </p>
-                        {movableQueue.length > 0 ? (
-                            <div className="instructor-move-list">
-                                {movableQueue.map((booking) => (
-                                    <label
-                                        className="instructor-move-row"
-                                        key={booking.reference}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedMoveReferences.includes(
-                                                booking.reference,
-                                            )}
-                                            disabled={isMovingBookings}
-                                            onChange={(event) =>
-                                                setSelectedMoveReferences(
-                                                    (current) =>
-                                                        event.target.checked
-                                                            ? [
-                                                                  ...current,
-                                                                  booking.reference,
-                                                              ]
-                                                            : current.filter(
-                                                                  (reference) =>
-                                                                      reference !==
-                                                                      booking.reference,
-                                                              ),
-                                                )
-                                            }
-                                        />
-                                        <span>
-                                            <strong>
-                                                {booking.groupName ||
-                                                    booking.reference}
-                                            </strong>
-                                            <small>{booking.reference}</small>
-                                        </span>
-                                    </label>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className="instructor-eod-description">
-                                No unfinished eligible groups remain to carry
-                                forward.
-                            </p>
-                        )}
-                        <div className="instructor-move-actions">
-                            <button
-                                type="button"
-                                className="secondary-button"
-                                disabled={
-                                    isMovingBookings ||
-                                    Boolean(activeSessionEntry) ||
-                                    movableQueue.length === 0
+                        />
+                        Select all ({movableQueue.length})
+                    </label>
+                )}
+                {movableQueue.map((booking) => {
+                    const { reference, groupName } = booking;
+                    return (
+                        <label key={reference}>
+                            <input
+                                type="checkbox"
+                                checked={selected.includes(reference)}
+                                onChange={(e) =>
+                                    setSelected(
+                                        e.target.checked
+                                            ? [...selected, reference]
+                                            : selected.filter(
+                                                  (item) => item !== reference,
+                                              ),
+                                    )
                                 }
-                                onClick={() =>
-                                    void moveGroups(
-                                        movableQueue.map(
-                                            (booking) => booking.reference,
+                            />
+                            <span>
+                                <strong>{groupName || reference}</strong>
+                                {time(booking)}
+                            </span>
+                        </label>
+                    );
+                })}
+                {!selected.length && (
+                    <p>Select at least one group to continue.</p>
+                )}
+            </fieldset>
+        );
+    }
+    function renderConsultation() {
+        if (!currentBooking) return null;
+        return (
+            <>
+                <div className="instructor-panel-heading">
+                    <h2>
+                        {activeBooking
+                            ? "Current consultation"
+                            : "Next consultation"}
+                    </h2>
+                    <BookingStatusBadge status={currentSessionStatus} />
+                </div>
+                <div className="verification-group">
+                    <h3>
+                        {currentBooking.groupName || currentBooking.reference}
+                    </h3>
+                    {currentBooking.groupCode && (
+                        <span>{currentBooking.groupCode}</span>
+                    )}
+                    <dl className="submission-facts">
+                        <div>
+                            <dt>Booking type</dt>
+                            <dd>{currentBooking.purpose}</dd>
+                        </div>
+                        <div>
+                            <dt>Scheduled time</dt>
+                            <dd>{time(currentBooking)}</dd>
+                        </div>
+                        {currentBooking.actualStartAt && (
+                            <div>
+                                <dt>Actual start</dt>
+                                <dd>
+                                    {formatTime(
+                                        currentBooking.actualStartAt.slice(
+                                            11,
+                                            16,
                                         ),
+                                    )}
+                                </dd>
+                            </div>
+                        )}
+                    </dl>
+                </div>
+                <BookingReference reference={currentBooking.reference} />
+                <div className="session-controls">
+                    {currentSessionStatus === "Not Started" && (
+                        <>
+                            <button
+                                className="primary-button book-consultation"
+                                type="button"
+                                disabled={locked || !canStart}
+                                onClick={() =>
+                                    control(
+                                        startConsultation,
+                                        "Consultation started.",
                                     )
                                 }
                             >
-                                {isMovingBookings
-                                    ? "Processing..."
-                                    : "Move All Remaining Groups"}
+                                Start consultation
+                            </button>
+                            <button
+                                className="secondary-button session-danger"
+                                type="button"
+                                disabled={locked || !canStart || !noShowAllowed}
+                                onClick={() =>
+                                    open({
+                                        kind: "no-show",
+                                        reference: currentBooking.reference,
+                                    })
+                                }
+                            >
+                                Mark no-show
+                            </button>
+                        </>
+                    )}
+                    {currentSessionStatus === "In Progress" && (
+                        <>
+                            <button
+                                type="button"
+                                className="secondary-button"
+                                disabled={locked}
+                                onClick={() =>
+                                    control(
+                                        pauseConsultation,
+                                        "Consultation paused.",
+                                    )
+                                }
+                            >
+                                Pause consultation
+                            </button>
+                            <button
+                                type="button"
+                                className="secondary-button session-danger"
+                                disabled={locked}
+                                onClick={() =>
+                                    open({
+                                        kind: "end",
+                                        reference: currentBooking.reference,
+                                    })
+                                }
+                            >
+                                End consultation
+                            </button>
+                        </>
+                    )}
+                    {currentSessionStatus === "Paused" && (
+                        <button
+                            type="button"
+                            className="primary-button book-consultation"
+                            disabled={locked}
+                            onClick={() =>
+                                control(
+                                    resumeConsultation,
+                                    "Consultation resumed.",
+                                )
+                            }
+                        >
+                            Resume consultation
+                        </button>
+                    )}
+                </div>
+                {canStart && !noShowAllowed && (
+                    <p className="session-hint">
+                        {expected
+                            ? "Mark no-show becomes available at " +
+                              formatTime(expected.slice(11, 16)) +
+                              "."
+                            : "No-show requires a confirmed expected start time."}
+                    </p>
+                )}
+                {currentSessionStatus === "Paused" && (
+                    <p className="session-hint">
+                        Resume the consultation before ending it.
+                    </p>
+                )}
+            </>
+        );
+    }
+
+    function renderSessions() {
+        return (
+            <>
+                <div className="session-day">
+                    <strong>
+                        {formatDate(todayKey, {
+                            weekday: "long",
+                            month: "long",
+                        })}
+                    </strong>
+                    <span role="status">
+                        {dayClosed === true
+                            ? "Consultations ended for today"
+                            : dayClosed === false
+                              ? "Consultations open"
+                              : showStatusError
+                                ? "Status unavailable"
+                                : "Checking day status..."}
+                    </span>
+                    {activeSessionEntry && (
+                        <span>
+                            Finish the current consultation before ending the
+                            day.
+                        </span>
+                    )}
+                </div>
+                <div className="instructor-session-grid">
+                    <section className="panel instructor-panel">
+                        {currentBooking ? (
+                            renderConsultation()
+                        ) : (
+                            <p>
+                                {loadError
+                                    ? "Session information unavailable."
+                                    : dayClosed
+                                      ? "Reopen consultations to manage remaining slots or start eligible sessions today."
+                                      : isLoading
+                                        ? "Refreshing sessions..."
+                                        : "No eligible consultations scheduled for today."}
+                            </p>
+                        )}
+                    </section>
+                    {upcoming.length > 0 && (
+                        <section className="panel instructor-panel">
+                            <h2>Upcoming groups</h2>
+                            <ul>
+                                {upcoming.map((b) => (
+                                    <li
+                                        key={b.reference}
+                                        className="session-row"
+                                    >
+                                        <div>
+                                            <strong>
+                                                {b.groupName || b.reference}
+                                            </strong>
+                                            <span>{time(b)}</span>
+                                        </div>
+                                        <span className="status state-waiting">
+                                            Waiting
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+                </div>
+            </>
+        );
+    }
+    const confirmLabel =
+        dialog?.kind === "reopen"
+            ? "Reopen consultations"
+            : dialog?.kind === "close"
+              ? "End for Today"
+              : dialog?.kind === "end"
+                ? "End consultation"
+                : "Mark no-show";
+
+    if (isInitialLoading) return <PageSkeleton kind="session-management" />;
+    return (
+        <main className="student-page available-slots instructor-page">
+            <header className="page-header">
+                <div>
+                    <h1>Session management</h1>
+                    <p>Manage consultations and booking availability.</p>
+                </div>
+            </header>
+            <BookingSuccessToast message={success} />
+            <div className="session-toolbar">
+                <div
+                    className="tabs session-tabs"
+                    role="tablist"
+                    aria-label="Session management view"
+                >
+                    {views.map((name, index) => (
+                        <button
+                            type="button"
+                            key={name}
+                            role="tab"
+                            id={"session-tab-" + index}
+                            aria-controls={"session-panel-" + index}
+                            aria-selected={view === index}
+                            tabIndex={view === index ? 0 : -1}
+                            onKeyDown={(event) => {
+                                const key = event.key;
+                                if (
+                                    ![
+                                        "ArrowLeft",
+                                        "ArrowRight",
+                                        "Home",
+                                        "End",
+                                    ].includes(key)
+                                )
+                                    return;
+                                event.preventDefault();
+                                const next =
+                                    key === "Home"
+                                        ? 0
+                                        : key === "End"
+                                          ? 1
+                                          : 1 - index;
+                                const tab = document.getElementById(
+                                    "session-tab-" + next,
+                                );
+                                tab?.focus();
+                                tab?.click();
+                            }}
+                            className={view === index ? "active" : ""}
+                            onClick={() => {
+                                setView(index);
+                                setError("");
+                            }}
+                            disabled={busy}
+                        >
+                            {name}
+                        </button>
+                    ))}
+                </div>
+                {dayClosed === true && workspaceUserId === currentUser?.id && (
+                    <button
+                        type="button"
+                        className="secondary-button"
+                        aria-haspopup="dialog"
+                        disabled={locked}
+                        onClick={() => open({ kind: "reopen", date: todayKey })}
+                    >
+                        Reopen today's consultations
+                    </button>
+                )}
+                {!availability &&
+                    dayClosed === false &&
+                    workspaceUserId === currentUser?.id && (
+                        <button
+                            type="button"
+                            className="secondary-button session-danger"
+                            disabled={locked || !canClose}
+                            onClick={() =>
+                                open({
+                                    kind: "close",
+                                    date: todayKey,
+                                    references: movableQueue.map(
+                                        (b) => b.reference,
+                                    ),
+                                })
+                            }
+                        >
+                            End for Today
+                        </button>
+                    )}
+            </div>
+            {showStatusError && (
+                <div role="alert" className="form-error">
+                    Today's status is unavailable. {showStatusError}
+                    <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={loadDay}
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
+            {error && !dialog && (
+                <p role="alert" className="form-error">
+                    {error}
+                </p>
+            )}
+            {workspaceUserId === currentUser?.id && (
+                <>
+                    <div
+                        id="session-panel-1"
+                        role="tabpanel"
+                        aria-labelledby="session-tab-1"
+                        hidden={!availability}
+                    >
+                        {availability && (
+                            <Availability
+                                slots={slots}
+                                today={todayKey}
+                                now={now}
+                                dayClosed={dayClosed}
+                                locked={locked}
+                                onChange={(slot) =>
+                                    void run(async () => {
+                                        if (slotHasPassed(slot))
+                                            throw new Error(
+                                                "This consultation time has passed.",
+                                            );
+                                        await setSlotOpen(
+                                            slot.id,
+                                            !slot.isOpen,
+                                        );
+                                        return slot.isOpen
+                                            ? "Consultation slot closed."
+                                            : "Consultation slot opened.";
+                                    })
+                                }
+                            />
+                        )}
+                    </div>
+                    <div
+                        id="session-panel-0"
+                        role="tabpanel"
+                        aria-labelledby="session-tab-0"
+                        hidden={availability}
+                    >
+                        {!availability && renderSessions()}
+                    </div>
+                    {carriedForwardQueue.length > 0 && (
+                        <section className="panel instructor-panel session-carry">
+                            <h2>Waiting for reassignment</h2>
+                            <p className="session-hint">
+                                Newly opened slots go to eligible waiting groups
+                                before other students can book them.
+                            </p>
+                            <ul>
+                                {carriedForwardQueue.map((b) => (
+                                    <li
+                                        className="session-row"
+                                        key={b.reference}
+                                    >
+                                        <strong>
+                                            {b.groupName || b.reference}
+                                        </strong>
+                                        {b.carryForwardDate && (
+                                            <span>
+                                                Eligible from{" "}
+                                                {formatDate(b.carryForwardDate)}
+                                            </span>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+                </>
+            )}
+
+            {dialog && (
+                <div className="group-profile nas-dialog-host">
+                    <ProfileDialog
+                        title={
+                            dialog.kind === "close"
+                                ? "End consultations for today?"
+                                : confirmLabel + "?"
+                        }
+                        busy={busy}
+                        initialFocus="cancel"
+                        descriptionId="session-confirm-description"
+                        onCancel={() => open(null)}
+                        closeOnBackdrop
+                    >
+                        {dialog.kind === "reopen" ? (
+                            <p id="session-confirm-description">
+                                Reopen {formatDate(dialog.date)}? Students can
+                                book remaining open, unreserved slots
+                                immediately. Eligible sessions can start again.
+                                Closed slots stay closed and carried-forward
+                                groups keep their assignments.
+                            </p>
+                        ) : dialog.kind === "close" ? (
+                            <>
+                                <p id="session-confirm-description">
+                                    Selected groups move to the earliest
+                                    eligible future slots in queue order. Groups
+                                    without a slot remain waiting. Unselected
+                                    bookings stay on today's schedule and cannot
+                                    start while the day is closed.
+                                </p>
+                                {renderSelection()}
+                            </>
+                        ) : (
+                            <p id="session-confirm-description">
+                                {dialog.kind === "end"
+                                    ? "End the consultation for "
+                                    : "Mark "}
+                                <strong>
+                                    {currentBooking?.groupName ||
+                                        dialog.reference}
+                                </strong>
+                                {dialog.kind === "end"
+                                    ? "?"
+                                    : " as a no-show? The group will need to book another consultation."}
+                            </p>
+                        )}
+                        {(changed || error || loadError) && (
+                            <Feedback
+                                error
+                                message={
+                                    changed
+                                        ? "The schedule has changed. Cancel and review the current sessions."
+                                        : error || loadError
+                                }
+                            />
+                        )}
+                        <div className="gp-actions">
+                            <button
+                                type="button"
+                                className="secondary-button"
+                                data-dialog-initial-focus
+                                disabled={busy}
+                                onClick={() => open(null)}
+                            >
+                                {dialog.kind === "close"
+                                    ? "Keep day open"
+                                    : "Cancel"}
                             </button>
                             <button
                                 type="button"
                                 className="primary-button"
                                 disabled={
-                                    isMovingBookings ||
-                                    Boolean(activeSessionEntry) ||
-                                    (movableQueue.length > 0 &&
-                                        selectedMoveReferences.length === 0)
+                                    locked ||
+                                    !!changed ||
+                                    (dialog.kind === "close" &&
+                                        movableQueue.length > 0 &&
+                                        !selected.length)
                                 }
-                                onClick={() =>
-                                    void moveGroups(selectedMoveReferences)
-                                }
+                                onClick={confirm}
                             >
-                                {isMovingBookings
-                                    ? "Processing..."
-                                    : movableQueue.length > 0
-                                      ? `Move Selected Groups (${selectedMoveReferences.length})`
-                                      : "End for Today"}
+                                {busy ? "Saving..." : confirmLabel}
                             </button>
                         </div>
-                    </section>
+                    </ProfileDialog>
                 </div>
-            )}
-
-            {carriedForwardQueue.length > 0 && (
-                <section className="panel instructor-panel instructor-carry-panel">
-                    <div className="instructor-panel-heading">
-                        <div>
-                            <span className="eyebrow">Priority queue</span>
-                            <h2>Waiting for an available slot</h2>
-                            <p>
-                                These groups will receive the first eligible
-                                slots you open on or after their moved date.
-                            </p>
-                        </div>
-                    </div>
-                    <div className="instructor-carry-list">
-                        {carriedForwardQueue.map((booking) => (
-                            <div
-                                className="instructor-carry-row"
-                                key={booking.reference}
-                            >
-                                <strong>
-                                    {booking.groupName || booking.reference}
-                                </strong>
-                                <span>{booking.reference}</span>
-                                <small>
-                                    From{" "}
-                                    {formatDate(
-                                        booking.carryForwardDate ?? todayKey,
-                                    )}
-                                </small>
-                            </div>
-                        ))}
-                    </div>
-                </section>
             )}
         </main>
     );

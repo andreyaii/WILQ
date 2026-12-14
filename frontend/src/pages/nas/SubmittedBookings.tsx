@@ -16,6 +16,7 @@ import {
 import { Feedback, ProfileDialog } from "../common/ProfileDialogs";
 import {
     BookingReviewModal,
+    BookingSuccessToast,
     formatNasDate,
     NasStatusBadge,
 } from "./NasComponents";
@@ -246,22 +247,7 @@ export default function SubmittedBookings() {
                     <p>Review and validate student consultation requests.</p>
                 </div>
             </header>
-            {message && (
-                <div className="booking-cancellation-toast" role="status">
-                    <span className="booking-cancellation-toast-icon">
-                        <Icon name="check" size={16} />
-                    </span>
-                    {message}
-                    <button
-                        type="button"
-                        className="booking-cancellation-toast-dismiss"
-                        aria-label="Dismiss notification"
-                        onClick={() => setMessage("")}
-                    >
-                        <Icon name="close" size={16} />
-                    </button>
-                </div>
-            )}
+            <BookingSuccessToast message={message} />
             <section className="panel booking-list-panel">
                 <BookingToolbar
                     filters={filters}
@@ -301,6 +287,7 @@ export default function SubmittedBookings() {
                             className="secondary-button submission-destructive"
                             onClick={() => {
                                 setDeleteError("");
+                                setMessage("");
                                 setConfirming(true);
                             }}
                         >

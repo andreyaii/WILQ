@@ -5,12 +5,31 @@ import {
 } from "../../components/BookingConsultationInfo";
 import BookingReference from "../../components/BookingReference";
 import BookingStatusBadge from "../../components/BookingStatusBadge";
+import { Icon } from "../../components/Icon";
 import {
     type NasBooking,
     type NasBookingStatus,
     useNasData,
 } from "../../context/NasDataContext.tsx";
 import { Feedback, ProfileDialog } from "../common/ProfileDialogs";
+
+export function BookingSuccessToast({ message }: { message: string }) {
+    return (
+        <div className="submission-feedback" role="status">
+            {message && (
+                <div className="booking-cancellation-toast" key={message}>
+                    <span
+                        className="booking-cancellation-toast-icon"
+                        aria-hidden="true"
+                    >
+                        <Icon name="check" size={16} />
+                    </span>
+                    {message}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export function NasStatusBadge({ status }: { status: NasBookingStatus }) {
     return <BookingStatusBadge status={status} label={status} />;

@@ -134,13 +134,13 @@ export function useUnsavedChanges(dirty: boolean) {
     return { pendingNavigation, reset, proceed };
 }
 
-export function useFeedback() {
+export function useFeedback(durationMs = 4500) {
     const [message, setMessage] = useState("");
     useEffect(() => {
         if (!message) return;
-        const timer = window.setTimeout(() => setMessage(""), 4500);
+        const timer = window.setTimeout(() => setMessage(""), durationMs);
         return () => window.clearTimeout(timer);
-    }, [message]);
+    }, [message, durationMs]);
     return [message, setMessage] as const;
 }
 

@@ -125,6 +125,9 @@ export const endForToday = (bookingIds: number[]) =>
         bookingIds,
     });
 
+export const reopenToday = (date: string) =>
+    api.post<void>(`/instructor/reopen-today?date=${encodeURIComponent(date)}`);
+
 export const getInstructorDayStatus = async (date: string) => {
     if (!tokenStore.get()) {
         await refreshAccessToken();

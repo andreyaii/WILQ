@@ -441,6 +441,31 @@
     font-size: var(--type-small);
     font-weight: var(--font-weight-medium);
 }
+.submission-feedback {
+    position: fixed;
+    inset: 24px 16px auto;
+    z-index: 40;
+    pointer-events: none;
+}
+.submission-feedback .booking-cancellation-toast {
+    margin: 0 auto;
+    padding-inline: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .submission-feedback .booking-cancellation-toast {
+        animation: submission-toast-fade 3s ease-in-out;
+    }
+}
+@keyframes submission-toast-fade {
+    0%,
+    100% {
+        opacity: 0;
+    }
+    5%,
+    95% {
+        opacity: 1;
+    }
+}
 .booking-cancellation-toast-icon {
     display: grid;
     width: 26px;

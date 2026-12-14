@@ -23,6 +23,13 @@ function scheduledTimeRange(booking: NasBooking) {
         .join(" \u2013 ");
 }
 
+function previewPosition(index: number, queueOrder: number) {
+    const label = "Preview position " + (index + 1);
+    return queueOrder === Number.MAX_SAFE_INTEGER
+        ? label
+        : label + "; queue order " + (queueOrder + 1);
+}
+
 function WeekCalendar({
     bookings,
     todayKey,
@@ -312,7 +319,7 @@ export default function NasDashboard({
     mode?: "moderator" | "instructor";
 }) {
     const { currentUser } = useAuth();
-    const { loadError, workspaceUserId } = useStudentData();
+    const { isLoading, loadError, workspaceUserId } = useStudentData();
     const navigate = useNavigate();
     const { bookings, isInitialLoading } = useNasData();
     const [submissionView, setSubmissionView] = useState<"list" | "calendar">(
@@ -462,15 +469,14 @@ export default function NasDashboard({
                                                 "nas-position" +
                                                 (index === 0 ? " first" : "")
                                             }
-                                            aria-label={
-                                                "Preview position " + (index + 1)
-                                            }
-                                            title={
-                                                "Preview position " +
-                                                (index + 1) +
-                                                "; queue order " +
-                                                (booking.queueOrder + 1)
-                                            }
+                                            aria-label={previewPosition(
+                                                index,
+                                                booking.queueOrder,
+                                            )}
+                                            title={previewPosition(
+                                                index,
+                                                booking.queueOrder,
+                                            )}
                                         >
                                             {index + 1}
                                         </span>
@@ -479,14 +485,12 @@ export default function NasDashboard({
                                             <span className="sd-submitted">
                                                 {scheduledTimeRange(booking) ||
                                                     "Schedule unavailable"}
+                                                {!instructorView &&
+                                                    booking.instructor &&
+                                                    booking.instructor !==
+                                                        "Not assigned" &&
+                                                    ` · ${booking.instructor}`}
                                             </span>
-                                            {!instructorView &&
-                                                booking.instructor !==
-                                                    "Not assigned" && (
-                                                    <span className="nas-queue-instructor">
-                                                        {booking.instructor}
-                                                    </span>
-                                                )}
                                         </div>
                                         <span
                                             className={
@@ -500,7 +504,7 @@ export default function NasDashboard({
                                         </span>
                                     </div>
                                 ))
-                            ) : (
+                            ) : isLoading ? null : (
                                 <div className="sd-empty">
                                     <p>
                                         No valid bookings scheduled for today.

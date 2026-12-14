@@ -1,26 +1,14 @@
 import {
     type ApiBooking,
-    type ApiSlot,
     getStudentBookings,
     getStudentSlots,
 } from "../api/booking";
 
-import type {
-    Booking,
-    ConsultationSlot,
-} from "../context/StudentDataContext.tsx";
+import type { Booking } from "../context/StudentDataContext.tsx";
 
-export function manilaDateKey(now = Date.now()) {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Manila",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-    }).formatToParts(now);
-    const part = (type: string) =>
-        parts.find((item) => item.type === type)?.value;
-    return `${part("year")}-${part("month")}-${part("day")}`;
-}
+import { availableSlotIds } from "./slotTiming";
+
+export { availableSlotIds, manilaDateKey, slotHasPassed } from "./slotTiming";
 
 export function addCalendarDays(date: string, days: number) {
     const value = new Date(`${date}T00:00:00Z`);
@@ -31,16 +19,6 @@ export function addCalendarDays(date: string, days: number) {
 export function weekStart(date: string) {
     const day = new Date(`${date}T00:00:00Z`).getUTCDay();
     return addCalendarDays(date, -((day + 6) % 7));
-}
-
-export function slotHasPassed(
-    slot: Pick<ConsultationSlot, "date" | "startTime">,
-    now = Date.now(),
-) {
-    const time =
-        slot.startTime.length === 5 ? `${slot.startTime}:00` : slot.startTime;
-    const start = Date.parse(`${slot.date}T${time}+08:00`);
-    return !Number.isFinite(start) || start <= now;
 }
 
 export function isActiveBooking(booking: Booking) {
@@ -67,17 +45,6 @@ function isActiveApiBooking(booking: ApiBooking) {
         return false;
     }
     return true;
-}
-
-export function availableSlotIds(slots: ApiSlot[]) {
-    return new Set(
-        slots
-            .filter(
-                (slot) =>
-                    slot.open && slot.capacity > 0 && !slotHasPassed(slot),
-            )
-            .map((slot) => String(slot.id)),
-    );
 }
 
 // Both GET endpoints already exist. This does not create or reserve anything.

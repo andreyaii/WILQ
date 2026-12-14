@@ -73,7 +73,7 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         swapBookingSlots,
     } = useStudentData();
 
-    const [message, setMessage] = useFeedback();
+    const [message, setMessage] = useFeedback(3000);
     const value = useMemo<Value>(() => {
         const slotsById = new Map(slots.map((slot) => [slot.id, slot]));
         const queuedByInstructorAndDay = new Map<

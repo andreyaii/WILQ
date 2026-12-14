@@ -6,6 +6,12 @@ import BookingSummaryModal from "../../components/BookingSummaryModal.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
+    PERIODS,
+    RANGE_SIZE,
+    rangeLabel,
+    SlotDates,
+} from "../../components/SlotDates";
+import {
     addCalendarDays,
     availableSlotIds,
     isActiveBooking,
@@ -17,7 +23,6 @@ import { useAuth } from "../../context/AuthContext";
 import {
     type BookingSubmissionResult,
     type ConsultationSlot,
-    formatDate,
     formatTime,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
@@ -27,40 +32,11 @@ import {
     isBookingPurpose,
 } from "./bookingWorkflow.ts";
 
-const RANGE_SIZE = 8;
-const PERIODS = [
-    { label: "Morning", from: "00:00", to: "12:00" },
-    { label: "Afternoon", from: "12:00", to: "18:00" },
-    { label: "Evening", from: "18:00", to: "24:00" },
-] as const;
-
 type BookingAttempt = {
     slotId: string;
     purpose: BookingPurpose;
     bookingReferences: string[];
 };
-
-function dateLabel(date: string) {
-    const value = new Date(`${date}T00:00:00`);
-    return {
-        weekday: value.toLocaleDateString("en-PH", { weekday: "short" }),
-        day: value.getDate(),
-    };
-}
-
-function rangeLabel(first: string, last: string) {
-    const month = (date: string, year: boolean) =>
-        new Date(date + "T00:00:00").toLocaleDateString("en-PH", {
-            month: "long",
-            year: year ? "numeric" : undefined,
-        });
-    if (first.slice(0, 7) === last.slice(0, 7)) return month(first, true);
-    return (
-        month(first, first.slice(0, 4) !== last.slice(0, 4)) +
-        " – " +
-        month(last, true)
-    );
-}
 
 export default function Slots() {
     const { currentUser, isInitializing } = useAuth();
@@ -696,48 +672,18 @@ function Schedule({ userId }: { userId: string }) {
                 )}
                 {hasSchedule && (
                     <>
-                        <div
-                            className="schedule-dates"
-                            role="group"
-                            aria-label="Consultation dates"
-                        >
-                            {dates.map((date) => {
-                                const { weekday, day } = dateLabel(date);
-                                const enabled = dateIsAvailable(date);
-                                const reason =
-                                    date < todayKey
-                                        ? "Past date"
-                                        : "No available consultation times";
-                                return (
-                                    <button
-                                        key={date}
-                                        type="button"
-                                        disabled={!enabled || checking}
-                                        aria-current={
-                                            date === todayKey
-                                                ? "date"
-                                                : undefined
-                                        }
-                                        aria-pressed={date === selectedDate}
-                                        aria-label={
-                                            formatDate(date, {
-                                                weekday: "long",
-                                            }) + (enabled ? "" : ", " + reason)
-                                        }
-                                        title={enabled ? undefined : reason}
-                                        data-past={date < todayKey}
-                                        onClick={() => {
-                                            if (selectedSlot?.date !== date)
-                                                clearSelection();
-                                            setRequestedDate(date);
-                                        }}
-                                    >
-                                        <span>{weekday}</span>
-                                        <strong>{day}</strong>
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        <SlotDates
+                            dates={dates}
+                            todayKey={todayKey}
+                            selectedDate={selectedDate}
+                            dateIsAvailable={dateIsAvailable}
+                            checking={checking}
+                            onSelect={(date) => {
+                                if (selectedSlot?.date !== date)
+                                    clearSelection();
+                                setRequestedDate(date);
+                            }}
+                        />
                         {!selectedDate && !unavailable && !loading && (
                             <p className="schedule-empty" role="status">
                                 No available times in this range. Try the next
