@@ -1078,178 +1078,118 @@
     color: var(--muted);
     font-size: var(--type-small);
 }
-.booking-verification-page .page-header {
-    margin-bottom: 20px;
+
+.booking-verification-page {
+    container-type: inline-size;
 }
 .booking-verification-tools {
+    padding: 24px;
+}
+.booking-verification-form {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
-    gap: 16px;
-    padding: 22px;
-}
-.booking-verification-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
     gap: 12px;
-    min-width: 0;
 }
 .booking-verification-field {
     display: grid;
-    flex: 1 1 240px;
-    gap: 7px;
+    gap: 6px;
     min-width: 0;
-    color: var(--ink);
-    font-size: var(--type-small);
-    font-weight: var(--font-weight-medium);
+    color: var(--navy);
+    font-weight: var(--font-weight-semibold);
 }
 .booking-verification-field input {
-    width: 100%;
+    min-width: 0;
     min-height: 42px;
-    padding: 0 12px;
+    padding: 8px 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface);
     color: var(--ink);
-    font: inherit;
+    font-weight: var(--font-weight-normal);
 }
-.booking-verification-field input:focus-visible {
+.booking-verification-field input:focus {
+    outline: none;
     border-color: var(--secondary);
-    outline: 2px solid var(--secondary);
-    outline-offset: 2px;
+    box-shadow: 0 0 0 2px rgba(67, 60, 73, 0.13);
 }
-.booking-verification-form .primary-button,
-.booking-verification-scan-button {
+.booking-verification-field input[aria-invalid="true"] {
+    border-color: #c76b75;
+}
+.booking-verification-form button {
     min-height: 42px;
-    flex: 0 0 auto;
+    font-size: var(--type-body);
 }
-.booking-verification-form .primary-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+.booking-verification-form button:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }
-.booking-verification-scan-button {
-    white-space: nowrap;
-}
-.booking-verification-scanner {
-    grid-column: 1 / -1;
-    width: min(100%, 440px);
-    overflow: hidden;
-    border-radius: 10px;
-    background: #101820;
-}
-.booking-verification-scanner[hidden] {
-    display: none;
-}
-.booking-verification-scanner video {
-    display: block;
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
+.booking-verification-form button:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 3px;
 }
 .booking-verification-error {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--red);
-    font-size: var(--type-small);
-}
-.booking-verification-loading {
-    margin-top: 18px;
-    color: var(--muted);
-    font-size: var(--type-small);
-}
-.booking-verification-result {
-    margin-top: 18px;
-    padding: 24px;
-}
-.booking-verification-status-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+    gap: 6px;
+    margin: 8px 0 0;
+    color: #a34450;
+    font-size: var(--type-small);
+    font-weight: var(--font-weight-semibold);
 }
-.booking-verification-label,
-.booking-verification-details dt {
+.booking-verification-error svg {
+    flex-shrink: 0;
+}
+.booking-verification-result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin-top: 18px;
+}
+.verification-group {
+    display: grid;
+    padding: 16px;
+    background: var(--blue-soft);
+    border-radius: 10px;
+    gap: 4px;
+    overflow-wrap: anywhere;
     color: var(--muted);
     font-size: var(--type-small);
-    font-weight: var(--font-weight-medium);
 }
-.booking-verification-status-row h2 {
-    margin: 4px 0 0;
+.verification-group .booking-detail-label {
+    margin: 0;
+}
+.verification-group h3 {
+    margin: 0;
+    color: var(--ink);
     font-size: var(--type-section);
     font-weight: var(--font-weight-semibold);
 }
-.booking-verification-badge {
-    padding: 6px 10px;
-    border-radius: 999px;
-    background: var(--amber-soft);
-    color: var(--amber);
-    font-size: var(--type-small);
-    font-weight: var(--font-weight-semibold);
-    white-space: nowrap;
+.booking-verification-page .booking-consultation-meta {
+    gap: 12px 56px;
 }
-.booking-verification-badge[data-status="approved"],
-.booking-verification-badge[data-status="completed"] {
-    background: var(--green-soft);
-    color: var(--green);
-}
-.booking-verification-badge[data-status="cancelled"],
-.booking-verification-badge[data-status="rejected"] {
-    background: var(--red-soft);
-    color: var(--red);
-}
-.booking-verification-details {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px 28px;
-    margin: 22px 0 0;
-}
-.booking-verification-details > div {
-    min-width: 0;
-}
-.booking-verification-details dt {
-    margin-bottom: 5px;
-}
-.booking-verification-details dd {
-    margin: 0;
-    color: var(--ink);
-    font-size: var(--type-body);
-    font-weight: var(--font-weight-medium);
-    overflow-wrap: anywhere;
-}
-
-@media (max-width: 900px) {
-    .booking-verification-details {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 600px) {
-    .booking-qr {
-        align-self: flex-end;
-    }
-    .booking-verification-tools {
-        grid-template-columns: minmax(0, 1fr);
-        padding: 18px;
-    }
-    .booking-verification-form {
-        align-items: stretch;
-        flex-direction: column;
-    }
-    .booking-verification-form .primary-button,
-    .booking-verification-scan-button {
-        width: 100%;
-    }
+@container (max-width: 680px) {
+    .booking-verification-tools,
     .booking-verification-result {
         padding: 18px;
     }
-    .booking-verification-details {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 16px;
+    .booking-verification-form .book-consultation {
+        width: 100%;
     }
-    .booking-verification-status-row {
-        align-items: flex-start;
+}
+@container (max-width: 410px) {
+    .booking-verification-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .booking-verification-result .booking-overview-heading {
+        flex-wrap: wrap;
+    }
+}
+@media (max-width: 600px) {
+    .booking-verification-page .booking-consultation-meta {
+        gap: 16px 24px;
+    }
+    .booking-qr {
+        align-self: flex-end;
     }
 }

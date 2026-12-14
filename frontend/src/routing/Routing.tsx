@@ -26,7 +26,7 @@ import Profile from "../pages/common/Profile";
 import SessionManagement from "../pages/instructor/SessionManagement";
 
 import NasDashboard from "../pages/nas/Dashboard";
-import NasProfile from "../pages/nas/Profile";
+import StaffProfile from "../pages/nas/Profile";
 import QueueManagement from "../pages/nas/QueueManagement";
 import SubmittedBookings from "../pages/nas/SubmittedBookings";
 
@@ -114,9 +114,7 @@ export default function Routing() {
 
                                     <Route
                                         path="/instructor/profile"
-                                        element={
-                                            <NasProfile mode="instructor" />
-                                        }
+                                        element={<StaffProfile />}
                                     />
 
                                     <Route
@@ -174,7 +172,7 @@ export default function Routing() {
 
                                     <Route
                                         path="/nas/profile"
-                                        element={<NasProfile />}
+                                        element={<StaffProfile />}
                                     />
 
                                     <Route

@@ -1,145 +1,147 @@
 .nas-dashboard-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
     gap: 18px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
 }
 .nas-panel {
-    min-height: 300px;
     padding: 20px;
 }
-.nas-panel > .panel-heading {
+.staff-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+.staff-metrics .panel {
+    display: grid;
+    grid-template-columns: 1fr auto;
     align-items: center;
-}
-.nas-queue-preview-panel {
-    display: flex;
-    flex-direction: column;
-}
-.nas-recent-list {
-    border-top: 1px solid var(--line);
-}
-.nas-submission-group > h3 {
-    padding: 11px 0 7px;
+    gap: 6px;
     color: var(--muted);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-weight: 500;
 }
-.nas-submission-group + .nas-submission-group {
-    margin-top: 10px;
-    border-top: 1px solid var(--line);
+.staff-metrics strong {
+    grid-column: 1 / -1;
+    font-size: var(--type-page-title);
+    line-height: var(--leading-tight);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
 }
-.nas-submission-filter {
-    width: fit-content;
-    max-width: 100%;
-    margin: 12px 0;
+.staff-metrics article:nth-child(2) svg {
+    color: var(--amber);
 }
-.nas-submission-filter button {
-    display: inline-flex;
+.staff-metrics article:nth-child(3) svg {
+    color: var(--green);
+}
+.staff-metrics article:nth-child(4) svg {
+    color: var(--red);
+}
+.nas-view-toggle,
+.nas-calendar-controls > div {
+    display: flex;
+    gap: 4px;
+}
+.nas-view-toggle {
+    background: var(--blue-soft);
+    border-radius: 10px;
+    padding: 3px;
+}
+.nas-view-toggle button,
+.nas-calendar-controls button {
+    color: var(--secondary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    min-height: 36px;
+    border-radius: 8px;
+    padding: 0 14px;
+}
+.nas-view-toggle button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--navy);
+    box-shadow: var(--shadow-subtle);
+}
+.nas-view-toggle button:hover,
+.nas-calendar-controls button:hover {
+    color: var(--ink);
+    background: var(--mustard-soft);
+}
+.staff-dashboard .booking-filters {
+    margin: 16px 0 8px;
+    flex-wrap: wrap;
+}
+.nas-recent-row,
+.nas-queue-preview-row {
+    display: grid;
     align-items: center;
-    gap: 5px;
-}
-.nas-submission-filter button span {
-    color: inherit;
-    opacity: 0.7;
-    font-size: 9px;
+    gap: 6px 18px;
+    padding: 12px 0;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 34%) 100px;
 }
 .nas-recent-row {
     width: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-    align-items: center;
-    min-height: 66px;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    background: transparent;
     text-align: left;
-    cursor: pointer;
+    color: var(--ink);
 }
 .nas-recent-row:hover {
-    background: #faf9fb;
+    background: var(--blue-soft);
 }
-.nas-recent-main strong,
-.nas-recent-main span,
-.nas-recent-meta span {
-    display: block;
-}
-.nas-recent-main strong {
-    font-size: 12px;
-}
-.nas-recent-main span {
-    margin-top: 3px;
-    color: var(--muted);
-    font-size: 10px;
-}
-.nas-recent-meta {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
-}
-.nas-recent-meta > span {
-    color: var(--muted);
-    font-size: 9px;
-}
-.nas-status-pending {
-    color: var(--amber);
-    background: var(--amber-soft);
-}
-.nas-status-valid {
-    color: var(--green);
-    background: var(--green-soft);
-}
-.nas-status-invalid {
-    color: var(--red);
-    background: var(--red-soft);
-}
-.nas-view-toggle {
-    display: inline-flex;
-    padding: 3px;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    background: #f7f6f8;
-}
-.nas-view-toggle button {
-    height: 28px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
-}
-.nas-view-toggle button.active {
-    background: #fff;
-    color: var(--text);
-    box-shadow: 0 1px 4px rgba(45, 42, 53, 0.1);
-}
-.nas-queue-preview {
-    display: flex;
-    flex-direction: column;
-}
-.nas-queue-preview-panel .nas-queue-preview {
-    flex: 1;
-}
-.nas-queue-preview-empty {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+.nas-recent-row .status {
+    justify-self: end;
 }
 .nas-queue-preview-row {
-    display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-    min-height: 58px;
-    border-bottom: 1px solid var(--line);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.nas-recent-row:last-child,
+.nas-queue-preview-row:last-child {
+    padding-bottom: 0;
+}
+@container (max-width: 790px) {
+    .staff-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+}
+@container (max-width: 560px) {
+    .nas-recent-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 10px;
+    }
+    .nas-recent-row .status {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: start;
+    }
+    .nas-recent-row > span:nth-child(2) {
+        grid-column: 1 / -1;
+    }
+    .nas-queue-preview-row {
+        gap: 8px;
+    }
+}
+@container (max-width: 360px) {
+    .staff-metrics .panel {
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        padding: 14px;
+    }
+    .staff-metrics span {
+        grid-column: 1 / -1;
+        font-size: var(--type-small);
+    }
+    .staff-metrics strong {
+        grid-row: 2;
+        grid-column: 1;
+    }
+    .staff-dashboard .sd-actions .book-consultation {
+        font-size: 0.8125rem;
+        padding-inline: 4px;
+        gap: 5px;
+        white-space: normal;
+    }
+}
+@container (max-width: 265px) {
+    .staff-metrics {
+        grid-template-columns: 1fr;
+    }
 }
 .nas-position {
     width: 30px;
@@ -156,18 +158,6 @@
 .nas-position.first {
     background: #f2e4a8;
     color: #65551d;
-}
-.nas-queue-preview-row strong,
-.nas-queue-preview-row div > span {
-    display: block;
-}
-.nas-queue-preview-row strong {
-    font-size: 11px;
-}
-.nas-queue-preview-row div > span {
-    margin-top: 2px;
-    color: var(--muted);
-    font-size: 9px;
 }
 .nas-queue-state {
     white-space: nowrap;
@@ -199,9 +189,6 @@
     border-radius: 16px;
     box-shadow: 0 24px 70px rgba(35, 27, 42, 0.24);
 }
-.nas-delete-bookings-modal .nas-delete-error {
-    margin: 0 0 12px;
-}
 .nas-review-topbar {
     display: flex;
     justify-content: space-between;
@@ -231,19 +218,6 @@
 .nas-review-status > span {
     color: var(--muted);
     font-size: 10px;
-}
-.nas-valid-success {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin: 12px 0 0;
-    border: 1px solid #bce3c5;
-    border-radius: 8px;
-    padding: 9px 11px;
-    background: #edf8ef;
-    color: #28743c;
-    font-size: 10px;
-    font-weight: 700;
 }
 .nas-detail-grid {
     display: grid;
@@ -278,49 +252,6 @@
     margin: 5px 0 0;
     font-size: 11px;
     line-height: 1.55;
-}
-.nas-review-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    padding: 16px 22px 20px;
-}
-.nas-review-action-group {
-    display: flex;
-    gap: 8px;
-}
-.nas-review-readonly-status {
-    color: var(--muted);
-    font-size: 10px;
-}
-.nas-review-action {
-    height: 36px;
-    min-width: 112px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    border-radius: 8px;
-    padding: 0 14px;
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
-}
-.nas-review-invalid {
-    border: 1px solid #e4dfe5;
-    background: #fff;
-    color: #881337;
-}
-.nas-review-valid {
-    border: 1px solid #cfd5d1;
-    background: #fff;
-    color: #28743c;
-}
-.nas-review-valid.success {
-    border-color: #8bc99a;
-    background: #edf8ef;
-    box-shadow: 0 0 0 3px rgba(75, 166, 96, 0.08);
 }
 .nas-queue-panel {
     overflow: hidden;
@@ -398,295 +329,290 @@
 .nas-queue-panel tbody tr.nas-queue-shifted {
     background: #fffaf0;
 }
-.nas-week-calendar {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-    background: #fff;
-}
 .nas-calendar-controls {
-    min-height: 48px;
-    display: grid;
-    grid-template-columns: 72px 1fr 72px;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line);
-}
-.nas-calendar-controls > div {
     display: flex;
-    gap: 5px;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0 12px;
+    flex-wrap: wrap;
 }
-.nas-calendar-controls > div button,
-.nas-today-button {
-    height: 30px;
+.nas-calendar-controls button {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
     border: 1px solid var(--line);
-    border-radius: 7px;
-    background: #fff;
-    color: var(--text);
-    font-weight: 700;
-    cursor: pointer;
 }
 .nas-calendar-controls > div button {
-    width: 30px;
-    font-size: 17px;
+    padding: 0;
 }
-.nas-today-button {
-    width: 72px;
-    font-size: 9px;
+.nas-calendar-controls > div button:first-child svg {
+    transform: rotate(180deg);
 }
-.nas-calendar-controls > strong {
-    text-align: center;
-    font-size: 11px;
+.nas-calendar-controls > button {
+    margin-left: auto;
+}
+@container (max-width: 430px) {
+    .nas-calendar-controls strong {
+        order: -1;
+        width: 100%;
+    }
 }
 .nas-calendar-scroll {
     overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.nas-calendar-scroll:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
 }
 .nas-week-grid {
-    min-width: 760px;
     display: grid;
-    grid-template-columns: 64px repeat(7, minmax(96px, 1fr));
-    grid-template-rows: 48px 696px;
+    grid-template-columns: 84px repeat(7, minmax(0, 1fr));
+    min-width: 854px;
+    --grid-line: color-mix(in srgb, var(--line) 60%, white);
+    font-size: var(--type-small);
+    color: var(--muted);
 }
 .nas-calendar-header {
-    height: 48px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    background: #fbfafc;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    padding: 8px 0;
+    background: var(--blue-soft);
 }
 .nas-calendar-header strong {
-    font-size: 10px;
+    color: var(--navy);
 }
-.nas-calendar-header span {
-    margin-top: 2px;
-    color: var(--muted);
-    font-size: 8px;
-}
-.nas-calendar-header.today {
-    box-shadow: inset 0 3px #d7b84b;
-    background: #fffaf0;
-}
-.nas-time-header {
-    color: var(--muted);
-    font-size: 9px;
-    font-weight: 700;
-}
-.nas-calendar-times {
-    grid-column: 1;
-    border-right: 1px solid var(--line);
-}
-.nas-calendar-times div {
-    height: 58px;
-    box-sizing: border-box;
-    padding: 7px 8px 0 0;
-    border-bottom: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 8px;
-    text-align: right;
+.nas-calendar-header[aria-current] {
+    background: var(--mustard-soft);
+    box-shadow: inset 0 -3px var(--mustard);
+    color: var(--ink);
 }
 .nas-calendar-day-column {
     position: relative;
-    grid-row: 2;
-    border-right: 1px solid var(--line);
-    background: #fff;
+    border-left: 1px solid var(--grid-line);
 }
 .nas-calendar-day-column.today {
-    background: #fffdf7;
+    background: color-mix(in srgb, var(--mustard-soft) 32%, white);
 }
-.nas-calendar-hour {
+.nas-calendar-hour,
+.nas-calendar-times div {
     height: 58px;
-    box-sizing: border-box;
-    border-bottom: 1px solid var(--line);
+    border-top: 1px solid var(--grid-line);
+}
+.nas-calendar-times div {
+    padding-top: 4px;
+    text-align: center;
+    position: relative;
+    background: var(--surface);
+}
+.nas-calendar-times,
+.nas-calendar-header:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 3;
 }
 .nas-calendar-booking {
     position: absolute;
-    left: 5px;
-    right: 5px;
-    z-index: 2;
-    overflow: hidden;
-    border: 1px solid #e7dfbd;
-    border-left: 3px solid #d7b84b;
-    border-radius: 7px;
-    background: #fffaf0;
-    padding: 5px 6px;
+    display: block;
+    padding-inline: 6px;
     text-align: left;
-    color: var(--text);
-    cursor: pointer;
-    box-shadow: 0 2px 5px rgba(67, 60, 73, 0.06);
+    border-left: 3px solid currentColor;
+    background: var(--amber-soft);
+    color: var(--amber);
+    border-radius: 5px;
+    line-height: 1.4;
+    overflow: hidden;
+}
+.nas-calendar-booking-valid {
+    color: var(--green);
+    background: var(--green-soft);
+}
+.nas-calendar-booking-completed {
+    color: var(--navy);
+    background: var(--blue-soft);
 }
 .nas-calendar-booking strong,
 .nas-calendar-booking span {
     display: block;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
 .nas-calendar-booking strong {
-    font-size: 9px;
+    color: var(--ink);
+    font-weight: 600;
 }
 .nas-calendar-booking span {
-    margin-top: 2px;
-    color: var(--muted);
-    font-size: 8px;
+    position: absolute;
+    visibility: hidden;
 }
-.nas-calendar-booking:hover,
-.nas-calendar-booking:focus-visible {
-    z-index: 10;
-    border-color: #cfae3a;
-    background: #fff5d9;
+.nas-calendar-booking:is(:hover, :focus-visible) {
+    z-index: 2;
+    overflow: visible;
 }
-.nas-review-invalid.selected {
-    border-color: #e99aa5;
-    background: #fff0f2;
-    color: #a62339;
-    box-shadow: 0 0 0 3px rgba(190, 35, 57, 0.1);
+.nas-calendar-booking:is(:hover, :focus-visible) span {
+    visibility: visible;
+    top: 100%;
+    left: 0;
+    width: max-content;
+    padding: 5px 8px;
+    background: var(--navy);
+    color: white;
+    border-radius: 5px;
 }
-.nas-bookings-panel tbody tr.nas-booking-highlight td {
-    animation: nasBookingRowHighlight 900ms ease-out both;
-}
-@keyframes nasBookingRowHighlight {
-    0%,
-    18% {
-        background: #fff0b8;
-    }
-    55% {
-        background: #fff8df;
-    }
-    100% {
-        background: transparent;
-    }
-}
-.nas-status-cancelled {
-    color: #6c6570;
-    background: #f0edf1;
-}
-.nas-status-completed {
-    color: var(--blue);
-    background: var(--blue-soft);
-}
-.nas-status-no-show {
-    color: var(--red);
-    background: var(--red-soft);
-}
-.nas-calendar-booking .nas-calendar-booked-label {
-    width: fit-content;
-    margin: 0 0 3px;
-    padding: 2px 4px;
-    border-radius: 3px;
-    background: #f2e4a8;
-    color: #65551d;
-    font-size: 7px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-}
-.nas-calendar-booking-valid {
-    border-color: #c9e2cd;
-    border-left-color: #58a86a;
-    background: #f2faf3;
-}
-.nas-calendar-booking-valid .nas-calendar-booked-label {
-    background: #dff0e2;
-    color: #28743c;
-}
-.nas-calendar-booking-invalid {
-    border-color: #efc9cd;
-    border-left-color: #d56470;
-    background: #fff5f5;
-}
-.nas-calendar-booking-invalid .nas-calendar-booked-label {
-    background: #fbe2e4;
-    color: #a62339;
-}
-.nas-week-grid {
-    grid-template-columns: 76px repeat(7, minmax(96px, 1fr));
-    grid-template-rows: 48px 812px;
-    align-items: stretch;
-}
-.nas-calendar-header.nas-time-header {
-    align-items: flex-start;
-    padding-left: 12px;
-    box-sizing: border-box;
-}
-.nas-calendar-times {
-    grid-row: 2;
-    grid-column: 1;
-    display: grid;
-    grid-template-rows: repeat(14, 58px);
-    height: 812px;
-    box-sizing: border-box;
-}
-.nas-calendar-times div {
-    height: auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    box-sizing: border-box;
-    padding: 0 4px 0 10px;
-    border-bottom: 1px solid var(--line);
-    font-size: 9px;
-    line-height: 1.2;
-    white-space: nowrap;
-}
-.nas-calendar-day-column {
-    grid-row: 2;
-}
-.nas-calendar-day-column .nas-calendar-hour {
-    height: 58px;
-}
-.nas-queue-panel tbody tr.nas-queue-shifted {
-    background: #fffaf0;
-}
-@media (max-width: 860px) {
-    .nas-dashboard-grid {
-        grid-template-columns: 1fr;
-    }
+.nas-calendar-day-column:nth-last-child(-n + 2) button span {
+    left: auto;
+    right: 0;
 }
 @media (max-width: 600px) {
-    .nas-panel > .panel-heading .nas-view-toggle {
-        margin-top: 0;
-    }
-    .nas-submission-filter {
-        width: 100%;
-    }
-    .nas-submission-filter button {
-        flex: 1;
-        justify-content: center;
-        padding-inline: 5px;
-    }
-    .nas-recent-row {
-        grid-template-columns: 1fr;
-        padding: 10px 0;
-    }
-    .nas-recent-meta {
-        align-items: flex-start;
-    }
     .nas-detail-grid {
         grid-template-columns: 1fr;
-    }
-    .nas-review-actions {
-        align-items: center;
-        flex-direction: row;
-    }
-    .nas-review-actions > .nas-review-action-group {
-        width: auto;
-        justify-content: flex-end;
-    }
-    .nas-review-action,
-    .nas-review-action-group .nas-review-action {
-        flex: 0 1 auto;
-        min-width: 112px;
     }
     .nas-queue-heading {
         align-items: flex-start;
         flex-direction: column;
         gap: 12px;
     }
-    .nas-view-toggle {
-        margin-top: 8px;
+}
+
+.submitted-bookings.my-bookings:not(.page-skeleton) table {
+    min-width: 0;
+}
+.submitted-bookings .booking-filters {
+    width: auto;
+    flex-wrap: wrap;
+}
+.submitted-bookings .booking-filters button:hover:not(.active) {
+    background: var(--blue-soft);
+}
+.submitted-bookings.my-bookings table :is(th, td):nth-child(1) {
+    width: 22%;
+}
+.submitted-bookings.my-bookings table :is(th, td):nth-child(2),
+.submitted-bookings.my-bookings table :is(th, td):nth-child(3) {
+    width: 19%;
+}
+.submitted-bookings.my-bookings table :is(th, td):nth-child(4) {
+    width: auto;
+}
+.submitted-bookings.my-bookings table :is(th, td):nth-child(5) {
+    width: 116px;
+}
+.submitted-bookings.my-bookings table :is(th, td):nth-child(6) {
+    width: 148px;
+}
+.submission-group-cell,
+.submission-selection,
+.submission-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.submission-group-cell > div {
+    min-width: 0;
+}
+.submission-group-cell input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--navy);
+}
+.submission-selection {
+    padding: 12px 18px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: var(--type-small);
+}
+.submission-selection .submission-destructive {
+    margin-left: auto;
+}
+.submitted-bookings .submission-destructive:enabled,
+.nas-dialog-host .submission-destructive:enabled {
+    color: #a34450;
+    background: var(--surface);
+    border-color: #c76b75;
+}
+.submitted-bookings .submission-destructive:hover:enabled,
+.nas-dialog-host .submission-destructive:hover:enabled {
+    background: var(--red-soft);
+}
+.submitted-bookings .table-footer,
+.submitted-bookings .pagination-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.nas-dialog-host .gp-dialog.submission-review {
+    width: min(560px, calc(100% - 32px));
+}
+.nas-dialog-host .gp-dialog {
+    font-size: var(--type-body);
+    line-height: var(--leading-body);
+}
+.nas-dialog-host .gp-dialog h3 {
+    letter-spacing: 0.02em;
+    line-height: var(--leading-tight);
+}
+.submission-status {
+    justify-content: space-between;
+    margin: 16px 0;
+    font-weight: var(--font-weight-medium);
+}
+.submission-status .status {
+    font-size: var(--type-small);
+}
+.submission-review .booking-consultation-information,
+.submission-review .booking-reference-field {
+    margin-top: 20px;
+}
+.submission-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
+    margin: 0;
+}
+.verification-group .submission-facts {
+    margin-top: 8px;
+}
+.submission-facts dt {
+    color: var(--muted);
+    font-size: var(--type-small);
+}
+.submission-facts dd {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+    font-size: var(--type-body);
+    font-weight: var(--font-weight-semibold);
+    color: var(--ink);
+}
+.nas-dialog-host .gp-dialog .gp-actions {
+    margin-top: 24px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.nas-dialog-host .gp-error {
+    margin-top: 12px;
+}
+@container (max-width: 820px) {
+    .submitted-bookings.my-bookings tbody td[data-label="Booking type"] {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+    .submitted-bookings.my-bookings tbody td[data-label="Date & time"] {
+        grid-row: 3;
+    }
+    .submitted-bookings.my-bookings tbody td[data-label="Instructor"],
+    .submitted-bookings.my-bookings tbody td.details-cell {
+        grid-row: 4;
+    }
+    .submitted-bookings .submission-selection .submission-destructive {
+        margin-left: 0;
+    }
+}
+@media (max-width: 480px) {
+    .submission-facts {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 12px;
     }
 }

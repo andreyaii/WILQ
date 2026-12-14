@@ -1,22 +1,19 @@
-import { useEffect, useState } from "react";
-import { Icon } from "../../components/Icon.tsx";
+import { useRef, useState } from "react";
+import {
+    formatConsultationDate,
+    formatConsultationTime,
+} from "../../components/BookingConsultationInfo";
+import BookingReference from "../../components/BookingReference";
+import BookingStatusBadge from "../../components/BookingStatusBadge";
 import {
     type NasBooking,
     type NasBookingStatus,
     useNasData,
 } from "../../context/NasDataContext.tsx";
+import { Feedback, ProfileDialog } from "../common/ProfileDialogs";
 
 export function NasStatusBadge({ status }: { status: NasBookingStatus }) {
-    return (
-        <span
-            className={
-                "status nas-status-" + status.toLowerCase().replaceAll(" ", "-")
-            }
-        >
-            <i />
-            {status}
-        </span>
-    );
+    return <BookingStatusBadge status={status} label={status} />;
 }
 export function formatNasDate(date: string) {
     return new Date(date + "T00:00:00").toLocaleDateString("en-PH", {
@@ -44,11 +41,18 @@ export function BookingReviewModal({
 }) {
     const { setBookingStatus } = useNasData();
     const [reviewError, setReviewError] = useState("");
-    const [isSavingReview, setIsSavingReview] = useState(false);
-
+    const [saving, setSaving] = useState<"Valid" | "Invalid" | null>(null);
+    const pending = useRef(false);
+    const program = [booking.program.trim(), booking.section.trim()]
+        .filter(Boolean)
+        .join(" / ");
+    const submitted = new Date(booking.submittedAt);
     const updateStatus = async (status: "Valid" | "Invalid") => {
+        if (!booking.canReview || pending.current || booking.status === status)
+            return;
+        pending.current = true;
+        setSaving(status);
         setReviewError("");
-        setIsSavingReview(true);
         try {
             await setBookingStatus(booking.reference, status);
             onReviewed(status);
@@ -59,149 +63,116 @@ export function BookingReviewModal({
                     : "The booking review could not be saved.",
             );
         } finally {
-            setIsSavingReview(false);
+            pending.current = false;
+            setSaving(null);
         }
     };
 
-    useEffect(() => {
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", closeOnEscape);
-        return () => window.removeEventListener("keydown", closeOnEscape);
-    }, [onClose]);
-
     return (
-        <div
-            className="modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="nas-review-title"
-            onClick={onClose}
-        >
-            <div
-                className="nas-review-modal"
-                onClick={(event) => event.stopPropagation()}
+        <div className="group-profile nas-dialog-host">
+            <ProfileDialog
+                title={booking.canReview ? "Review booking" : "Booking details"}
+                className="gp-unsaved-dialog submission-review"
+                busy={!!saving}
+                onCancel={onClose}
+                closeLabel="Close booking"
+                showCloseButton
+                closeOnBackdrop
             >
-                <div className="nas-review-topbar">
-                    <h2 id="nas-review-title">Review Booking</h2>
-                    <button
-                        type="button"
-                        className="modal-close-button"
-                        onClick={onClose}
-                        aria-label="Close review"
-                    >
-                        <Icon name="close" size={15} />
-                    </button>
+                <div className="submission-status">
+                    <span>Booking status</span>
+                    <NasStatusBadge status={booking.status} />
                 </div>
-                <div className="nas-review-body">
-                    {reviewError && (
-                        <div className="form-error" role="alert">
-                            {reviewError}
-                        </div>
-                    )}
-                    <div className="nas-review-status">
-                        <span>Current status</span>
-                        <NasStatusBadge status={booking.status} />
-                    </div>
-                    {booking.status === "Valid" && (
-                        <div className="nas-valid-success" role="status">
-                            <Icon name="check" size={15} />
-                            <span>Marked valid and ready for queue review</span>
-                        </div>
-                    )}
-                    <div className="nas-detail-grid">
+                <div className="verification-group">
+                    <span className="booking-detail-label">Student group</span>
+                    <h3>{booking.groupName.trim() || "Not provided"}</h3>
+                    <span>{booking.groupCode || "Not provided"}</span>
+                    <dl className="submission-facts">
                         <div>
-                            <span>Booking reference</span>
-                            <strong>{booking.reference}</strong>
+                            <dt>Group leader</dt>
+                            <dd>
+                                {booking.representative.trim() ||
+                                    "Not provided"}
+                            </dd>
                         </div>
                         <div>
-                            <span>Student group</span>
-                            <strong>{booking.groupName}</strong>
+                            <dt>Program and section</dt>
+                            <dd>{program || "Not provided"}</dd>
                         </div>
+                    </dl>
+                </div>
+                <div className="booking-consultation-information">
+                    <h3 className="booking-consultation-date">
+                        {formatConsultationDate(booking.date) ??
+                            "Consultation date unavailable"}
+                    </h3>
+                    <dl className="submission-facts">
                         <div>
-                            <span>Group leader</span>
-                            <strong>{booking.representative}</strong>
-                        </div>
-                        <div>
-                            <span>Program & section</span>
-                            <strong>
-                                {booking.program} · {booking.section}
-                            </strong>
-                        </div>
-                        <div>
-                            <span>Submitted</span>
-                            <strong>
-                                {new Date(booking.submittedAt).toLocaleString(
-                                    "en-PH",
-                                    { dateStyle: "medium", timeStyle: "short" },
+                            <dt>
+                                {booking.sessionStatus === "Not Started"
+                                    ? "Requested schedule"
+                                    : "Consultation schedule"}
+                            </dt>
+                            <dd>
+                                {formatConsultationTime(
+                                    booking.startTime,
+                                    booking.endTime,
+                                    booking.carryForward
+                                        ? "Awaiting available slot"
+                                        : "Time unavailable",
                                 )}
-                            </strong>
+                            </dd>
                         </div>
                         <div>
-                            <span>Requested date</span>
-                            <strong>{formatNasDate(booking.date)}</strong>
+                            <dt>Instructor</dt>
+                            <dd>{booking.instructor}</dd>
                         </div>
                         <div>
-                            <span>Requested time</span>
-                            <strong>
-                                {formatNasTime(booking.startTime)}–
-                                {formatNasTime(booking.endTime)}
-                            </strong>
+                            <dt>Booking type</dt>
+                            <dd>{booking.purpose}</dd>
                         </div>
                         <div>
-                            <span>Facilitator</span>
-                            <strong>{booking.instructor}</strong>
+                            <dt>Submitted</dt>
+                            <dd>
+                                <time dateTime={booking.submittedAt}>
+                                    {submitted.toLocaleString("en-PH", {
+                                        dateStyle: "medium",
+                                        timeStyle: "short",
+                                    })}
+                                </time>
+                            </dd>
                         </div>
-                    </div>
-                    <div className="nas-review-note">
-                        <span>Booking notes</span>
-                        <p>
-                            {booking.notes ||
-                                "No notes were included with this booking."}
-                        </p>
-                    </div>
+                    </dl>
                 </div>
-                <div className="nas-review-actions">
-                    {["Pending", "Valid", "Invalid"].includes(
-                        booking.status,
-                    ) ? (
-                        <div className="nas-review-action-group">
-                            <button
-                                type="button"
-                                aria-pressed={booking.status === "Invalid"}
-                                className={
-                                    booking.status === "Invalid"
-                                        ? "nas-review-action nas-review-invalid selected"
-                                        : "nas-review-action nas-review-invalid"
-                                }
-                                onClick={() => void updateStatus("Invalid")}
-                                disabled={isSavingReview}
-                            >
-                                <Icon name="close" size={15} />
-                                Mark invalid
-                            </button>
-                            <button
-                                type="button"
-                                className={
-                                    booking.status === "Valid"
-                                        ? "nas-review-action nas-review-valid success"
-                                        : "nas-review-action nas-review-valid"
-                                }
-                                onClick={() => void updateStatus("Valid")}
-                                disabled={isSavingReview}
-                            >
-                                <Icon name="check" size={15} />
-                                Mark valid
-                            </button>
-                        </div>
-                    ) : (
-                        <p className="nas-review-readonly-status">
-                            This booking is closed and cannot be reclassified.
-                        </p>
-                    )}
-                </div>
-            </div>
+                {booking.notes.trim() && (
+                    <div className="booking-notes">
+                        <h3>Booking notes</h3>
+                        <p>{booking.notes}</p>
+                    </div>
+                )}
+                <BookingReference reference={booking.reference} />
+                {reviewError && <Feedback error message={reviewError} />}
+                {booking.canReview && (
+                    <div className="gp-actions">
+                        <button
+                            type="button"
+                            className="secondary-button submission-destructive"
+                            disabled={!!saving || booking.status === "Invalid"}
+                            onClick={() => void updateStatus("Invalid")}
+                        >
+                            {saving === "Invalid" ? "Saving…" : "Mark invalid"}
+                        </button>
+                        <button
+                            type="button"
+                            className="primary-button"
+                            disabled={!!saving || booking.status === "Valid"}
+                            onClick={() => void updateStatus("Valid")}
+                        >
+                            {saving === "Valid" ? "Saving…" : "Mark valid"}
+                        </button>
+                    </div>
+                )}
+            </ProfileDialog>
         </div>
     );
 }

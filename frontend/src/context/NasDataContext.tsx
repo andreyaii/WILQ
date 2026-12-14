@@ -1,18 +1,28 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { useFeedback } from "../pages/common/ProfileForm";
+import { canDeleteBooking } from "./bookingDeletion";
+import { nasBookingStatus } from "./bookingStatus";
 import {
-    type BookingStatus,
     type ConsultationSessionStatus,
     useStudentData,
 } from "./StudentDataContext.tsx";
 
 export type NasBookingStatus =
-    "Pending" | "Valid" | "Invalid" | "Cancelled" | "Completed" | "No Show";
+    | "Pending"
+    | "Valid"
+    | "Invalid"
+    | "Cancelled"
+    | "Completed"
+    | "No Show";
 type QueueStatus = "Waiting" | "Next" | "In progress";
 
 export type NasBooking = {
     id: string;
     reference: string;
     groupName: string;
+    groupCode: string;
+    canReview: boolean;
+    canDelete: boolean;
     representative: string;
     program: string;
     section: string;
@@ -44,31 +54,12 @@ type Value = {
         status: NasBookingStatus,
     ) => Promise<void>;
     swapBookingSlots: (source: string, target: string) => Promise<void>;
-    deleteBooking: (reference: string) => Promise<void>;
-    deleteBookings: (references: string[]) => Promise<void>;
+    deleteBookings: ReturnType<typeof useStudentData>["deleteBookings"];
+    message: string;
+    setMessage: (message: string) => void;
 };
 
 const Context = createContext<Value | null>(null);
-
-function toNasStatus(
-    status: BookingStatus,
-    reviewResult?: string,
-): NasBookingStatus {
-    if (status === "No Show") return "No Show";
-    if (status === "Completed") return "Completed";
-    if (status === "Cancelled") return "Cancelled";
-    if (status === "Rejected" || reviewResult === "INVALID") {
-        return "Invalid";
-    }
-    if (reviewResult === "VALID") return "Valid";
-    return "Pending";
-}
-
-function toStudentStatus(status: NasBookingStatus): BookingStatus {
-    if (status === "Invalid") return "Rejected";
-    if (status === "No Show") return "No Show";
-    return "Approved";
-}
 
 export function NasDataProvider({ children }: { children: ReactNode }) {
     const {
@@ -78,11 +69,11 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         isInitialLoading,
         getBookingSchedule,
         updateBookingStatus,
-        deleteBooking: removeBooking,
         deleteBookings: removeBookings,
         swapBookingSlots,
     } = useStudentData();
 
+    const [message, setMessage] = useFeedback();
     const value = useMemo<Value>(() => {
         const slotsById = new Map(slots.map((slot) => [slot.id, slot]));
         const queuedByInstructorAndDay = new Map<
@@ -124,12 +115,16 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
             const schedule = getBookingSchedule(booking.reference);
             const session = sessions[booking.reference];
             const position = queuePosition.get(booking.reference);
-            const status = toNasStatus(booking.status, booking.reviewResult);
+            const status = nasBookingStatus(booking.status);
             const sessionStatus =
                 session?.status ??
                 (booking.status === "Completed" ? "Completed" : "Not Started");
+            const canReview = booking.operationalStatus === "Approved";
             return {
                 id: booking.id,
+                groupCode: booking.groupCode ?? "",
+                canReview,
+                canDelete: canDeleteBooking(booking) && !session,
                 reference: booking.reference,
                 groupName: booking.groupName ?? "",
                 representative: booking.representative ?? "",
@@ -184,10 +179,15 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
                         "A booking review must be marked valid or invalid.",
                     );
                 }
-                await updateBookingStatus(reference, toStudentStatus(status));
+                await updateBookingStatus(
+                    reference,
+                    status === "Valid" ? "Approved" : "Rejected",
+                );
+                setMessage("Booking marked as " + status.toLowerCase() + ".");
             },
             swapBookingSlots,
-            deleteBooking: removeBooking,
+            message,
+            setMessage,
             deleteBookings: removeBookings,
         };
     }, [
@@ -197,7 +197,8 @@ export function NasDataProvider({ children }: { children: ReactNode }) {
         isInitialLoading,
         getBookingSchedule,
         updateBookingStatus,
-        removeBooking,
+        message,
+        setMessage,
         removeBookings,
         swapBookingSlots,
     ]);

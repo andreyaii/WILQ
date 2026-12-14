@@ -363,17 +363,9 @@
     .profile-fields {
         grid-template-columns: 1fr;
     }
-    .table-toolbar {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 10px;
-    }
     .tabs {
         max-width: 100%;
         overflow-x: auto;
-    }
-    .search-box {
-        width: 100%;
     }
     .title-with-badge {
         flex-wrap: wrap;

@@ -1,36 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+import {
+    BookingFooter,
+    BookingToolbar,
+    shortenReference,
+} from "../../components/BookingListControls";
+import BookingStatusBadge from "../../components/BookingStatusBadge";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
-    type BookingStatus,
     formatDate,
     formatTime,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
 
 type FilterStatus =
-    "All" | "Pending" | "Approved" | "Completed" | "Cancelled" | "No Show";
+    | "All"
+    | "Pending"
+    | "Approved"
+    | "Completed"
+    | "Cancelled"
+    | "No Show";
 const PAGE_SIZE = 6;
-
-function StatusBadge({ status }: { status: BookingStatus }) {
-    return (
-        <span
-            className={
-                "status status-" + status.toLowerCase().replaceAll(" ", "-")
-            }
-        >
-            <i />
-            {status}
-        </span>
-    );
-}
-
-function shortenReference(reference: string) {
-    return reference.length > 18
-        ? `${reference.slice(0, 10)}…${reference.slice(-5)}`
-        : reference;
-}
 
 export default function Bookings() {
     const {
@@ -77,9 +68,6 @@ export default function Bookings() {
         startIndex,
         startIndex + PAGE_SIZE,
     );
-    const displayedStart = filtered.length === 0 ? 0 : startIndex + 1;
-    const displayedEnd = Math.min(startIndex + PAGE_SIZE, filtered.length);
-
     const countFor = (value: FilterStatus) =>
         value === "All"
             ? myBookings.length
@@ -119,47 +107,20 @@ export default function Bookings() {
             </div>
 
             <section className="panel booking-list-panel">
-                <div className="table-toolbar">
-                    <div
-                        className="booking-filters-viewport"
-                        role="group"
-                        aria-label="Filter bookings"
-                    >
-                        <div className="tabs booking-filters">
-                            {filters.map((value) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    aria-label={`${value} bookings (${countFor(value)})`}
-                                    aria-pressed={filter === value}
-                                    className={filter === value ? "active" : ""}
-                                    onClick={() => {
-                                        setFilter(value);
-                                        setCurrentPage(1);
-                                    }}
-                                >
-                                    {value}
-                                    <span>{countFor(value)}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                    <label className="search-box booking-search">
-                        <Icon name="search" size={16} />
-                        <input
-                            type="search"
-                            value={query}
-                            onChange={(event) => {
-                                setQuery(event.target.value);
-                                setCurrentPage(1);
-                            }}
-                            placeholder="Search bookings"
-                            aria-label="Search bookings"
-                            autoComplete="off"
-                        />
-                    </label>
-                </div>
-
+                <BookingToolbar
+                    filters={filters}
+                    filter={filter}
+                    countFor={countFor}
+                    query={query}
+                    onFilter={(value) => {
+                        setFilter(value);
+                        setCurrentPage(1);
+                    }}
+                    onSearch={(value) => {
+                        setQuery(value);
+                        setCurrentPage(1);
+                    }}
+                />
                 {loadError && (
                     <div className="bookings-load-error" role="alert">
                         <Icon name="info" size={16} />
@@ -268,7 +229,7 @@ export default function Bookings() {
                                                     </strong>
                                                 </td>
                                                 <td className="status-cell">
-                                                    <StatusBadge
+                                                    <BookingStatusBadge
                                                         status={booking.status}
                                                     />
                                                 </td>
@@ -296,66 +257,12 @@ export default function Bookings() {
                                 </tbody>
                             </table>
                         </div>
-                        <div className="table-footer">
-                            <span>
-                                Showing {displayedStart}–{displayedEnd} of{" "}
-                                {filtered.length} booking
-                                {filtered.length === 1 ? "" : "s"}
-                            </span>
-                            {totalPages > 1 && (
-                                <nav
-                                    className="pagination-controls"
-                                    aria-label="Booking pages"
-                                >
-                                    <button
-                                        type="button"
-                                        aria-label="Previous page"
-                                        disabled={currentPage === 1}
-                                        onClick={() =>
-                                            setCurrentPage((page) =>
-                                                Math.max(1, page - 1),
-                                            )
-                                        }
-                                    >
-                                        ‹
-                                    </button>
-                                    {Array.from(
-                                        { length: totalPages },
-                                        (_, i) => i + 1,
-                                    ).map((page) => (
-                                        <button
-                                            key={page}
-                                            type="button"
-                                            className={
-                                                currentPage === page
-                                                    ? "active"
-                                                    : ""
-                                            }
-                                            onClick={() => setCurrentPage(page)}
-                                            aria-current={
-                                                currentPage === page
-                                                    ? "page"
-                                                    : undefined
-                                            }
-                                        >
-                                            {page}
-                                        </button>
-                                    ))}
-                                    <button
-                                        type="button"
-                                        aria-label="Next page"
-                                        disabled={currentPage === totalPages}
-                                        onClick={() =>
-                                            setCurrentPage((page) =>
-                                                Math.min(totalPages, page + 1),
-                                            )
-                                        }
-                                    >
-                                        ›
-                                    </button>
-                                </nav>
-                            )}
-                        </div>
+                        <BookingFooter
+                            total={filtered.length}
+                            currentPage={currentPage}
+                            pageSize={PAGE_SIZE}
+                            onPage={setCurrentPage}
+                        />
                     </>
                 ) : (
                     <div className="empty-state booking-empty">

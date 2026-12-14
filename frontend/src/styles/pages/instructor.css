@@ -317,113 +317,10 @@
 .instructor-empty-state {
     padding: 25px 12px;
 }
-.nas-select-all {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--secondary);
-    font-size: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-}
-.nas-submission-tools {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: nowrap;
-    gap: 8px;
-    margin-left: auto;
-}
-.nas-submission-tools .search-box {
-    flex: 0 1 195px;
-}
-.nas-submission-tools.is-selecting-deletable {
-    flex: 1 1 100%;
-    width: 100%;
-    justify-content: flex-start;
-}
-.nas-submission-tools.is-selecting-deletable .nas-select-all {
-    margin-right: auto;
-}
-.nas-bookings-panel input[type="checkbox"] {
-    width: 15px;
-    height: 15px;
-    accent-color: var(--navy);
-}
-.nas-bulk-selected {
-    color: var(--muted);
-    font-size: 10px;
-    white-space: nowrap;
-}
-.nas-bulk-cancel {
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
-}
-.nas-bulk-delete {
-    flex-shrink: 0;
-    min-height: 34px;
-    white-space: nowrap;
-    padding: 0 11px;
-    border: 1px solid #e5c4c6;
-    border-radius: 7px;
-    background: var(--red-soft);
-    color: var(--red);
-    font-size: 10px;
-    font-weight: 700;
-}
-.nas-bulk-delete:disabled {
-    cursor: not-allowed;
-    opacity: 0.48;
-}
-.nas-bookings-panel th:first-child,
-.nas-booking-select-cell {
-    width: 0;
-    min-width: 0;
-    padding-left: 0;
-    padding-right: 0;
-    transition:
-        width 0.18s ease,
-        padding 0.18s ease;
-}
-.nas-bookings-panel.is-selecting-deletable th:first-child,
-.nas-bookings-panel.is-selecting-deletable .nas-booking-select-cell {
-    width: 31px;
-    padding-left: 18px;
-    padding-right: 0;
-}
-.nas-bookings-panel input.nas-booking-select-checkbox {
-    display: block;
-    margin: 0 auto;
-    width: 0;
-    min-width: 0;
-    opacity: 0;
-    transform: translateX(-12px);
-    visibility: hidden;
-    transition:
-        width 0.18s ease,
-        opacity 0.18s ease,
-        transform 0.18s ease,
-        visibility 0s linear 0.18s;
-}
-.nas-bookings-panel.is-selecting-deletable input.nas-booking-select-checkbox {
-    width: 15px;
-    opacity: 1;
-    transform: translateX(0);
-    visibility: visible;
-    transition-delay: 0s;
-}
 .instructor-booking-details-topbar {
     justify-content: flex-start;
     border-bottom: 0;
     padding-inline: 24px;
-}
-.instructor-dashboard .nas-recent-list {
-    max-height: 520px;
-    overflow-y: auto;
 }
 .instructor-feedback {
     display: flex;
@@ -490,19 +387,5 @@
     }
     .instructor-move-actions button {
         width: 100%;
-    }
-    .nas-submission-tools {
-        width: 100%;
-        margin-left: 0;
-        align-items: flex-start;
-        flex-wrap: wrap;
-    }
-    .nas-submission-tools .search-box {
-        flex: 1 1 160px;
-    }
-    .nas-bookings-panel .nas-submission-tools .search-box {
-        width: auto;
-        min-width: 0;
-        flex-basis: 120px;
     }
 }

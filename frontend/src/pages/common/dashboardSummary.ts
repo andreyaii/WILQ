@@ -42,20 +42,6 @@ export function manilaTimestamp(value?: string) {
     );
 }
 
-export function bookingStatus(
-    status: BookingStatus,
-    reviewResult?: string,
-): BookingStatus {
-    // These reviews release the slot even when the context still says Pending.
-    if (
-        (status === "Pending" || status === "Approved") &&
-        ["INVALID", "DUPLICATE", "FAKE"].includes(reviewResult ?? "")
-    ) {
-        return "Rejected";
-    }
-    return status;
-}
-
 export function queuePosition(order?: number) {
     return order !== undefined && Number.isSafeInteger(order) && order >= 0
         ? order + 1
@@ -89,7 +75,7 @@ export function summarizeBookings(
         .filter((booking) => !booking.deleted)
         .map((booking) => {
             const session = sessions[booking.reference];
-            const status = bookingStatus(booking.status, booking.reviewResult);
+            const status = booking.status;
             const active = status === "Approved" || status === "Pending";
             const displayStatus: DashboardStatus =
                 active && session ? session.status : status;

@@ -1,346 +1,162 @@
-import { type SubmitEvent, useState } from "react";
-import { useNavigate } from "react-router";
-import { changePassword } from "../../api/account.ts";
-import { Icon } from "../../components/Icon.tsx";
-import PageSkeleton from "../../components/PageSkeleton.tsx";
-import { useAuth } from "../../context/AuthContext.tsx";
-import { useStudentData } from "../../context/StudentDataContext.tsx";
+import { type SubmitEvent, useRef, useState } from "react";
+import { ApiError } from "../../api/client";
+import PageSkeleton from "../../components/PageSkeleton";
+import { useAuth } from "../../context/AuthContext";
+import { AccountSecurity, DiscardDialog } from "../common/ProfileDialogs";
+import {
+    ProfileField,
+    ProfileSave,
+    useFeedback,
+    useUnsavedChanges,
+    useValidation,
+} from "../common/ProfileForm";
 
-type ProfileMode = "moderator" | "instructor";
+const staffOffice = "Wildcats Innovation Lab";
+const roleLabels = { NAS: "NAS Moderator", INSTRUCTOR: "Instructor" };
 
-export default function NasProfile({
-    mode = "moderator",
-}: {
-    mode?: ProfileMode;
-}) {
-    const navigate = useNavigate();
-    const { currentUser, logout } = useAuth();
-    const { isInitialLoading } = useStudentData();
-    const [passwordOpen, setPasswordOpen] = useState(false);
-    const [currentPassword, setCurrentPassword] = useState("");
-    const [newPassword, setNewPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
-    const [showPasswords, setShowPasswords] = useState(false);
-    const [passwordError, setPasswordError] = useState("");
-    const [passwordSuccess, setPasswordSuccess] = useState("");
-    const [isSavingPassword, setIsSavingPassword] = useState(false);
-    const isInstructor = mode === "instructor";
-    const prefix = isInstructor ? "instructor" : "nas";
-    const roleLabel = isInstructor
-        ? "Consultation Facilitator"
-        : "Non-Academic Scholar Moderator";
-
-    const closePasswordModal = () => {
-        setPasswordOpen(false);
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-        setPasswordError("");
-        setShowPasswords(false);
+export default function StaffProfile() {
+    const { currentUser, saveStaffProfile } = useAuth();
+    const [username, setUsername] = useState<string>();
+    const [email, setEmail] = useState<string>();
+    const [saving, setSaving] = useState(false);
+    const pending = useRef(false);
+    const [error, setError] = useState("");
+    const [saved, setSaved] = useFeedback();
+    const validation = useValidation();
+    const nameValue = username ?? currentUser?.username ?? "";
+    const emailValue = email ?? currentUser?.email ?? "";
+    const profile = {
+        username: nameValue.trim(),
+        email: emailValue.trim() || null,
     };
+    const dirty = Boolean(
+        currentUser &&
+            (profile.username !== currentUser.username ||
+                profile.email !== (currentUser.email ?? null)),
+    );
+    const guard = useUnsavedChanges(dirty);
+    if (!currentUser || currentUser.role === "STUDENT_GROUP")
+        return <PageSkeleton kind="staff-profile" />;
 
-    const submitPassword = async (event: SubmitEvent<HTMLFormElement>) => {
+    function clearFeedback() {
+        setSaved("");
+        setError("");
+    }
+
+    async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-        setPasswordError("");
-        setPasswordSuccess("");
-        if (newPassword !== confirmPassword) {
-            setPasswordError("New passwords do not match.");
-            return;
-        }
-
-        setIsSavingPassword(true);
+        const form = event.currentTarget;
+        if (pending.current || !dirty || validation.validate(form)) return;
+        pending.current = true;
+        setSaving(true);
+        clearFeedback();
         try {
-            await changePassword(currentPassword, newPassword);
-        } catch (error) {
-            setPasswordError(
-                error instanceof Error
-                    ? error.message
-                    : "The password could not be updated.",
-            );
-            setIsSavingPassword(false);
-            return;
+            await saveStaffProfile(profile);
+            setUsername(undefined);
+            setEmail(undefined);
+            setSaved("Changes saved.");
+        } catch (reason) {
+            if (reason instanceof ApiError) {
+                if (
+                    reason.status === 409 &&
+                    reason.message === "Username is already taken"
+                ) {
+                    validation.report(form, {
+                        username: "This username is already taken.",
+                    });
+                    return;
+                }
+                const { username, email } = reason.fieldErrors ?? {};
+                if (
+                    validation.report(form, {
+                        ...(typeof username === "string" && { username }),
+                        ...(typeof email === "string" && { email }),
+                    })
+                )
+                    return;
+            }
+            setError("Profile changes could not be saved. Please try again.");
+        } finally {
+            pending.current = false;
+            setSaving(false);
         }
-
-        setPasswordSuccess("Password updated. Signing you out...");
-        setIsSavingPassword(false);
-        let authNotice: { type: "success" | "error"; message: string } = {
-            type: "success",
-            message: "Password updated. Sign in again with your new password.",
-        };
-        try {
-            await logout();
-        } catch (error) {
-            console.error(
-                "Could not complete server sign-out after the password changed.",
-                error,
-            );
-            authNotice = {
-                type: "error",
-                message:
-                    "Password updated, but server sign-out could not be confirmed. Please sign in again.",
-            };
-        }
-        navigate("/login", { replace: true, state: { authNotice } });
-    };
-
-    if (isInitialLoading) return <PageSkeleton kind="staff-profile" />;
+    }
 
     return (
-        <main className="student-page">
-            <div className="page-header">
+        <main className="student-page group-profile">
+            <header className="page-header">
                 <div>
-                    <span className="eyebrow">Account information</span>
                     <h1>Profile</h1>
-                    <p>
-                        View your account details and manage your sign-in
-                        password.
-                    </p>
+                    <p>Manage your account information and security.</p>
                 </div>
-            </div>
-            <div className="profile-layout">
-                <section className="panel profile-card">
-                    <section
-                        className="profile-account-section"
-                        aria-labelledby={`${prefix}-account-title`}
-                    >
-                        <div className="profile-section-heading">
-                            <div className="profile-section-icon">
-                                <Icon name="user" size={18} />
-                            </div>
-                            <div>
-                                <h2 id={`${prefix}-account-title`}>
-                                    Account information
-                                </h2>
-                                <p>
-                                    View your staff account and workspace
-                                    details.
-                                </p>
-                            </div>
-                        </div>
-                        <div className="profile-fields">
-                            <label htmlFor={`${prefix}-profile-username`}>
-                                Username
-                                <div className="readonly-field">
-                                    <Icon name="user" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-username`}
-                                        value={currentUser?.username ?? ""}
-                                        readOnly
-                                        tabIndex={-1}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor={`${prefix}-profile-email`}>
-                                Work email
-                                <div className="readonly-field">
-                                    <Icon name="mail" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-email`}
-                                        value="Not provided"
-                                        readOnly
-                                        tabIndex={-1}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor={`${prefix}-profile-office`}>
-                                Office
-                                <div className="readonly-field">
-                                    <Icon name="grid" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-office`}
-                                        value="WIL Office"
-                                        readOnly
-                                        tabIndex={-1}
-                                    />
-                                </div>
-                            </label>
-                            <label htmlFor={`${prefix}-profile-role`}>
-                                Role
-                                <div className="readonly-field">
-                                    <Icon name="shield" size={16} />
-                                    <input
-                                        id={`${prefix}-profile-role`}
-                                        value={roleLabel}
-                                        readOnly
-                                        tabIndex={-1}
-                                    />
-                                </div>
-                            </label>
-                        </div>
-                    </section>
-                    <section
-                        className="profile-danger-zone"
-                        aria-labelledby={`${prefix}-security-title`}
-                    >
-                        <div className="profile-security-icon">
-                            <Icon name="shield" size={18} />
-                        </div>
-                        <div>
-                            <h3 id={`${prefix}-security-title`}>
-                                Account security
-                            </h3>
-                            <p>
-                                Change your account password. This action
-                                requires your current password.
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            className="profile-reset-button"
-                            onClick={() => {
-                                setPasswordSuccess("");
-                                setPasswordError("");
-                                setPasswordOpen(true);
-                            }}
-                        >
-                            Reset password
-                        </button>
-                    </section>
-                </section>
-            </div>
-            {passwordOpen && (
-                <div
-                    className="modal-backdrop"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby={`${prefix}-password-title`}
-                    onClick={closePasswordModal}
-                >
-                    <div
-                        className="password-reset-modal"
-                        onClick={(event) => event.stopPropagation()}
-                    >
-                        <div className="nas-review-topbar">
-                            <h2 id={`${prefix}-password-title`}>
-                                Reset Password
-                            </h2>
-                            <button
-                                type="button"
-                                className="modal-close-button"
-                                onClick={closePasswordModal}
-                                aria-label="Close dialog"
-                            >
-                                <Icon name="close" size={15} />
-                            </button>
-                        </div>
-                        <form className="modal-body" onSubmit={submitPassword}>
-                            <p className="modal-description">
-                                Enter your current password and choose a new
-                                password with at least 8 characters.
-                            </p>
-                            <div className="reset-field">
-                                <label htmlFor={`${prefix}-current-password`}>
-                                    Current password
-                                </label>
-                                <div className="reset-input">
-                                    <Icon name="lock" size={16} />
-                                    <input
-                                        id={`${prefix}-current-password`}
-                                        type={
-                                            showPasswords ? "text" : "password"
-                                        }
-                                        value={currentPassword}
-                                        onChange={(event) =>
-                                            setCurrentPassword(
-                                                event.target.value,
-                                            )
-                                        }
-                                        required
-                                    />
-                                </div>
-                            </div>
-                            <div className="reset-field">
-                                <label htmlFor={`${prefix}-new-password`}>
-                                    New password
-                                </label>
-                                <div className="reset-input">
-                                    <Icon name="lock" size={16} />
-                                    <input
-                                        id={`${prefix}-new-password`}
-                                        type={
-                                            showPasswords ? "text" : "password"
-                                        }
-                                        value={newPassword}
-                                        onChange={(event) =>
-                                            setNewPassword(event.target.value)
-                                        }
-                                        minLength={8}
-                                        maxLength={72}
-                                        required
-                                    />
-                                </div>
-                            </div>
-                            <div className="reset-field">
-                                <label htmlFor={`${prefix}-confirm-password`}>
-                                    Confirm new password
-                                </label>
-                                <div className="reset-input">
-                                    <Icon name="lock" size={16} />
-                                    <input
-                                        id={`${prefix}-confirm-password`}
-                                        type={
-                                            showPasswords ? "text" : "password"
-                                        }
-                                        value={confirmPassword}
-                                        onChange={(event) =>
-                                            setConfirmPassword(
-                                                event.target.value,
-                                            )
-                                        }
-                                        minLength={8}
-                                        maxLength={72}
-                                        required
-                                    />
-                                </div>
-                            </div>
-                            <div className="reset-toggle-wrap">
-                                <button
-                                    type="button"
-                                    className="text-button"
-                                    aria-pressed={showPasswords}
-                                    onClick={() =>
-                                        setShowPasswords((shown) => !shown)
-                                    }
-                                >
-                                    <Icon name="eye" size={14} />
-                                    <span>
-                                        {showPasswords
-                                            ? "Hide passwords"
-                                            : "Show passwords"}
-                                    </span>
-                                </button>
-                            </div>
-                            {passwordError && (
-                                <div className="form-error" role="alert">
-                                    {passwordError}
-                                </div>
-                            )}
-                            {passwordSuccess && (
-                                <div className="form-success" role="status">
-                                    {passwordSuccess}
-                                </div>
-                            )}
-                            <div className="modal-footer">
-                                <button
-                                    type="button"
-                                    className="modal-cancel-btn"
-                                    onClick={closePasswordModal}
-                                >
-                                    Close
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="primary-button"
-                                    disabled={isSavingPassword}
-                                >
-                                    {isSavingPassword
-                                        ? "Updating..."
-                                        : "Update password"}
-                                </button>
-                            </div>
-                        </form>
+            </header>
+            <form
+                className="panel gp-details"
+                aria-busy={saving}
+                noValidate
+                onSubmit={submit}
+                onChange={clearFeedback}
+            >
+                <section aria-labelledby="staff-account">
+                    <h2 id="staff-account">Account information</h2>
+                    <div className="gp-row staff-account-fields">
+                        <ProfileField
+                            name="username"
+                            label="Username"
+                            validation={validation}
+                            autoComplete="username"
+                            required
+                            maxLength={100}
+                            disabled={saving}
+                            value={nameValue}
+                            onChange={(event) =>
+                                setUsername(event.target.value)
+                            }
+                        />
+                        <ProfileField
+                            name="email"
+                            type="email"
+                            label="Institutional email"
+                            validation={validation}
+                            autoComplete="email"
+                            maxLength={255}
+                            disabled={saving}
+                            value={emailValue}
+                            onChange={(event) => setEmail(event.target.value)}
+                        />
+                        <ProfileField
+                            name="office"
+                            label="Office"
+                            validation={validation}
+                            readOnly
+                            value={staffOffice}
+                        />
+                        <ProfileField
+                            name="role"
+                            label="Role"
+                            validation={validation}
+                            readOnly
+                            value={roleLabels[currentUser.role]}
+                        />
                     </div>
-                </div>
+                </section>
+                <ProfileSave
+                    error={error}
+                    saved={saved}
+                    disabled={!dirty}
+                    saving={saving}
+                />
+            </form>
+            <AccountSecurity dirty={dirty} saving={saving} />
+            {guard.pendingNavigation && (
+                <DiscardDialog
+                    busy={saving}
+                    onCancel={guard.reset}
+                    onDiscard={guard.proceed}
+                >
+                    You have unsaved changes to your profile. Leaving this page
+                    will discard them.
+                </DiscardDialog>
             )}
         </main>
     );

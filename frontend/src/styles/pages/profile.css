@@ -1360,7 +1360,8 @@
     }
 }
 @container (max-width: 460px) {
-    .group-profile .gp-details .gp-name {
+    .group-profile .gp-details .gp-name,
+    .group-profile .staff-account-fields {
         grid-template-columns: minmax(0, 1fr);
     }
     .group-profile :is(.gp-save, .gp-security) button {

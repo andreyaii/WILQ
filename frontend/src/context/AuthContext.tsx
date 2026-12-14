@@ -5,7 +5,11 @@ import {
     useEffect,
     useState,
 } from "react";
-import { getAccount } from "../api/account";
+import {
+    getAccount,
+    type StaffProfileUpdate,
+    updateStaffProfile,
+} from "../api/account";
 import { login as loginRequest, logout as logoutRequest } from "../api/auth";
 import { refreshAccessToken, tokenStore } from "../api/client";
 import type { AccountResponse } from "../types/account";
@@ -16,6 +20,7 @@ type AuthContextValue = {
     isAuthenticated: boolean;
     isInitializing: boolean;
     login: (credentials: LoginRequest) => Promise<AccountResponse>;
+    saveStaffProfile: (profile: StaffProfileUpdate) => Promise<AccountResponse>;
     logout: () => Promise<void>;
 };
 
@@ -90,6 +95,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     };
 
+    const saveStaffProfile = async (profile: StaffProfileUpdate) => {
+        const updated = await updateStaffProfile(profile);
+        setCurrentUser((user) => (user?.id === updated.id ? updated : user));
+        return updated;
+    };
+
     const logout = async (): Promise<void> => {
         try {
             await logoutRequest();
@@ -106,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 isAuthenticated: currentUser !== null,
                 isInitializing,
                 login,
+                saveStaffProfile,
                 logout,
             }}
         >

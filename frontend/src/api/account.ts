@@ -7,3 +7,8 @@ export const getAccount = async () => {
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
     api.put<void>("/users/password", { currentPassword, newPassword });
+
+export type StaffProfileUpdate = Pick<AccountResponse, "username" | "email">;
+
+export const updateStaffProfile = (profile: StaffProfileUpdate) =>
+    api.put<AccountResponse>("/users/me", profile);

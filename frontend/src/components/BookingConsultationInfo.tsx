@@ -1,9 +1,5 @@
 import { QRCodeSVG } from "qrcode.react";
-import {
-    type BookingStatus,
-    formatDate,
-    formatTime,
-} from "../context/StudentDataContext.tsx";
+import { formatDate, formatTime } from "../context/StudentDataContext.tsx";
 
 export function formatConsultationDate(value?: string) {
     if (!value) return undefined;
@@ -30,10 +26,11 @@ export function formatConsultationTime(
 }
 
 export function consultationScheduleLabel(
-    status: BookingStatus,
+    status: string,
     movedForward = false,
 ) {
     switch (status) {
+        case "Pending review":
         case "Pending":
         case "Rejected":
             return "Requested schedule";
@@ -41,8 +38,7 @@ export function consultationScheduleLabel(
             return "Confirmed schedule";
         case "Cancelled":
             return movedForward ? "Last scheduled time" : "Original schedule";
-        case "Completed":
-        case "No Show":
+        default:
             return "Consultation schedule";
     }
 }
@@ -61,22 +57,8 @@ type BookingConsultationInfoProps = {
 
 export default function BookingConsultationInfo({
     reference,
-    date,
-    scheduleLabel,
-    startTime,
-    endTime,
-    scheduleFallback = "Time unavailable",
-    instructor,
-    bookingType,
-    queuePosition,
+    ...details
 }: BookingConsultationInfoProps) {
-    const fullDate = formatConsultationDate(date);
-    const timeRange = formatConsultationTime(
-        startTime,
-        endTime,
-        scheduleFallback,
-    );
-
     return (
         <div className="booking-summary-grid">
             {reference ? (
@@ -98,40 +80,60 @@ export default function BookingConsultationInfo({
                     Booking QR unavailable.
                 </p>
             )}
-            <div className="booking-consultation-information">
-                <h3 className="booking-consultation-date">
-                    {fullDate ? (
-                        <time dateTime={date}>{fullDate}</time>
-                    ) : (
-                        "Consultation date unavailable"
-                    )}
-                </h3>
-                <div className="booking-consultation-meta">
-                    <div className="booking-schedule-detail">
-                        <span className="booking-detail-label">
-                            {scheduleLabel}
-                        </span>
-                        <strong className="booking-consultation-time">
-                            {timeRange}
-                        </strong>
-                    </div>
-                    <div className="booking-instructor-detail">
-                        <span className="booking-detail-label">Instructor</span>
-                        <strong>{instructor}</strong>
-                    </div>
-                    <div className="booking-type-detail">
-                        <span className="booking-detail-label">
-                            Booking type
-                        </span>
-                        <strong>{bookingType}</strong>
-                    </div>
-                    {queuePosition !== undefined && (
-                        <div className="booking-queue-position">
-                            <span className="booking-detail-label">Queue</span>
-                            <strong>#{queuePosition}</strong>
-                        </div>
-                    )}
+            <ConsultationDetails {...details} />
+        </div>
+    );
+}
+
+export function ConsultationDetails({
+    date,
+    scheduleLabel,
+    startTime,
+    endTime,
+    scheduleFallback = "Time unavailable",
+    instructor,
+    bookingType,
+    queuePosition,
+}: Omit<BookingConsultationInfoProps, "reference">) {
+    const fullDate = formatConsultationDate(date);
+    const timeRange = formatConsultationTime(
+        startTime,
+        endTime,
+        scheduleFallback,
+    );
+
+    return (
+        <div className="booking-consultation-information">
+            <h3 className="booking-consultation-date">
+                {fullDate ? (
+                    <time dateTime={date}>{fullDate}</time>
+                ) : (
+                    "Consultation date unavailable"
+                )}
+            </h3>
+            <div className="booking-consultation-meta">
+                <div className="booking-schedule-detail">
+                    <span className="booking-detail-label">
+                        {scheduleLabel}
+                    </span>
+                    <strong className="booking-consultation-time">
+                        {timeRange}
+                    </strong>
                 </div>
+                <div className="booking-instructor-detail">
+                    <span className="booking-detail-label">Instructor</span>
+                    <strong>{instructor}</strong>
+                </div>
+                <div className="booking-type-detail">
+                    <span className="booking-detail-label">Booking type</span>
+                    <strong>{bookingType}</strong>
+                </div>
+                {queuePosition !== undefined && (
+                    <div className="booking-queue-position">
+                        <span className="booking-detail-label">Queue</span>
+                        <strong>#{queuePosition}</strong>
+                    </div>
+                )}
             </div>
         </div>
     );

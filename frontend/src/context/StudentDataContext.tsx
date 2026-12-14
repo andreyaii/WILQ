@@ -8,7 +8,6 @@ import {
     useRef,
     useState,
 } from "react";
-import { changePassword } from "../api/account";
 import {
     type ApiBooking,
     type ApiSlot,
@@ -35,9 +34,16 @@ import {
     updateStudentGroup,
 } from "../api/studentGroup";
 import { useAuth } from "./AuthContext";
+import { deleteBatch } from "./bookingDeletion";
+import { bookingStatus } from "./bookingStatus";
 
 export type BookingStatus =
-    "Pending" | "Approved" | "Completed" | "Cancelled" | "Rejected" | "No Show";
+    | "Pending"
+    | "Approved"
+    | "Completed"
+    | "Cancelled"
+    | "Rejected"
+    | "No Show";
 
 export type ConsultationSlot = {
     id: string;
@@ -85,6 +91,7 @@ export type Booking = {
     purpose: string;
     notes: string;
     status: BookingStatus;
+    operationalStatus: string;
     createdAt: string;
     updatedAt: string;
     groupName?: string;
@@ -151,7 +158,7 @@ type StudentDataValue = WorkspaceState & {
     getBooking: (reference: string) => Booking | undefined;
     getBookingSchedule: (reference: string) => BookingSchedule | undefined;
     getRemainingSeats: (slot: ConsultationSlot) => number;
-    refresh: () => Promise<void>;
+    refresh: () => Promise<Booking[] | undefined>;
     setSlotOpen: (slotId: string, isOpen: boolean) => Promise<void>;
     startConsultation: (reference: string) => Promise<ActionResult>;
     pauseConsultation: (reference: string) => Promise<ActionResult>;
@@ -173,8 +180,7 @@ type StudentDataValue = WorkspaceState & {
         reference: string,
         status: BookingStatus,
     ) => Promise<void>;
-    deleteBooking: (reference: string) => Promise<void>;
-    deleteBookings: (references: string[]) => Promise<void>;
+    deleteBookings: (references: string[]) => ReturnType<typeof deleteBatch>;
     swapBookingSlots: (
         sourceReference: string,
         targetReference: string,
@@ -182,10 +188,6 @@ type StudentDataValue = WorkspaceState & {
     updateProfile: (updates: Partial<StudentProfile>) => Promise<void>;
     addGroupMember: (member: StudentDetails) => Promise<void>;
     removeGroupMember: (memberId: string) => Promise<void>;
-    resetPassword: (
-        currentPassword: string,
-        newPassword: string,
-    ) => Promise<void>;
 };
 
 const EMPTY_PROFILE: StudentProfile = {
@@ -278,23 +280,7 @@ function mapApiSlot(slot: ApiSlot): ConsultationSlot {
 }
 
 function mapApiBooking(booking: ApiBooking): Booking {
-    const status: BookingStatus = (() => {
-        if (
-            booking.status === "Completed" ||
-            booking.status === "Cancelled" ||
-            booking.status === "No Show"
-        ) {
-            return booking.status;
-        }
-        if (
-            booking.status === "Rejected" ||
-            booking.status === "Removed" ||
-            booking.reviewResult === "INVALID"
-        ) {
-            return "Rejected";
-        }
-        return booking.reviewResult === "VALID" ? "Approved" : "Pending";
-    })();
+    const status = bookingStatus(booking.status, booking.reviewResult);
 
     return {
         id: String(booking.id),
@@ -303,6 +289,7 @@ function mapApiBooking(booking: ApiBooking): Booking {
         purpose: booking.purpose,
         notes: booking.notes ?? "",
         status,
+        operationalStatus: booking.status,
         createdAt: booking.createdAt,
         updatedAt: booking.updatedAt,
         groupName: booking.groupName,
@@ -510,6 +497,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                     profile: apiProfile,
                     sessions,
                 });
+                return bookings;
             }
         } catch (error) {
             if (requestId === requestVersion.current) {
@@ -809,15 +797,8 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             await refreshAfterMutation();
         };
 
-        const deleteBookings = async (references: string[]) => {
-            const targets = references.map((reference) => {
-                const booking = getBooking(reference);
-                if (!booking) {
-                    throw new Error(`Booking ${reference} could not be found.`);
-                }
-                return booking;
-            });
-            for (const booking of targets) {
+        const deleteBookings = (references: string[]) =>
+            deleteBatch(references, refresh, async (booking) => {
                 applyBooking(
                     await removeBookingRequest(
                         Number(booking.id),
@@ -826,12 +807,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
                             : "Invalid booking removed by NAS moderator",
                     ),
                 );
-            }
-            await refreshAfterMutation();
-        };
-
-        const deleteBooking = async (reference: string) =>
-            deleteBookings([reference]);
+            });
 
         const swapBookingSlots = async (
             sourceReference: string,
@@ -921,13 +897,6 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             await refreshAfterMutation();
         };
 
-        const resetPassword = async (
-            currentPassword: string,
-            newPassword: string,
-        ) => {
-            await changePassword(currentPassword, newPassword);
-        };
-
         const isInitialLoading =
             isInitializing ||
             Boolean(currentUser && loadedUserId !== currentUser.id);
@@ -961,13 +930,11 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             reconcileBookingAttempt,
             cancelBooking,
             updateBookingStatus,
-            deleteBooking,
             deleteBookings,
             swapBookingSlots,
             updateProfile,
             addGroupMember,
             removeGroupMember,
-            resetPassword,
         };
     }, [
         state,

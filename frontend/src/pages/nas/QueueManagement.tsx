@@ -367,9 +367,9 @@ export default function QueueManagement() {
                 <BookingReviewModal
                     booking={reviewBooking}
                     onClose={() => setReviewReference(null)}
-                    onReviewed={(status) =>
+                    onReviewed={() =>
                         navigate(
-                            `/nas/bookings?highlight=${encodeURIComponent(reviewBooking.reference)}&reviewed=${status}`,
+                            `/nas/bookings?highlight=${encodeURIComponent(reviewBooking.reference)}`,
                         )
                     }
                 />

@@ -1,14 +1,12 @@
 import {
     type KeyboardEvent,
-    type ReactNode,
     type SubmitEvent,
-    useCallback,
     useEffect,
     useId,
     useRef,
     useState,
 } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate } from "react-router";
 import { ApiError } from "../../api/client";
 import type { StudentDetails } from "../../api/studentGroup";
 import { Icon } from "../../components/Icon";
@@ -18,6 +16,21 @@ import {
     type StudentProfile,
     useStudentData,
 } from "../../context/StudentDataContext";
+import {
+    AccountSecurity,
+    DiscardDialog,
+    Feedback,
+    ProfileDialog,
+} from "./ProfileDialogs";
+import {
+    type Issues,
+    ProfileField,
+    ProfileSave,
+    useFeedback,
+    useUnsavedChanges,
+    useValidation,
+    type Validation,
+} from "./ProfileForm";
 import {
     isGroupProfileComplete,
     PROFILE_COMPLETE_WARNING,
@@ -45,382 +58,6 @@ function fullName(student: StudentDetails) {
         .filter(Boolean)
         .join(" ")
         .trim();
-}
-
-type PendingNavigation =
-    | { type: "click"; target: HTMLElement }
-    | { type: "traverse"; key: string; url: string };
-
-function useUnsavedChanges(dirty: boolean) {
-    const navigate = useNavigate();
-    const [pendingNavigation, setPendingNavigation] =
-        useState<PendingNavigation | null>(null);
-    const pendingRef = useRef<PendingNavigation | null>(null);
-    const replayClickRef = useRef<HTMLElement | null>(null);
-    const replayTraverseKeyRef = useRef<string | null>(null);
-    const block = useCallback((pending: PendingNavigation) => {
-        pendingRef.current = pending;
-        setPendingNavigation(pending);
-    }, []);
-    const reset = useCallback(() => {
-        pendingRef.current = null;
-        setPendingNavigation(null);
-    }, []);
-    const proceed = useCallback(() => {
-        const pending = pendingRef.current;
-        reset();
-        if (!pending) return;
-        if (pending.type === "click") {
-            if (!pending.target.isConnected) return;
-            replayClickRef.current = pending.target;
-            pending.target.click();
-            return;
-        }
-        const navigation = window.navigation;
-        if (navigation && pending.key) {
-            replayTraverseKeyRef.current = pending.key;
-            void navigation.traverseTo(pending.key);
-            return;
-        }
-        const destination = new URL(pending.url);
-        navigate(
-            `${destination.pathname}${destination.search}${destination.hash}`,
-            { replace: true },
-        );
-    }, [navigate, reset]);
-
-    useEffect(() => {
-        if (!dirty) return;
-        const unload = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-            event.returnValue = true;
-        };
-        const onClick = (event: MouseEvent) => {
-            if (
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey ||
-                !(event.target instanceof Element)
-            )
-                return;
-            const target = event.target.closest(
-                '.sidebar .nav-item:not([aria-current]), .sidebar [aria-label="Log out"], a[href]',
-            );
-            if (!(target instanceof HTMLElement)) return;
-            if (replayClickRef.current === target) {
-                replayClickRef.current = null;
-                return;
-            }
-            if (pendingRef.current) {
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-            }
-            if (target instanceof HTMLAnchorElement) {
-                if (
-                    target.hasAttribute("download") ||
-                    (target.target && target.target !== "_self")
-                )
-                    return;
-                const destination = new URL(target.href, window.location.href);
-                const current = new URL(window.location.href);
-                if (
-                    destination.origin !== current.origin ||
-                    (destination.pathname === current.pathname &&
-                        destination.search === current.search &&
-                        destination.hash === current.hash)
-                )
-                    return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            block({ type: "click", target });
-        };
-        const onNavigate = (event: NavigateEvent) => {
-            if (
-                event.navigationType !== "traverse" ||
-                !event.destination.sameDocument ||
-                !event.cancelable
-            ) {
-                return;
-            }
-            if (replayTraverseKeyRef.current === event.destination.key) {
-                replayTraverseKeyRef.current = null;
-                return;
-            }
-            event.preventDefault();
-            if (!pendingRef.current) {
-                block({
-                    type: "traverse",
-                    key: event.destination.key,
-                    url: event.destination.url,
-                });
-            }
-        };
-        window.addEventListener("beforeunload", unload);
-        document.addEventListener("click", onClick, true);
-        window.navigation?.addEventListener("navigate", onNavigate);
-        return () => {
-            window.removeEventListener("beforeunload", unload);
-            document.removeEventListener("click", onClick, true);
-            window.navigation?.removeEventListener("navigate", onNavigate);
-        };
-    }, [block, dirty]);
-
-    useEffect(() => {
-        if (!dirty && pendingRef.current) proceed();
-    }, [dirty, proceed]);
-
-    return { pendingNavigation, reset, proceed };
-}
-
-function ProfileDialog({
-    title,
-    children,
-    busy,
-    onCancel,
-    initialFocus = "input",
-    descriptionId,
-    className,
-    closeOnBackdrop = false,
-    showCloseButton = false,
-}: {
-    title: string;
-    children: ReactNode;
-    busy: boolean;
-    onCancel: () => void;
-    initialFocus?: "input" | "cancel";
-    descriptionId?: string;
-    className?: string;
-    closeOnBackdrop?: boolean;
-    showCloseButton?: boolean;
-}) {
-    const ref = useRef<HTMLDialogElement>(null);
-    useEffect(() => {
-        const dialog = ref.current;
-        if (!dialog) return;
-        const trigger = document.activeElement;
-        dialog.showModal();
-        if (initialFocus === "cancel")
-            dialog
-                .querySelector<HTMLButtonElement>("[data-dialog-initial-focus]")
-                ?.focus();
-        else dialog.querySelector<HTMLInputElement>("input")?.focus();
-        return () => {
-            dialog.close();
-            if (trigger instanceof HTMLElement && trigger.isConnected)
-                trigger.focus();
-        };
-    }, [initialFocus]);
-    return (
-        <dialog
-            className={className ? "gp-dialog " + className : "gp-dialog"}
-            ref={ref}
-            aria-labelledby="gp-dialog-title"
-            aria-describedby={descriptionId}
-            onCancel={(event) => {
-                event.preventDefault();
-                if (!busy) onCancel();
-            }}
-            onClick={(event) => {
-                if (
-                    !closeOnBackdrop ||
-                    busy ||
-                    event.target !== event.currentTarget
-                )
-                    return;
-                const bounds = event.currentTarget.getBoundingClientRect();
-                if (
-                    event.clientX < bounds.left ||
-                    event.clientX > bounds.right ||
-                    event.clientY < bounds.top ||
-                    event.clientY > bounds.bottom
-                )
-                    onCancel();
-            }}
-        >
-            {showCloseButton ? (
-                <div className="gp-dialog-heading">
-                    <h2 id="gp-dialog-title">{title}</h2>
-                    <button
-                        type="button"
-                        className="gp-dialog-close"
-                        aria-label="Keep editing"
-                        onClick={onCancel}
-                        disabled={busy}
-                    >
-                        <Icon name="close" size={16} />
-                    </button>
-                </div>
-            ) : (
-                <h2 id="gp-dialog-title">{title}</h2>
-            )}
-            {children}
-        </dialog>
-    );
-}
-
-function Feedback({
-    message,
-    error = false,
-}: {
-    message: string;
-    error?: boolean;
-}) {
-    return (
-        <div
-            className={error ? "gp-error" : "gp-success"}
-            role={error ? "alert" : "status"}
-        >
-            {message && (
-                <>
-                    <Icon name={error ? "info" : "check"} size={16} />
-                    {message}
-                </>
-            )}
-        </div>
-    );
-}
-
-function useFeedback() {
-    const [message, setMessage] = useState("");
-    useEffect(() => {
-        if (!message) return;
-        const timer = window.setTimeout(() => setMessage(""), 4500);
-        return () => window.clearTimeout(timer);
-    }, [message]);
-    return [message, setMessage] as const;
-}
-
-const prompts = {
-    groupName: "Enter group name",
-    program: "Select your program",
-    section: "Enter section",
-    contact: "Enter group contact email",
-    firstName: "Enter first name",
-    lastName: "Enter last name",
-    studentNumber: "Enter student number",
-    email: "Enter institutional email",
-};
-type FieldKey = keyof typeof prompts;
-type Issues = Partial<Record<FieldKey, string>>;
-
-function useValidation() {
-    const [issues, setIssues] = useState<Issues>({});
-    function report(form: HTMLFormElement, next: Issues) {
-        setIssues(next);
-        const first = Object.keys(next)[0];
-        if (first)
-            requestAnimationFrame(() =>
-                form
-                    .querySelector<HTMLInputElement>('[name="' + first + '"]')
-                    ?.focus(),
-            );
-        return Boolean(first);
-    }
-    function validate(form: HTMLFormElement, extra: Issues = {}) {
-        const next: Issues = {};
-        for (const input of form.querySelectorAll<
-            HTMLInputElement | HTMLSelectElement
-        >("input, select")) {
-            const name = input.name as FieldKey;
-            if (
-                !Object.hasOwn(prompts, name) ||
-                (input instanceof HTMLInputElement && input.readOnly)
-            )
-                continue;
-            if (input.required && !input.value.trim())
-                next[name] = prompts[name] + ".";
-            else if (input.validity.typeMismatch)
-                next[name] =
-                    name === "email"
-                        ? "Enter a valid institutional email address."
-                        : "Enter a valid email address.";
-            else if (extra[name]) next[name] = extra[name];
-        }
-        return report(form, next);
-    }
-    function clear(name: FieldKey) {
-        setIssues((previous) => ({ ...previous, [name]: undefined }));
-    }
-    function reset() {
-        setIssues({});
-    }
-    function reportConflict(form: HTMLFormElement, reason: unknown) {
-        if (!(reason instanceof Error)) return false;
-        if (
-            reason instanceof ApiError &&
-            reason.status === 409 &&
-            reason.code === "LEADER_IDENTITY_CONFLICT"
-        ) {
-            const next: Issues = {};
-            for (const key of ["studentNumber", "email"] as const) {
-                const issue = reason.fieldErrors?.[key];
-                if (typeof issue === "string" && issue) next[key] = issue;
-            }
-            return report(form, next);
-        }
-        if (reason.message === "Email already belongs to another student")
-            return report(form, {
-                email: "Another student uses this institutional email.",
-            });
-        if (reason.message === "Student already belongs to a group")
-            return report(form, {
-                studentNumber: "This student already belongs to a group.",
-            });
-        return false;
-    }
-    return { issues, validate, clear, reset, reportConflict };
-}
-type Validation = ReturnType<typeof useValidation>;
-
-function ProfileField({
-    name,
-    label,
-    validation,
-    ...props
-}: {
-    name: FieldKey;
-    label: string;
-    validation: Validation;
-} & React.InputHTMLAttributes<HTMLInputElement>) {
-    const error = validation.issues[name];
-    const id = useId();
-    return (
-        <div className="gp-field">
-            <label htmlFor={id}>{label}</label>
-            <div className="gp-input">
-                <input
-                    {...props}
-                    name={name}
-                    id={id}
-                    placeholder={
-                        props.readOnly
-                            ? undefined
-                            : (props.placeholder ?? prompts[name])
-                    }
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={
-                        error ? id + "-error" : props["aria-describedby"]
-                    }
-                    onChange={(event) => {
-                        validation.clear(name);
-                        props.onChange?.(event);
-                    }}
-                />
-                {props.readOnly && <Icon name="lock" size={15} />}
-            </div>
-            {error && (
-                <small id={id + "-error"} className="gp-error" role="alert">
-                    <Icon name="info" size={16} />
-                    {error}
-                </small>
-            )}
-        </div>
-    );
 }
 
 function StudentFields({
@@ -910,285 +547,6 @@ function GroupMembers({
     );
 }
 
-type PasswordField = "current" | "password" | "confirm";
-type PasswordIssues = Partial<Record<PasswordField, string>>;
-type PasswordValues = Record<PasswordField, string>;
-
-function readPasswordValues(form: HTMLFormElement): PasswordValues {
-    const data = new FormData(form);
-    return {
-        current: String(data.get("current") ?? ""),
-        password: String(data.get("password") ?? ""),
-        confirm: String(data.get("confirm") ?? ""),
-    };
-}
-
-function validatePassword(values: PasswordValues): PasswordIssues {
-    const issues: PasswordIssues = {};
-    if (!values.current.trim())
-        issues.current = "Please enter your current password.";
-    if (!values.password.trim()) {
-        issues.password = "Please enter a new password.";
-    } else if (values.password.length < 8) {
-        issues.password = "Password must be at least 8 characters long.";
-    } else if (values.password.length > 64) {
-        issues.password = "Password must be no more than 64 characters long.";
-    } else if (values.current && values.password === values.current) {
-        issues.password = "Choose a different new password.";
-    }
-    if (!values.confirm.trim())
-        issues.confirm = "Please confirm your new password.";
-    else if (values.password && values.password !== values.confirm)
-        issues.confirm = "Passwords do not match.";
-    return issues;
-}
-
-function PasswordDialog({ onClose }: { onClose: () => void }) {
-    const navigate = useNavigate();
-    const { logout } = useAuth();
-    const { resetPassword } = useStudentData();
-    const [visible, setVisible] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    const [changed, setChanged] = useState(false);
-    const [issues, setIssues] = useState<PasswordIssues>({});
-    const [submitted, setSubmitted] = useState(false);
-    const busyRef = useRef(false);
-    const inputRefs = useRef<Record<PasswordField, HTMLInputElement | null>>({
-        current: null,
-        password: null,
-        confirm: null,
-    });
-
-    function focusFirstIssue(next: PasswordIssues) {
-        const first = (["current", "password", "confirm"] as const).find(
-            (field) => next[field],
-        );
-        if (first)
-            requestAnimationFrame(() => inputRefs.current[first]?.focus());
-    }
-
-    function onPasswordInput(
-        field: PasswordField,
-        form: HTMLFormElement | null,
-    ) {
-        setError("");
-        if (!submitted || !form) return;
-        const next = validatePassword(readPasswordValues(form));
-        if (
-            field !== "current" &&
-            issues.current === "Current password is incorrect."
-        )
-            next.current = issues.current;
-        if (
-            field !== "password" &&
-            issues.password === "Choose a different new password."
-        )
-            next.password = issues.password;
-        setIssues(next);
-    }
-
-    const submit = async (event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        if (busyRef.current) return;
-        const form = event.currentTarget;
-        const values = readPasswordValues(form);
-        const nextIssues = validatePassword(values);
-        setSubmitted(true);
-        setIssues(nextIssues);
-        setError("");
-        if (Object.keys(nextIssues).length) {
-            focusFirstIssue(nextIssues);
-            return;
-        }
-        busyRef.current = true;
-        setBusy(true);
-        try {
-            await resetPassword(values.current, values.password);
-        } catch (reason) {
-            const serverMessage =
-                reason instanceof ApiError ? reason.message : "";
-            const backendIssues: PasswordIssues = {};
-            if (serverMessage === "Current password is incorrect")
-                backendIssues.current = "Current password is incorrect.";
-            else if (serverMessage === "New password must be different")
-                backendIssues.password = "Choose a different new password.";
-            if (Object.keys(backendIssues).length) {
-                setIssues(backendIssues);
-                focusFirstIssue(backendIssues);
-            } else {
-                setError(
-                    "The password could not be changed. Please try again.",
-                );
-            }
-            busyRef.current = false;
-            setBusy(false);
-            return;
-        }
-        setChanged(true);
-        let authNotice = {
-            type: "success",
-            message: "Password updated. Sign in again with your new password.",
-        };
-        try {
-            await logout();
-        } catch {
-            authNotice = {
-                type: "error",
-                message:
-                    "Password updated, but server sign-out could not be confirmed. Please sign in again.",
-            };
-        }
-        navigate("/login", { replace: true, state: { authNotice } });
-    };
-    const type = visible ? "text" : "password";
-    return (
-        <ProfileDialog title="Change password" onCancel={onClose} busy={busy}>
-            <form noValidate onSubmit={submit}>
-                <fieldset disabled={busy}>
-                    <label className="gp-password-field">
-                        Current password
-                        <input
-                            ref={(input) => {
-                                inputRefs.current.current = input;
-                            }}
-                            type={type}
-                            name="current"
-                            autoComplete="current-password"
-                            required
-                            aria-invalid={Boolean(issues.current)}
-                            aria-describedby={
-                                issues.current
-                                    ? "gp-current-password-error"
-                                    : undefined
-                            }
-                            onChange={(event) =>
-                                onPasswordInput(
-                                    "current",
-                                    event.currentTarget.form,
-                                )
-                            }
-                        />
-                        {issues.current && (
-                            <small
-                                id="gp-current-password-error"
-                                className="gp-error"
-                                role="alert"
-                            >
-                                <Icon name="info" size={16} />
-                                {issues.current}
-                            </small>
-                        )}
-                    </label>
-                    <label className="gp-password-field">
-                        New password
-                        <input
-                            ref={(input) => {
-                                inputRefs.current.password = input;
-                            }}
-                            type={type}
-                            name="password"
-                            autoComplete="new-password"
-                            minLength={8}
-                            required
-                            aria-invalid={Boolean(issues.password)}
-                            aria-describedby={
-                                issues.password
-                                    ? "gp-new-password-error"
-                                    : "gp-password-length"
-                            }
-                            onChange={(event) =>
-                                onPasswordInput(
-                                    "password",
-                                    event.currentTarget.form,
-                                )
-                            }
-                        />
-                        {issues.password ? (
-                            <small
-                                id="gp-new-password-error"
-                                className="gp-error"
-                                role="alert"
-                            >
-                                <Icon name="info" size={16} />
-                                {issues.password}
-                            </small>
-                        ) : (
-                            <small id="gp-password-length">
-                                Password must be at least 8 characters long.
-                            </small>
-                        )}
-                    </label>
-                    <label className="gp-password-field">
-                        Confirm new password
-                        <input
-                            ref={(input) => {
-                                inputRefs.current.confirm = input;
-                            }}
-                            type={type}
-                            name="confirm"
-                            autoComplete="new-password"
-                            minLength={8}
-                            required
-                            aria-invalid={Boolean(issues.confirm)}
-                            aria-describedby={
-                                issues.confirm
-                                    ? "gp-confirm-password-error"
-                                    : undefined
-                            }
-                            onChange={(event) =>
-                                onPasswordInput(
-                                    "confirm",
-                                    event.currentTarget.form,
-                                )
-                            }
-                        />
-                        {issues.confirm && (
-                            <small
-                                id="gp-confirm-password-error"
-                                className="gp-error"
-                                role="alert"
-                            >
-                                <Icon name="info" size={16} />
-                                {issues.confirm}
-                            </small>
-                        )}
-                    </label>
-                    <label className="gp-show">
-                        <input
-                            type="checkbox"
-                            checked={visible}
-                            onChange={(event) =>
-                                setVisible(event.target.checked)
-                            }
-                        />
-                        Show passwords
-                    </label>
-                    <Feedback error message={error} />
-                    {changed && (
-                        <p role="status">Password updated. Signing you out…</p>
-                    )}
-                    <div className="gp-actions">
-                        <button
-                            className="secondary-button"
-                            type="button"
-                            onClick={onClose}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            className="primary-button gp-password-submit"
-                            type="submit"
-                        >
-                            {busy ? "Changing…" : "Change password"}
-                        </button>
-                    </div>
-                </fieldset>
-            </form>
-        </ProfileDialog>
-    );
-}
-
 const programs = ["BSCS", "BSIT", "Not applicable"];
 
 function sectionOptions(program: string): string[] {
@@ -1369,7 +727,6 @@ function ProfileEditor() {
     const [error, setError] = useState("");
     const [membershipConflict, setMembershipConflict] = useState(false);
     const heading = useRef<HTMLHeadingElement>(null);
-    const [passwordOpen, setPasswordOpen] = useState(false);
     const draft = { ...profile, ...edits };
     const leader = cleanStudent(draft.leader);
     const dirty =
@@ -1623,100 +980,28 @@ function ProfileEditor() {
                         />
                     </section>
                 </fieldset>
-                <div className="gp-bar gp-save">
-                    <div>
-                        <Feedback error message={error} />
-                    </div>
-                    <Feedback message={saved} />
-                    <button
-                        type="submit"
-                        className="primary-button"
-                        disabled={!dirty || disabled}
-                    >
-                        {saving ? (
-                            <>
-                                <span
-                                    className="gp-spinner"
-                                    aria-hidden="true"
-                                />
-                                Saving…
-                            </>
-                        ) : (
-                            "Save changes"
-                        )}
-                    </button>
-                </div>
+                <ProfileSave
+                    error={error}
+                    saved={saved}
+                    disabled={!dirty || disabled}
+                    saving={saving}
+                />
             </form>
             <GroupMembers
                 profile={profile}
                 disabled={disabled}
                 profileDirty={dirty}
             />
-            <section
-                className="panel gp-bar gp-security"
-                aria-labelledby="gp-security"
-            >
-                <div>
-                    <h2 id="gp-security">Account security</h2>
-                    <p>Changing your password signs you out.</p>
-                </div>
-                <button
-                    className="secondary-button"
-                    type="button"
-                    disabled={saving}
-                    onClick={() => {
-                        if (
-                            !dirty ||
-                            window.confirm(
-                                "Changing your password signs you out and discards unsaved profile changes. Continue?",
-                            )
-                        )
-                            setPasswordOpen(true);
-                    }}
-                >
-                    Change password
-                </button>
-            </section>
-            {passwordOpen && (
-                <PasswordDialog onClose={() => setPasswordOpen(false)} />
-            )}
+            <AccountSecurity saving={saving} dirty={dirty} />
             {navigationGuard.pendingNavigation && (
-                <ProfileDialog
-                    title="Discard unsaved changes?"
+                <DiscardDialog
                     busy={saving}
                     onCancel={navigationGuard.reset}
-                    initialFocus="cancel"
-                    descriptionId="gp-profile-unsaved-description"
-                    className="gp-unsaved-dialog"
-                    showCloseButton
+                    onDiscard={discardAndNavigate}
                 >
-                    <p
-                        id="gp-profile-unsaved-description"
-                        className="gp-unsaved-description"
-                    >
-                        You have unsaved changes to your group profile. Leaving
-                        this page will discard them.
-                    </p>
-                    <div className="gp-actions gp-unsaved-actions">
-                        <button
-                            type="button"
-                            className="secondary-button"
-                            data-dialog-initial-focus
-                            disabled={saving}
-                            onClick={navigationGuard.reset}
-                        >
-                            Keep editing
-                        </button>
-                        <button
-                            type="button"
-                            className="primary-button gp-discard-button"
-                            disabled={saving}
-                            onClick={discardAndNavigate}
-                        >
-                            Discard changes
-                        </button>
-                    </div>
-                </ProfileDialog>
+                    You have unsaved changes to your group profile. Leaving this
+                    page will discard them.
+                </DiscardDialog>
             )}
         </main>
     );
