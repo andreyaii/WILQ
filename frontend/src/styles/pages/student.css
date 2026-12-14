@@ -1018,9 +1018,7 @@ button:disabled {
     transform: rotate(90deg);
     transition: transform 150ms ease;
 }
-.available-slots
-    .booking-summary-purpose-trigger[aria-expanded="true"]
-    > svg {
+.available-slots .booking-summary-purpose-trigger[aria-expanded="true"] > svg {
     transform: rotate(-90deg);
 }
 .available-slots .booking-summary-purpose-listbox {
@@ -1057,8 +1055,7 @@ button:disabled {
 .available-slots .booking-summary-purpose-option:hover {
     background: var(--canvas);
 }
-.available-slots
-    .booking-summary-purpose-option[aria-selected="true"] {
+.available-slots .booking-summary-purpose-option[aria-selected="true"] {
     background: var(--mustard-soft);
 }
 .available-slots .booking-summary-purpose-option > span {
@@ -1402,9 +1399,7 @@ button:disabled {
     background: var(--navy);
     color: #fff;
 }
-.available-slots
-    .booking-summary-result-actions
-    .primary-button:hover:enabled {
+.available-slots .booking-summary-result-actions .primary-button:hover:enabled {
     border-color: var(--navy-2);
     background: var(--navy-2);
 }
@@ -1412,14 +1407,14 @@ button:disabled {
     .available-slots
         .booking-summary-success-mark-animated
         .booking-summary-success-check {
-        animation: booking-success-check-in 420ms
-            cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        animation: booking-success-check-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1)
+            both;
     }
     .available-slots
         .booking-summary-success-mark-animated
         .booking-summary-success-particle {
-        animation: booking-success-particle 1000ms
-            cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: booking-success-particle 1000ms cubic-bezier(0.16, 1, 0.3, 1)
+            both;
     }
 }
 @keyframes booking-success-check-in {
@@ -1537,7 +1532,9 @@ button:disabled {
 .available-slots .slot-picker button:disabled {
     opacity: 1;
 }
-.available-slots .schedule-actions button:enabled:not([aria-disabled="true"]):hover {
+.available-slots
+    .schedule-actions
+    button:enabled:not([aria-disabled="true"]):hover {
     background: var(--blue-soft);
 }
 .available-slots .schedule-refresh {
@@ -1559,7 +1556,9 @@ button:disabled {
     }
 }
 @keyframes slot-refresh-spin {
-    to { transform: rotate(1turn); }
+    to {
+        transform: rotate(1turn);
+    }
 }
 .available-slots .schedule-dates {
     display: grid;
@@ -1651,7 +1650,9 @@ button:disabled {
     border-color: var(--mustard);
     background: var(--mustard-soft);
 }
-.available-slots .slot-vertical-list button:disabled:not(.selected, [data-booked-by-group]) {
+.available-slots
+    .slot-vertical-list
+    button:disabled:not(.selected, [data-booked-by-group]) {
     color: var(--muted);
     background: #f6f6f7;
     cursor: not-allowed;

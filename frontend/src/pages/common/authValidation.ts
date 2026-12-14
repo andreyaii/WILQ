@@ -5,11 +5,7 @@ export const projectTypes = [
     "Others",
 ];
 export type Field =
-    | "groupName"
-    | "projectType"
-    | "username"
-    | "password"
-    | "confirmPassword";
+    "groupName" | "projectType" | "username" | "password" | "confirmPassword";
 export type Errors = Partial<Record<Field, string>>;
 
 const byteError = "Some characters take up more space. Try a shorter password.";

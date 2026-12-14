@@ -37,12 +37,7 @@ import {
 import { useAuth } from "./AuthContext";
 
 export type BookingStatus =
-    | "Pending"
-    | "Approved"
-    | "Completed"
-    | "Cancelled"
-    | "Rejected"
-    | "No Show";
+    "Pending" | "Approved" | "Completed" | "Cancelled" | "Rejected" | "No Show";
 
 export type ConsultationSlot = {
     id: string;
@@ -733,10 +728,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             };
         };
 
-        const createBooking = async (
-            slotId: string,
-            purpose: string,
-        ) => {
+        const createBooking = async (slotId: string, purpose: string) => {
             const slotIdNumber = Number(slotId);
             if (!Number.isSafeInteger(slotIdNumber)) {
                 throw new Error("The selected slot has an invalid identifier.");

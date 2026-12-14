@@ -151,7 +151,9 @@ export default function Routing() {
                         />
 
                         <div className="student-main">
-                            <WorkspaceTopbar onOpen={() => setMobileOpen(true)} />
+                            <WorkspaceTopbar
+                                onOpen={() => setMobileOpen(true)}
+                            />
 
                             <div className="student-content">
                                 <Routes>
@@ -204,9 +206,7 @@ export default function Routing() {
                     />
 
                     <div className="student-main">
-                        <WorkspaceTopbar
-                            onOpen={() => setMobileOpen(true)}
-                        />
+                        <WorkspaceTopbar onOpen={() => setMobileOpen(true)} />
 
                         <div className="student-content">
                             <Routes>

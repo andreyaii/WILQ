@@ -10,12 +10,7 @@ import {
 } from "../../context/StudentDataContext.tsx";
 
 type FilterStatus =
-    | "All"
-    | "Pending"
-    | "Approved"
-    | "Completed"
-    | "Cancelled"
-    | "No Show";
+    "All" | "Pending" | "Approved" | "Completed" | "Cancelled" | "No Show";
 const PAGE_SIZE = 6;
 
 function StatusBadge({ status }: { status: BookingStatus }) {
@@ -137,9 +132,7 @@ export default function Bookings() {
                                     type="button"
                                     aria-label={`${value} bookings (${countFor(value)})`}
                                     aria-pressed={filter === value}
-                                    className={
-                                        filter === value ? "active" : ""
-                                    }
+                                    className={filter === value ? "active" : ""}
                                     onClick={() => {
                                         setFilter(value);
                                         setCurrentPage(1);
@@ -180,7 +173,9 @@ export default function Bookings() {
                             type="button"
                             className="secondary-button"
                             disabled={isLoading}
-                            onClick={() => void refresh().catch(() => undefined)}
+                            onClick={() =>
+                                void refresh().catch(() => undefined)
+                            }
                         >
                             {isLoading ? "Retrying…" : "Retry"}
                         </button>
@@ -198,9 +193,8 @@ export default function Bookings() {
                     </p>
                 )}
 
-                {isLoading && myBookings.length === 0
-                    ? null
-                    : filtered.length > 0 ? (
+                {isLoading && myBookings.length === 0 ? null : filtered.length >
+                  0 ? (
                     <>
                         <div className="table-scroll">
                             <table aria-label="My consultation bookings">
@@ -232,7 +226,9 @@ export default function Bookings() {
                                                         <span
                                                             className="booking-reference"
                                                             aria-label={`Booking reference ${booking.reference}`}
-                                                            title={booking.reference}
+                                                            title={
+                                                                booking.reference
+                                                            }
                                                         >
                                                             {shortenReference(
                                                                 booking.reference,
@@ -244,7 +240,8 @@ export default function Bookings() {
                                                     <strong>
                                                         {booking.carryForward
                                                             ? "Awaiting available slot"
-                                                            : slot && schedule?.date
+                                                            : slot &&
+                                                                schedule?.date
                                                               ? formatDate(
                                                                     schedule.date,
                                                                 )
@@ -252,7 +249,7 @@ export default function Bookings() {
                                                                 ? formatDate(
                                                                       slot.date,
                                                                   )
-                                                              : "Schedule unavailable"}
+                                                                : "Schedule unavailable"}
                                                     </strong>
                                                     <span>
                                                         {booking.carryForward
@@ -334,9 +331,7 @@ export default function Bookings() {
                                                     ? "active"
                                                     : ""
                                             }
-                                            onClick={() =>
-                                                setCurrentPage(page)
-                                            }
+                                            onClick={() => setCurrentPage(page)}
                                             aria-current={
                                                 currentPage === page
                                                     ? "page"

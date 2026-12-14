@@ -30,9 +30,7 @@ export function dashboardState(
     return loadError ? "stale" : "ready";
 }
 
-export function isProfileIncomplete({
-    ...profile
-}: StudentProfile) {
+export function isProfileIncomplete({ ...profile }: StudentProfile) {
     return !isGroupProfileComplete(profile);
 }
 

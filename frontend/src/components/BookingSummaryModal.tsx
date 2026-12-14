@@ -154,9 +154,7 @@ function BookingTypeDropdown({
         if (event.key === "Home" || event.key === "End") {
             event.preventDefault();
             setIsOpen(true);
-            setActiveIndex(
-                event.key === "Home" ? 0 : BOOKING_TYPES.length - 1,
-            );
+            setActiveIndex(event.key === "Home" ? 0 : BOOKING_TYPES.length - 1);
             return;
         }
 
@@ -264,22 +262,20 @@ function BookingTypeDropdown({
                                   onMouseDown={(event) =>
                                       event.preventDefault()
                                   }
-                                  onMouseEnter={() =>
-                                      setActiveIndex(index)
-                                  }
+                                  onMouseEnter={() => setActiveIndex(index)}
                                   onClick={() => selectOption(bookingType)}
                               >
                                   <span>
                                       <strong>{bookingType}</strong>
                                       <small>
-                                          {BOOKING_TYPE_DESCRIPTIONS[
-                                              bookingType
-                                          ]}
+                                          {
+                                              BOOKING_TYPE_DESCRIPTIONS[
+                                                  bookingType
+                                              ]
+                                          }
                                       </small>
                                   </span>
-                                  {selected && (
-                                      <Icon name="check" size={16} />
-                                  )}
+                                  {selected && <Icon name="check" size={16} />}
                               </div>
                           );
                       })}
@@ -316,9 +312,7 @@ function BookingTypeDropdown({
                 }}
                 onKeyDown={handleKeyDown}
             >
-                <span id={valueId}>
-                    {purpose || "Select a booking type"}
-                </span>
+                <span id={valueId}>{purpose || "Select a booking type"}</span>
                 <Icon name="chevron" size={16} />
             </button>
             {listbox}
@@ -364,8 +358,11 @@ function BookingSummaryContent({
 }: SummaryProps) {
     const purposeLabelId = useId();
     if (submission) {
-        const { booking, schedule, instructor: responseInstructor } =
-            submission;
+        const {
+            booking,
+            schedule,
+            instructor: responseInstructor,
+        } = submission;
         const datePresentation = scheduleDatePresentation(schedule.date);
         const instructor = responseInstructor.trim();
         const showInstructor =
@@ -470,9 +467,7 @@ function BookingSummaryContent({
                     <button
                         type="button"
                         className="primary-button"
-                        onClick={() =>
-                            onViewBookingDetails(booking.reference)
-                        }
+                        onClick={() => onViewBookingDetails(booking.reference)}
                     >
                         View booking details
                     </button>
@@ -569,10 +564,7 @@ function BookingSummaryContent({
     );
 }
 
-type ModalProps = Omit<
-    SummaryProps,
-    "modalOpen" | "portalRoot"
-> & {
+type ModalProps = Omit<SummaryProps, "modalOpen" | "portalRoot"> & {
     open: boolean;
     onDismiss: () => void;
 };
@@ -723,7 +715,8 @@ export default function BookingSummaryModal({
                                     Confirm your booking
                                 </h2>
                                 <p id="wilq-booking-modal-description">
-                                    Review your schedule and select a booking type.
+                                    Review your schedule and select a booking
+                                    type.
                                 </p>
                             </>
                         )}

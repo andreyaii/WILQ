@@ -23,4 +23,3 @@ export function hasCompleteLeader(profile: StudentProfile): boolean {
         profile.leader.email,
     ].every((value) => Boolean(value?.trim()));
 }
-

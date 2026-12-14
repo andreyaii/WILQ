@@ -111,9 +111,7 @@ function Schedule({ userId }: { userId: string }) {
         string | null
     >(null);
     const pendingRouteSlotId =
-        routeSlotId && routeSlotId !== restoredRouteSlotId
-            ? routeSlotId
-            : null;
+        routeSlotId && routeSlotId !== restoredRouteSlotId ? routeSlotId : null;
     const selectedSlot =
         ownsWorkspace && (pendingRouteSlotId ?? selectedSlotId)
             ? getSlot(pendingRouteSlotId ?? selectedSlotId ?? "")

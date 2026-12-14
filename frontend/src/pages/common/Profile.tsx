@@ -1,7 +1,7 @@
 import {
+    type KeyboardEvent,
     type ReactNode,
     type SubmitEvent,
-    type KeyboardEvent,
     useCallback,
     useEffect,
     useId,
@@ -226,7 +226,11 @@ function ProfileDialog({
                 if (!busy) onCancel();
             }}
             onClick={(event) => {
-                if (!closeOnBackdrop || busy || event.target !== event.currentTarget)
+                if (
+                    !closeOnBackdrop ||
+                    busy ||
+                    event.target !== event.currentTarget
+                )
                     return;
                 const bounds = event.currentTarget.getBoundingClientRect();
                 if (
@@ -520,8 +524,7 @@ function AddMember({
                     person.email.toLowerCase() === student.email.toLowerCase(),
             )
         )
-            issues.email =
-                "This institutional email is already in your group.";
+            issues.email = "This institutional email is already in your group.";
         if (validation.validate(form, issues)) return;
         setBusy(true);
         setError("");
@@ -551,7 +554,10 @@ function AddMember({
             const target =
                 form?.querySelector<HTMLInputElement>(
                     'input[aria-invalid="true"]',
-                ) ?? form?.querySelector<HTMLInputElement>('input:not([type="checkbox"])');
+                ) ??
+                form?.querySelector<HTMLInputElement>(
+                    'input:not([type="checkbox"])',
+                );
             target?.focus();
         });
     };
@@ -636,10 +642,7 @@ function AddMember({
                             >
                                 Cancel
                             </button>
-                            <button
-                                type="submit"
-                                className="primary-button"
-                            >
+                            <button type="submit" className="primary-button">
                                 {busy ? "Adding…" : "Add member"}
                             </button>
                         </div>
@@ -740,7 +743,9 @@ function GroupMembers({
                     <button
                         className="secondary-button"
                         type="button"
-                        disabled={disabled || full || !complete || Boolean(removing)}
+                        disabled={
+                            disabled || full || !complete || Boolean(removing)
+                        }
                         onClick={() => {
                             setMessage("");
                             setRemoveError("");
@@ -963,7 +968,10 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
             requestAnimationFrame(() => inputRefs.current[first]?.focus());
     }
 
-    function onPasswordInput(field: PasswordField, form: HTMLFormElement | null) {
+    function onPasswordInput(
+        field: PasswordField,
+        form: HTMLFormElement | null,
+    ) {
         setError("");
         if (!submitted || !form) return;
         const next = validatePassword(readPasswordValues(form));
@@ -1009,7 +1017,9 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
                 setIssues(backendIssues);
                 focusFirstIssue(backendIssues);
             } else {
-                setError("The password could not be changed. Please try again.");
+                setError(
+                    "The password could not be changed. Please try again.",
+                );
             }
             busyRef.current = false;
             setBusy(false);
@@ -1048,7 +1058,9 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
                             required
                             aria-invalid={Boolean(issues.current)}
                             aria-describedby={
-                                issues.current ? "gp-current-password-error" : undefined
+                                issues.current
+                                    ? "gp-current-password-error"
+                                    : undefined
                             }
                             onChange={(event) =>
                                 onPasswordInput(
@@ -1120,7 +1132,9 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
                             required
                             aria-invalid={Boolean(issues.confirm)}
                             aria-describedby={
-                                issues.confirm ? "gp-confirm-password-error" : undefined
+                                issues.confirm
+                                    ? "gp-confirm-password-error"
+                                    : undefined
                             }
                             onChange={(event) =>
                                 onPasswordInput(
@@ -1179,7 +1193,8 @@ const programs = ["BSCS", "BSIT", "Not applicable"];
 
 function sectionOptions(program: string): string[] {
     if (program === "BSCS") return ["F1", "F2", "F3"];
-    if (program === "BSIT") return Array.from({ length: 10 }, (_, i) => `G${i + 1}`);
+    if (program === "BSIT")
+        return Array.from({ length: 10 }, (_, i) => `G${i + 1}`);
     return [];
 }
 
@@ -1201,7 +1216,9 @@ function SectionSelector({
     const buttonRef = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
     const options = sectionOptions(program);
-    const applicable = Boolean(program && program !== "Not applicable" && options.length);
+    const applicable = Boolean(
+        program && program !== "Not applicable" && options.length,
+    );
     const label = !program
         ? "Select program first."
         : program === "Not applicable"
@@ -1211,10 +1228,13 @@ function SectionSelector({
     useEffect(() => {
         if (!open) return;
         const menu = document.getElementById(menuId);
-        requestAnimationFrame(() => menu?.querySelector<HTMLButtonElement>('[role="option"]')?.focus());
+        requestAnimationFrame(() =>
+            menu?.querySelector<HTMLButtonElement>('[role="option"]')?.focus(),
+        );
         const close = (event: PointerEvent) => {
             if (!(event.target instanceof Element)) return;
-            if (!event.target.closest(`[data-section-menu="${id}"]`)) setOpen(false);
+            if (!event.target.closest(`[data-section-menu="${id}"]`))
+                setOpen(false);
         };
         document.addEventListener("pointerdown", close);
         return () => document.removeEventListener("pointerdown", close);
@@ -1222,7 +1242,11 @@ function SectionSelector({
 
     function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
         if (!applicable) return;
-        if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+        if (
+            event.key === "ArrowDown" ||
+            event.key === "Enter" ||
+            event.key === " "
+        ) {
             event.preventDefault();
             setOpen(true);
         }
@@ -1230,7 +1254,9 @@ function SectionSelector({
 
     return (
         <div className="gp-field" data-section-menu={id}>
-            <label id={`${id}-label`} htmlFor={`${id}-button`}>Section</label>
+            <label id={`${id}-label`} htmlFor={`${id}-button`}>
+                Section
+            </label>
             <div className="gp-input gp-section">
                 <button
                     ref={buttonRef}
@@ -1261,14 +1287,23 @@ function SectionSelector({
                                 setOpen(false);
                                 buttonRef.current?.focus();
                             }
-                            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                            if (
+                                event.key === "ArrowDown" ||
+                                event.key === "ArrowUp"
+                            ) {
                                 event.preventDefault();
                                 const items = Array.from(
-                                    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'),
+                                    event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                                        '[role="option"]',
+                                    ),
                                 );
-                                const current = items.indexOf(document.activeElement as HTMLButtonElement);
+                                const current = items.indexOf(
+                                    document.activeElement as HTMLButtonElement,
+                                );
                                 const step = event.key === "ArrowDown" ? 1 : -1;
-                                const next = (current + step + items.length) % items.length;
+                                const next =
+                                    (current + step + items.length) %
+                                    items.length;
                                 items[next]?.focus();
                             }
                         }}
@@ -1485,14 +1520,23 @@ function ProfileEditor() {
                                             const program = event.target.value;
                                             const compatible =
                                                 program === "BSCS"
-                                                    ? sectionOptions("BSCS").includes(draft.section)
+                                                    ? sectionOptions(
+                                                          "BSCS",
+                                                      ).includes(draft.section)
                                                     : program === "BSIT"
-                                                      ? sectionOptions("BSIT").includes(draft.section)
-                                                      : program === "Not applicable";
+                                                      ? sectionOptions(
+                                                            "BSIT",
+                                                        ).includes(
+                                                            draft.section,
+                                                        )
+                                                      : program ===
+                                                        "Not applicable";
                                             edit({
                                                 program,
                                                 section:
-                                                    program === "Not applicable" || !compatible
+                                                    program ===
+                                                        "Not applicable" ||
+                                                    !compatible
                                                         ? ""
                                                         : draft.section,
                                             });
