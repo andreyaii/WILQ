@@ -1,4 +1,15 @@
-const BASE_URL = "http://localhost:8080/api";
+const BASE_URL = (
+    import.meta.env.VITE_API_BASE_URL?.trim() ||
+    (import.meta.env.DEV ? "http://localhost:8080/api" : "/api")
+).replace(/\/+$/, "");
+
+const resolvedBaseUrl = new URL(BASE_URL, window.location.origin);
+if (
+    window.location.protocol === "https:" &&
+    resolvedBaseUrl.protocol !== "https:"
+) {
+    throw new Error("VITE_API_BASE_URL must use HTTPS on secure pages.");
+}
 
 // Store the access token in memory.
 let accessToken: string | null = null;
@@ -102,13 +113,18 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 // Prevent simultaneous refresh token requests.
-let refreshInFlight: Promise<string> | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
 
-export function refreshAccessToken(): Promise<string> {
+export function refreshAccessToken(): Promise<string | null> {
     refreshInFlight ??= send("/auth/refresh", {
         method: "POST",
     })
         .then(async (response) => {
+            if (response.status === 204 || response.status === 401) {
+                tokenStore.set(null);
+                return null;
+            }
+
             if (!response.ok) {
                 throw await toApiError(response);
             }
@@ -164,13 +180,15 @@ async function request<T>(
                     ? currentToken
                     : await refreshAccessToken();
 
-            response = await send(endpoint, {
-                ...config,
-                headers: {
-                    ...headers,
-                    Authorization: `Bearer ${freshToken}`,
-                },
-            });
+            if (freshToken) {
+                response = await send(endpoint, {
+                    ...config,
+                    headers: {
+                        ...headers,
+                        Authorization: `Bearer ${freshToken}`,
+                    },
+                });
+            }
         } catch {
             // Surface the original authentication error.
         }

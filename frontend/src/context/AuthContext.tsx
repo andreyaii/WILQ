@@ -33,9 +33,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const restoreSession = async () => {
             try {
-                await refreshAccessToken();
+                const accessToken = await refreshAccessToken();
 
-                if (!active) {
+                if (!active || !accessToken) {
                     return;
                 }
 
