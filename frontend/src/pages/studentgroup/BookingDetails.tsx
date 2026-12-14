@@ -5,9 +5,10 @@ import BookingConsultationInfo, {
     formatConsultationDate,
     formatConsultationTime,
 } from "../../components/BookingConsultationInfo.tsx";
-import { Icon } from "../../components/Icon.tsx";
+import { Icon, type IconName } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
+    type Booking,
     type BookingStatus,
     formatDate,
     useStudentData,
@@ -51,7 +52,7 @@ function StatusBadge({ status }: { status: BookingStatus }) {
 
 function timestamp(value: string) {
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "Unavailable";
+    if (Number.isNaN(date.getTime())) return "Timestamp unavailable";
 
     return new Intl.DateTimeFormat("en-PH", {
         month: "short",
@@ -60,6 +61,101 @@ function timestamp(value: string) {
         hour: "numeric",
         minute: "2-digit",
     }).format(date);
+}
+
+type BookingHistoryEvent = {
+    key: string;
+    label: string;
+    icon: IconName;
+    timestamp: string | null;
+    order: number;
+};
+
+const reviewEvents: Record<string, { label: string; icon: IconName }> = {
+    VALID: { label: "Booking approved", icon: "check" },
+    INVALID: { label: "Booking marked invalid", icon: "danger" },
+    DUPLICATE: {
+        label: "Duplicate booking detected",
+        icon: "danger",
+    },
+    FAKE: { label: "Booking marked fake", icon: "danger" },
+};
+
+function validTimestamp(value?: string | null) {
+    return value && !Number.isNaN(new Date(value).getTime()) ? value : null;
+}
+
+function bookingHistoryEvents(booking: Booking): BookingHistoryEvent[] {
+    const events: BookingHistoryEvent[] = [
+        {
+            key: "submitted",
+            label: "Booking submitted",
+            icon: "file",
+            timestamp: validTimestamp(booking.createdAt),
+            order: 0,
+        },
+    ];
+    const reviews =
+        booking.reviewHistory ??
+        (booking.reviewResult
+            ? [{ reviewResult: booking.reviewResult, reviewedAt: null }]
+            : []);
+
+    reviews.forEach((review, index) => {
+        const result = review.reviewResult?.toUpperCase();
+        if (!result) return;
+        const reviewEvent = reviewEvents[result];
+
+        if (reviewEvent) {
+            events.push({
+                key: `review-${index}`,
+                ...reviewEvent,
+                timestamp: validTimestamp(review.reviewedAt),
+                order: index + 1,
+            });
+        }
+    });
+
+    if (booking.status === "Cancelled" || booking.cancelledAt) {
+        events.push({
+            key: "cancelled",
+            label: "Booking cancelled",
+            icon: "close",
+            timestamp: validTimestamp(booking.cancelledAt),
+            order: events.length,
+        });
+    }
+    if (booking.status === "Completed" || booking.actualEndAt) {
+        events.push({
+            key: "completed",
+            label: "Consultation completed",
+            icon: "check",
+            timestamp: validTimestamp(booking.actualEndAt),
+            order: events.length,
+        });
+    }
+    if (booking.status === "No Show" || booking.noShowAt) {
+        events.push({
+            key: "no-show",
+            label: "Marked as no show",
+            icon: "danger",
+            timestamp: validTimestamp(booking.noShowAt),
+            order: events.length,
+        });
+    }
+
+    return events.sort((left, right) => {
+        if (left.timestamp && right.timestamp) {
+            return (
+                new Date(left.timestamp).getTime() -
+                    new Date(right.timestamp).getTime() ||
+                left.order - right.order
+            );
+        }
+        if (left.timestamp) return -1;
+        if (right.timestamp) return 1;
+        return left.order - right.order;
+    });
 }
 
 export default function BookingDetails() {
@@ -497,18 +593,26 @@ export default function BookingDetails() {
                 >
                     <h2 id="booking-history-title">Booking history</h2>
                     <ol className="booking-history-list">
-                        <li>
-                            <span
-                                className="booking-history-marker"
-                                aria-hidden="true"
-                            >
-                                <Icon name="file" size={15} />
-                            </span>
-                            <strong>Booking submitted</strong>
-                            <time dateTime={booking.createdAt}>
-                                {timestamp(booking.createdAt)}
-                            </time>
-                        </li>
+                        {bookingHistoryEvents(booking).map((event) => (
+                            <li key={event.key}>
+                                <span
+                                    className="booking-history-marker"
+                                    aria-hidden="true"
+                                >
+                                    <Icon name={event.icon} size={15} />
+                                </span>
+                                <strong>{event.label}</strong>
+                                {event.timestamp ? (
+                                    <time dateTime={event.timestamp}>
+                                        {timestamp(event.timestamp)}
+                                    </time>
+                                ) : (
+                                    <span className="booking-history-timestamp-unavailable">
+                                        Timestamp unavailable
+                                    </span>
+                                )}
+                            </li>
+                        ))}
                     </ol>
                 </section>
             </div>

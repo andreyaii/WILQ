@@ -187,7 +187,19 @@ public class BookingService {
                     .map(m -> m.getStudent().getFirstName() + " " + m.getStudent().getLastName())
                     .orElse("");
         }
-        return BookingMapper.toResponse(b, pos, reviewResult(b), representative);
+        List<BookingReview> reviewHistory = reviews.findByBooking_IdOrderByReviewedAtDesc(b.getId());
+        String latestReviewResult = reviewHistory.stream()
+                .findFirst()
+                .map(BookingReview::getReviewResult)
+                .orElse(null);
+        return BookingMapper.toResponse(b, pos, latestReviewResult, representative, reviewHistory);
+    }
+
+    private void markCancelled(Booking booking) {
+        if (booking.getCancelledAt() == null) {
+            booking.setCancelledAt(now());
+        }
+        booking.setStatus(status("Cancelled"));
     }
 
     private Booking verificationRecord(String reference) {
@@ -335,7 +347,7 @@ public class BookingService {
                 .filter(Booking::isCarryForward)
                 .forEach(b -> {
                     b.setCarryForward(false);
-                    b.setStatus(status("Cancelled"));
+                    markCancelled(b);
                     b.setReservesSlot(false);
                 });
 
@@ -375,7 +387,7 @@ public class BookingService {
             throw error(HttpStatus.NOT_FOUND, "Booking not found");
         if (!canBeCancelled(state(b)))
             throw error(HttpStatus.CONFLICT, "Only pending, waiting, or invalid bookings may be cancelled");
-        b.setStatus(status("Cancelled"));
+        markCancelled(b);
         recalculate(b.getSlot().getInstructor().getId(), b.getSlot().getStartTime().toLocalDate(),
                 "Booking cancelled");
         return response(b);
@@ -570,6 +582,9 @@ public class BookingService {
             }
             if (b.getExpectedStartTime().isAfter(t)) {
                 throw error(HttpStatus.CONFLICT, "The scheduled start time has not passed yet");
+            }
+            if (b.getNoShowAt() == null) {
+                b.setNoShowAt(t);
             }
             b.setStatus(status("No Show"));
             b.setReservesSlot(false);

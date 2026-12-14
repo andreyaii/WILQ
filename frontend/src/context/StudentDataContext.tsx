@@ -103,6 +103,12 @@ export type Booking = {
     actualStartAt?: string;
     actualEndAt?: string;
     reviewResult?: string;
+    reviewHistory?: {
+        reviewResult: string | null;
+        reviewedAt: string | null;
+    }[];
+    cancelledAt?: string;
+    noShowAt?: string;
     deleted?: boolean;
     movedForward?: boolean;
     carryForward?: boolean;
@@ -318,6 +324,9 @@ function mapApiBooking(booking: ApiBooking): Booking {
         actualStartAt: booking.actualStart ?? undefined,
         actualEndAt: booking.actualEnd ?? undefined,
         reviewResult: booking.reviewResult ?? undefined,
+        reviewHistory: booking.reviewHistory,
+        cancelledAt: booking.cancelledAt ?? undefined,
+        noShowAt: booking.noShowAt ?? undefined,
         deleted: booking.deleted,
         movedForward: booking.movedForward,
         carryForward: booking.carryForward,

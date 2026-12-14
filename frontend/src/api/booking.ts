@@ -34,6 +34,12 @@ export type ApiBooking = {
     slotEndTime: string;
     instructor: string;
     reviewResult: string | null;
+    reviewHistory?: {
+        reviewResult: string | null;
+        reviewedAt: string | null;
+    }[];
+    cancelledAt?: string | null;
+    noShowAt?: string | null;
     deleted: boolean;
     slotOpen: boolean;
     slotCapacity: number;

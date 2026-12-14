@@ -802,6 +802,8 @@
     padding: 0;
     margin: 14px 0 0;
     list-style: none;
+    display: grid;
+    gap: 16px;
 }
 .booking-history-list li {
     display: grid;
@@ -823,7 +825,8 @@
     font-size: var(--type-body);
     font-weight: var(--font-weight-semibold);
 }
-.booking-history-list time {
+.booking-history-list time,
+.booking-history-timestamp-unavailable {
     color: var(--muted);
     font-size: var(--type-small);
     font-variant-numeric: tabular-nums;
@@ -1033,6 +1036,11 @@
     }
     .booking-history-list time {
         grid-column: 2;
+        justify-self: end;
+    }
+    .booking-history-timestamp-unavailable {
+        grid-column: 2;
+        justify-self: end;
     }
     .booking-details-skeleton-facts,
     .booking-details-skeleton-meta {

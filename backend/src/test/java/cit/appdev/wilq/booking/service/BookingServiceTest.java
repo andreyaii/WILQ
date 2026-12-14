@@ -18,10 +18,12 @@ import cit.appdev.wilq.entity.studentgroup.StudentGroup;
 import cit.appdev.wilq.repository.account.AccountRepository;
 import cit.appdev.wilq.repository.booking.BookingRepository;
 import cit.appdev.wilq.repository.booking.BookingReviewRepository;
+import cit.appdev.wilq.repository.booking.BookingStatusRepository;
 import cit.appdev.wilq.repository.consultation.InstructorDayClosureRepository;
 import cit.appdev.wilq.repository.queue.QueueUpdateRepository;
 import cit.appdev.wilq.repository.slot.SlotRepository;
 import cit.appdev.wilq.repository.groupmember.GroupMemberRepository;
+import cit.appdev.wilq.repository.studentgroup.StudentGroupRepository;
 import cit.appdev.wilq.service.notification.StudentNotificationService;
 import cit.appdev.wilq.service.booking.BookingService;
 import org.springframework.http.HttpStatus;
@@ -54,6 +56,12 @@ class BookingServiceTest {
 
     @Mock
     private BookingReviewRepository reviews;
+
+    @Mock
+    private BookingStatusRepository statuses;
+
+    @Mock
+    private StudentGroupRepository groups;
 
     @Mock
     private QueueUpdateRepository updates;
@@ -195,6 +203,70 @@ class BookingServiceTest {
     }
 
     @Test
+    void cancellingAPendingBookingPersistsTimestampWithoutApprovalHistory() {
+        UUID accountId = UUID.randomUUID();
+        UUID instructorId = UUID.randomUUID();
+        Booking booking = lifecycleBooking("Pending", instructorId);
+        BookingStatus cancelled = new BookingStatus();
+        cancelled.setStatusName("Cancelled");
+        when(groups.findByAccount_Id(accountId)).thenReturn(Optional.of(booking.getStudentGroup()));
+        when(bookings.lockById(booking.getId())).thenReturn(Optional.of(booking));
+        when(bookings.findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(instructorId))
+                .thenReturn(List.of(booking));
+        when(statuses.findByStatusName("Cancelled")).thenReturn(Optional.of(cancelled));
+        when(reviews.findByBooking_IdOrderByReviewedAtDesc(booking.getId())).thenReturn(List.of());
+
+        var response = service.cancel(accountId, booking.getId());
+
+        assertEquals("Cancelled", response.status());
+        assertTrue(response.cancelledAt() != null);
+        assertTrue(response.reviewHistory().isEmpty());
+        assertEquals(booking.getCancelledAt(), response.cancelledAt());
+
+        LocalDateTime cancelledAt = booking.getCancelledAt();
+        ResponseStatusException repeatedRequest = assertThrows(
+                ResponseStatusException.class,
+                () -> service.cancel(accountId, booking.getId()));
+        assertEquals(HttpStatus.CONFLICT, repeatedRequest.getStatusCode());
+        assertEquals(cancelledAt, booking.getCancelledAt());
+    }
+
+    @Test
+    void markingNoShowPersistsTimestampAndDoesNotOverwriteIt() {
+        UUID instructorId = UUID.randomUUID();
+        Booking booking = lifecycleBooking("Approved", instructorId);
+        booking.setExpectedStartTime(LocalDate.now(ZoneId.of("Asia/Manila")).atStartOfDay());
+        BookingStatus noShow = new BookingStatus();
+        noShow.setStatusName("No Show");
+        BookingReview validReview = new BookingReview();
+        validReview.setReviewResult("VALID");
+        validReview.setReviewedAt(LocalDateTime.now(ZoneId.of("Asia/Manila")).minusDays(1));
+        when(accounts.lockById(instructorId)).thenReturn(Optional.of(booking.getSlot().getInstructor()));
+        when(bookings.lockById(booking.getId())).thenReturn(Optional.of(booking));
+        when(bookings.findBySlot_Instructor_IdOrderBySlot_StartTimeAsc(instructorId))
+                .thenReturn(List.of(booking));
+        when(dayClosures.existsByInstructor_IdAndConsultationDate(
+                instructorId, LocalDate.now(ZoneId.of("Asia/Manila")))).thenReturn(false);
+        when(statuses.findByStatusName("No Show")).thenReturn(Optional.of(noShow));
+        when(reviews.findByBooking_IdOrderByReviewedAtDesc(booking.getId()))
+                .thenReturn(List.of(validReview));
+
+        var response = service.transition(instructorId, booking.getId(), "no-show");
+
+        assertEquals("No Show", response.status());
+        assertTrue(response.noShowAt() != null);
+        assertEquals(booking.getNoShowAt(), response.noShowAt());
+        assertEquals(1, response.reviewHistory().size());
+
+        LocalDateTime noShowAt = booking.getNoShowAt();
+        ResponseStatusException repeatedRequest = assertThrows(
+                ResponseStatusException.class,
+                () -> service.transition(instructorId, booking.getId(), "no-show"));
+        assertEquals(HttpStatus.CONFLICT, repeatedRequest.getStatusCode());
+        assertEquals(noShowAt, booking.getNoShowAt());
+    }
+
+    @Test
     void endForTodayLeavesGroupsPendingWithoutClaimingTheyWereRescheduled() {
         UUID instructorId = UUID.randomUUID();
         Account instructor = Account.builder()
@@ -288,6 +360,36 @@ class BookingServiceTest {
         booking.setPurpose("Consultation");
         booking.setExpectedStartTime(slot.getStartTime());
         booking.setDeleted(deleted);
+        return booking;
+    }
+
+    private Booking lifecycleBooking(String statusName, UUID instructorId) {
+        Account instructor = Account.builder()
+                .id(instructorId)
+                .username("instructor")
+                .password("hash")
+                .build();
+        StudentGroup group = new StudentGroup();
+        group.setId(7L);
+        group.setGroupName("WILQ Group");
+        group.setRepresentative("Representative");
+        Slot slot = new Slot();
+        slot.setId(12L);
+        slot.setInstructor(instructor);
+        slot.setStartTime(LocalDate.now(ZoneId.of("Asia/Manila")).atStartOfDay());
+        slot.setEndTime(slot.getStartTime().plusMinutes(30));
+        BookingStatus status = new BookingStatus();
+        status.setStatusName(statusName);
+        Booking booking = new Booking();
+        booking.setId(52L);
+        booking.setReference("WILQ-52");
+        booking.setStudentGroup(group);
+        booking.setSlot(slot);
+        booking.setStatus(status);
+        booking.setPurpose("Consultation");
+        booking.setSubmittedAt(LocalDateTime.now(ZoneId.of("Asia/Manila")).minusDays(1));
+        booking.setExpectedStartTime(slot.getStartTime());
+        booking.setReservesSlot(true);
         return booking;
     }
 }
