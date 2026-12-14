@@ -24,6 +24,7 @@ import cit.appdev.wilq.dto.request.booking.ReviewRequest;
 import cit.appdev.wilq.service.notification.StudentNotificationService;
 import cit.appdev.wilq.dto.request.slot.SlotRequest;
 import cit.appdev.wilq.dto.response.BookingResponse;
+import cit.appdev.wilq.dto.response.BookingVerificationResponse;
 import cit.appdev.wilq.dto.response.EndForTodayResponse;
 import cit.appdev.wilq.dto.response.SlotResponse;
 import cit.appdev.wilq.mapper.BookingMapper;
@@ -187,6 +188,84 @@ public class BookingService {
                     .orElse("");
         }
         return BookingMapper.toResponse(b, pos, reviewResult(b), representative);
+    }
+
+    private Booking verificationRecord(String reference) {
+        if (reference == null || reference.isBlank()) {
+            throw error(HttpStatus.NOT_FOUND, "Booking record not found.");
+        }
+        return bookings.findByReference(reference)
+                .filter(booking -> !booking.isDeleted())
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Booking record not found."));
+    }
+
+    public BookingVerificationResponse verifyForNas(String reference) {
+        return verificationResponse(verificationRecord(reference));
+    }
+
+    public BookingVerificationResponse verifyForInstructor(UUID instructorId, String reference) {
+        Booking booking = verificationRecord(reference);
+        if (!booking.getSlot().getInstructor().getId().equals(instructorId)) {
+            throw error(HttpStatus.NOT_FOUND, "Booking record not found.");
+        }
+        return verificationResponse(booking);
+    }
+
+    private BookingVerificationResponse verificationResponse(Booking booking) {
+        String operationalStatus = state(booking);
+        String reviewResult = reviewResult(booking);
+        LocalDateTime consultationStart = booking.getExpectedStartTime();
+        Duration slotDuration = Duration.between(
+                booking.getSlot().getStartTime(),
+                booking.getSlot().getEndTime());
+        LocalDateTime consultationEnd = consultationStart.plus(slotDuration);
+        ConsultationSession session = booking.getConsultation();
+        if (session != null && session.getActualStart() != null && session.getActualEnd() != null) {
+            consultationStart = session.getActualStart();
+            consultationEnd = session.getActualEnd();
+        }
+
+        return new BookingVerificationResponse(
+                booking.getReference(),
+                booking.getStudentGroup().getGroupName(),
+                "WILQ-G" + booking.getStudentGroup().getId(),
+                consultationStart,
+                consultationEnd,
+                booking.getPurpose(),
+                booking.getSlot().getInstructor().getUsername(),
+                operationalStatus,
+                bookingDisplayStatus(operationalStatus, reviewResult),
+                reviewResult,
+                reviewDisplayStatus(operationalStatus, reviewResult));
+    }
+
+    private String bookingDisplayStatus(String operationalStatus, String reviewResult) {
+        if (!operationalStatus.equals("Approved")) {
+            return operationalStatus;
+        }
+        if (reviewResult == null) {
+            return "Pending review";
+        }
+        if (reviewResult.equals("VALID")) {
+            return "Approved";
+        }
+        if (List.of("INVALID", "DUPLICATE", "FAKE").contains(reviewResult)) {
+            return "Rejected";
+        }
+        return "Review status unavailable";
+    }
+
+    private String reviewDisplayStatus(String operationalStatus, String reviewResult) {
+        if (reviewResult == null) {
+            return operationalStatus.equals("Approved") ? "Pending review" : "Not reviewed";
+        }
+        return switch (reviewResult) {
+            case "VALID" -> "Valid";
+            case "INVALID" -> "Invalid";
+            case "DUPLICATE" -> "Duplicate";
+            case "FAKE" -> "Fake";
+            default -> "Unknown";
+        };
     }
 
     public List<SlotResponse> available() {

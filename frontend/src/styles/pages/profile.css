@@ -701,7 +701,6 @@
 }
 .group-profile .gp-details section + section {
     padding-left: 28px;
-    border-left: 1px solid var(--line);
 }
 .group-profile .gp-details section,
 .group-profile .gp-dialog fieldset {
@@ -784,6 +783,84 @@
 .group-profile .gp-program select:hover:enabled {
     border-color: var(--secondary);
 }
+.group-profile .gp-section-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 32px 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    background: var(--surface);
+    font:
+        var(--font-weight-normal, 400) var(--type-body) / var(--leading-body)
+        var(--font-sans);
+    text-align: left;
+    appearance: none;
+    cursor: pointer;
+}
+.group-profile .gp-section-button:disabled {
+    background: #eef0f3;
+    color: var(--muted);
+    cursor: not-allowed;
+    opacity: 0.72;
+}
+.group-profile .gp-section {
+    position: relative;
+}
+.group-profile .gp-section::after {
+    content: "";
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+}
+.group-profile .gp-section-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 100%;
+    max-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 10px 24px rgb(45 42 53 / 12%);
+}
+.group-profile .gp-section-menu button {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    font:
+        var(--font-weight-normal, 400) var(--type-body) / var(--leading-body)
+        var(--font-sans);
+}
+.group-profile .gp-section-menu button:hover,
+.group-profile .gp-section-menu button[aria-selected="true"] {
+    background: var(--blue-soft);
+}
+.group-profile .gp-section-menu button:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: -2px;
+}
+.group-profile .gp-section-button:focus-visible {
+    outline: 2px solid transparent;
+    border-color: var(--navy);
+    box-shadow: 0 0 0 2px rgba(67, 60, 73, 0.13);
+}
 .group-profile input[readonly]:not([type="checkbox"]) {
     background: var(--blue-soft);
     color: var(--navy);
@@ -838,12 +915,17 @@
 .group-profile .gp-bar h2 + p {
     margin-top: 4px;
 }
+.group-profile .gp-members > .gp-bar {
+    width: 100%;
+}
+.group-profile .gp-members > .gp-bar > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
 .group-profile .gp-save {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 9rem auto;
-    margin-top: 22px;
-    border-top: 1px solid var(--line);
-    padding-top: 16px;
+    margin-top: 24px;
 }
 .group-profile .gp-members > p {
     margin-top: 10px;
@@ -891,6 +973,15 @@
 .group-profile .gp-input :is(input, select)[aria-invalid="true"]:focus {
     box-shadow: 0 0 0 2px rgba(199, 107, 117, 0.18);
 }
+.group-profile .gp-password-field input[aria-invalid="true"] {
+    border-color: #c76b75;
+}
+.group-profile .gp-password-field input[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 2px rgba(199, 107, 117, 0.14);
+}
+.group-profile .gp-password-field .gp-error:not(:empty) {
+    margin-top: 0;
+}
 .group-profile :is(.gp-error, .gp-success):not(:empty) {
     display: flex;
     align-items: center;
@@ -934,7 +1025,33 @@
     font-size: var(--type-section);
     line-height: 1;
 }
+.group-profile .gp-add-member {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    gap: 16px;
+    margin-left: auto;
+}
+.group-profile .gp-profile-warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin: 0;
+    color: #765812;
+    font-size: var(--type-small);
+    font-weight: var(--font-weight-medium, 500);
+    line-height: var(--leading-body);
+    text-align: right;
+    white-space: nowrap;
+}
+.group-profile .gp-profile-warning svg {
+    flex: none;
+}
 .group-profile td .gp-leader {
+    display: inline-block;
+    width: fit-content;
     color: #765812;
     background: rgba(212, 177, 90, 0.16);
     padding: 2px 6px;
@@ -968,6 +1085,15 @@
 .group-profile th:nth-child(2) {
     width: 43%;
 }
+.group-profile th:nth-child(3) {
+    width: 23%;
+}
+.group-profile th.gp-actions-column {
+    width: 10%;
+}
+.group-profile .gp-members :is(.gp-actions-column, .gp-actions-cell) {
+    text-align: center;
+}
 .group-profile :is(td, th):last-child {
     text-align: right;
 }
@@ -983,16 +1109,33 @@
     font-size: var(--type-small);
     margin-top: 1px;
 }
+.group-profile .gp-no-action {
+    color: var(--muted);
+}
 .group-profile .gp-remove {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
     color: #a34450;
-    font-size: var(--type-small);
-    font-weight: var(--font-weight-semibold);
-    min-height: 36px;
-    text-underline-offset: 4px;
+    cursor: pointer;
 }
 .group-profile .gp-remove:hover:enabled {
+    background: rgba(163, 68, 80, 0.08);
     color: var(--red);
-    text-decoration: underline;
+}
+.group-profile .gp-remove:disabled {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+}
+.group-profile .gp-add-member > .gp-success {
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 .group-profile .gp-dialog {
     margin: auto;
@@ -1007,17 +1150,122 @@
     background: var(--surface);
     color: var(--ink);
 }
+.group-profile .gp-remove-dialog {
+    width: min(420px, calc(100% - 32px));
+}
+.group-profile .gp-unsaved-dialog {
+    width: min(420px, calc(100% - 32px));
+    padding: 24px;
+}
+.group-profile .gp-unsaved-dialog .gp-dialog-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.group-profile .gp-unsaved-dialog .gp-dialog-heading h2 {
+    min-width: 0;
+    margin: 0;
+}
+.group-profile .gp-unsaved-dialog .gp-dialog-close {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+.group-profile .gp-unsaved-dialog .gp-dialog-close:hover:enabled {
+    background: var(--canvas);
+    color: var(--ink);
+}
+.group-profile .gp-unsaved-description {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--type-body);
+    line-height: var(--leading-body);
+}
+.group-profile .gp-unsaved-actions {
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+}
+.group-profile .gp-unsaved-actions button {
+    min-width: 9.5rem;
+    min-height: 40px;
+}
+.group-profile .gp-remove-description {
+    margin: 0;
+    text-align: left;
+}
+.group-profile .gp-remove-description strong {
+    color: var(--ink);
+    font-weight: var(--font-weight-semibold);
+}
+.group-profile .gp-remove-dialog > .gp-error:not(:empty) {
+    margin: 0;
+}
+.group-profile .gp-remove-confirm-button {
+    min-width: 9.5rem;
+    border-color: #a34450;
+    background: #a34450;
+    color: #fff;
+}
+.group-profile .gp-remove-confirm-button:hover:enabled {
+    border-color: #913d47;
+    background: #913d47;
+    color: #fff;
+}
+.group-profile .gp-remove-confirm-button:disabled {
+    border-color: #a34450;
+    background: #a34450;
+    color: #fff;
+    opacity: 0.72;
+}
 .group-profile .gp-dialog::backdrop {
     background: rgb(45 42 53 / 40%);
 }
 .group-profile .gp-dialog h2 {
     margin-bottom: 20px;
 }
+.group-profile .gp-discard-dialog {
+    width: min(420px, calc(100% - 32px));
+}
+.group-profile .gp-discard-confirmation p {
+    margin: 0;
+    text-align: left;
+}
+.group-profile .gp-discard-confirmation .gp-actions {
+    gap: 10px;
+    margin-top: 16px;
+}
+.group-profile .gp-discard-confirmation .gp-actions button {
+    min-width: 9.5rem;
+}
+.group-profile .gp-discard-button {
+    border-color: #433c49;
+    background: #433c49;
+    color: #fff;
+}
+.group-profile .gp-discard-button:hover:enabled {
+    border-color: #39333e;
+    background: #39333e;
+    color: #fff;
+}
 .group-profile .gp-actions {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
     margin-top: 4px;
+}
+.group-profile .gp-password-submit {
+    min-width: 9.5rem;
 }
 .group-profile .gp-show {
     display: flex;
@@ -1037,9 +1285,8 @@
         gap: 22px;
     }
     .group-profile .gp-details section + section {
-        padding: 22px 0 0;
+        padding: 0;
         border: 0;
-        border-top: 1px solid var(--line);
     }
 }
 @container (max-width: 620px) {
@@ -1051,6 +1298,13 @@
     }
     .group-profile .gp-members .gp-bar > div {
         flex-basis: 125px;
+    }
+    .group-profile .gp-members .gp-bar > .gp-add-member {
+        flex: 0 1 auto;
+        margin-left: auto;
+    }
+    .group-profile .gp-profile-warning {
+        white-space: normal;
     }
     .group-profile table,
     .group-profile tbody {
@@ -1125,11 +1379,22 @@
     .group-profile .gp-dialog {
         padding: 18px;
     }
+    .group-profile .gp-unsaved-dialog {
+        padding: 24px;
+    }
     .group-profile .gp-actions {
         flex-wrap: wrap;
     }
     .group-profile .gp-actions button {
         flex: 1 1 auto;
         padding: 0 10px;
+    }
+    .group-profile .gp-unsaved-actions {
+        flex-wrap: nowrap;
+    }
+    .group-profile .gp-unsaved-actions button {
+        min-width: 0;
+        flex: 1 1 0;
+        padding: 0 8px;
     }
 }

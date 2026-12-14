@@ -1,13 +1,40 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import BookingConsultationInfo, {
+    consultationScheduleLabel,
+    formatConsultationDate,
+    formatConsultationTime,
+} from "../../components/BookingConsultationInfo.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import PageSkeleton from "../../components/PageSkeleton.tsx";
 import {
     type BookingStatus,
     formatDate,
-    formatTime,
     useStudentData,
 } from "../../context/StudentDataContext.tsx";
+
+type FeedbackKind = "error" | "info" | "success";
+
+function BookingFeedback({
+    children,
+    kind,
+    role,
+}: {
+    children: string;
+    kind: FeedbackKind;
+    role: "alert" | "status";
+}) {
+    return (
+        <div
+            className={`booking-feedback booking-feedback-${kind}`}
+            role={role}
+            aria-live={role === "alert" ? "assertive" : "polite"}
+        >
+            <Icon name="info" size={16} />
+            <span>{children}</span>
+        </div>
+    );
+}
 
 function StatusBadge({ status }: { status: BookingStatus }) {
     return (
@@ -17,19 +44,22 @@ function StatusBadge({ status }: { status: BookingStatus }) {
             }
         >
             <i />
-            {status}
+            {status === "Pending" ? "Pending review" : status}
         </span>
     );
 }
 
 function timestamp(value: string) {
-    return new Date(value).toLocaleString("en-PH", {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Unavailable";
+
+    return new Intl.DateTimeFormat("en-PH", {
         month: "short",
         day: "numeric",
         year: "numeric",
         hour: "numeric",
         minute: "2-digit",
-    });
+    }).format(date);
 }
 
 export default function BookingDetails() {
@@ -41,47 +71,149 @@ export default function BookingDetails() {
         getBookingSchedule,
         cancelBooking,
         isInitialLoading,
+        isLoading,
+        loadError,
+        refresh,
     } = useStudentData();
     const booking = getBooking(decodeURIComponent(bookingId));
     const slot = booking ? getSlot(booking.slotId) : undefined;
     const schedule = booking
         ? getBookingSchedule(booking.reference)
         : undefined;
-    const [message, setMessage] = useState("");
+    const [showCancellationToast, setShowCancellationToast] = useState(false);
     const [error, setError] = useState("");
     const [cancelAction, setCancelAction] = useState<
         "cancel" | "rebook" | null
     >(null);
     const [isCancelling, setIsCancelling] = useState(false);
+    const [copyStatus, setCopyStatus] = useState<
+        "idle" | "copying" | "copied" | "failed"
+    >("idle");
+    const cancelTriggerRef = useRef<HTMLButtonElement>(null);
+    const keepBookingRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useRef<HTMLElement>(null);
+    const bookingHeadingRef = useRef<HTMLHeadingElement>(null);
+    const isCancellingRef = useRef(false);
+
+    isCancellingRef.current = isCancelling;
+
+    useEffect(() => {
+        if (!showCancellationToast) return;
+        const timer = window.setTimeout(
+            () => setShowCancellationToast(false),
+            3500,
+        );
+        return () => window.clearTimeout(timer);
+    }, [showCancellationToast]);
+
+    useEffect(() => {
+        if (copyStatus === "idle" || copyStatus === "copying") return;
+        const timer = window.setTimeout(
+            () => setCopyStatus("idle"),
+            copyStatus === "copied" ? 2000 : 5000,
+        );
+        return () => window.clearTimeout(timer);
+    }, [copyStatus]);
+
+    useEffect(() => {
+        if (!cancelAction) return;
+
+        keepBookingRef.current?.focus();
+        const handleDialogKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                if (!isCancellingRef.current) setCancelAction(null);
+                return;
+            }
+
+            if (event.key !== "Tab") return;
+            const buttons =
+                dialogRef.current?.querySelectorAll<HTMLButtonElement>(
+                    "button:not(:disabled)",
+                );
+            if (!buttons?.length) {
+                event.preventDefault();
+                return;
+            }
+
+            const first = buttons[0];
+            const last = buttons[buttons.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        };
+
+        document.addEventListener("keydown", handleDialogKeyDown);
+        return () => {
+            document.removeEventListener("keydown", handleDialogKeyDown);
+            window.requestAnimationFrame(() => {
+                if (cancelTriggerRef.current?.isConnected) {
+                    cancelTriggerRef.current.focus();
+                } else {
+                    bookingHeadingRef.current?.focus();
+                }
+            });
+        };
+    }, [cancelAction]);
 
     if (isInitialLoading) return <PageSkeleton kind="booking-details" />;
 
     if (!booking) {
         return (
-            <main className="student-page">
-                <div className="page-header">
+            <main className="student-page booking-details-page">
+                <header className="page-header detail-title">
                     <div>
-                        <span className="eyebrow">Booking details</span>
-                        <h1>Booking not found</h1>
+                        <h1>
+                            {loadError
+                                ? "Booking details unavailable"
+                                : "Booking not found"}
+                        </h1>
                         <p>
-                            This reference may not exist in the current browser
-                            workspace.
+                            {loadError
+                                ? "We couldn’t load your booking information."
+                                : "This booking could not be found in your group’s bookings."}
                         </p>
                     </div>
-                </div>
-                <section className="panel empty-state page-empty">
-                    <div className="empty-state-icon">
-                        <Icon name="file" size={23} />
-                    </div>
-                    <h2>We couldn’t find that booking</h2>
-                    <p>Return to My Bookings to choose a valid reference.</p>
                     <button
-                        className="primary-button"
+                        className="secondary-button"
                         type="button"
                         onClick={() => navigate("/student/bookings")}
                     >
-                        Go to my bookings
+                        <span className="booking-back-arrow">
+                            <Icon name="arrow" size={16} />
+                        </span>
+                        Back to my bookings
                     </button>
+                </header>
+                <section className="panel booking-unavailable">
+                    {loadError && (
+                        <BookingFeedback kind="error" role="alert">
+                            {loadError}
+                        </BookingFeedback>
+                    )}
+                    <div className="booking-unavailable-actions">
+                        {loadError && (
+                            <button
+                                className="secondary-button"
+                                type="button"
+                                onClick={() => void refresh()}
+                                disabled={isLoading}
+                            >
+                                {isLoading ? "Refreshing…" : "Try again"}
+                            </button>
+                        )}
+                        <button
+                            className="primary-button"
+                            type="button"
+                            onClick={() => navigate("/student/bookings")}
+                        >
+                            Go to my bookings
+                        </button>
+                    </div>
                 </section>
             </main>
         );
@@ -91,39 +223,59 @@ export default function BookingDetails() {
         booking.status === "Pending" ||
         booking.status === "Approved" ||
         booking.status === "Rejected";
-    const timelineLabel =
-        booking.status === "Pending"
-            ? "Awaiting review"
-            : booking.status === "Approved"
-              ? "Booking approved"
-              : booking.status === "Completed"
-                ? "Consultation completed"
-                : booking.status === "Cancelled"
-                  ? "Booking cancelled"
-                  : booking.status === "No Show"
-                    ? "Marked no-show; please rebook"
-                    : "Booking rejected";
+    const queuePosition =
+        booking.status === "Approved" &&
+        Number.isSafeInteger(booking.queueOrder) &&
+        booking.queueOrder !== undefined &&
+        booking.queueOrder >= 0
+            ? booking.queueOrder + 1
+            : undefined;
+    const scheduleDate = booking.carryForward
+        ? undefined
+        : (schedule?.date ?? slot?.date);
+    const scheduleStart = booking.carryForward
+        ? undefined
+        : (schedule?.startTime ?? slot?.startTime);
+    const scheduleEnd = booking.carryForward
+        ? undefined
+        : (schedule?.endTime ?? slot?.endTime);
+    const datePresentation = formatConsultationDate(scheduleDate);
+    const timeRange = formatConsultationTime(
+        scheduleStart,
+        scheduleEnd,
+        booking.carryForward ? "Awaiting available slot" : "Unavailable",
+    );
+    const displayedScheduleLabel = booking.carryForward
+        ? "Schedule"
+        : consultationScheduleLabel(
+              booking.status,
+              booking.movedForward ?? false,
+          );
 
-    const handleCancel = async () => {
+    const openCancellation = (
+        action: "cancel" | "rebook",
+        trigger: HTMLButtonElement,
+    ) => {
+        cancelTriggerRef.current = trigger;
         setError("");
-        setMessage("");
-        setCancelAction("cancel");
+        setShowCancellationToast(false);
+        setCancelAction(action);
     };
 
     const confirmCancellation = async () => {
-        if (!cancelAction) return;
+        if (!cancelAction || isCancelling) return;
         const action = cancelAction;
+        dialogRef.current?.focus();
         setIsCancelling(true);
         setError("");
         try {
             await cancelBooking(booking.reference);
+            cancelTriggerRef.current = null;
             setCancelAction(null);
             if (action === "rebook") {
                 navigate("/student/slots");
             } else {
-                setMessage(
-                    "Booking cancelled. Its slot is now available to other groups.",
-                );
+                setShowCancellationToast(true);
             }
         } catch (reason) {
             setError(
@@ -136,286 +288,266 @@ export default function BookingDetails() {
         }
     };
 
-    const handleRebook = async () => {
+    const handleRebook = (trigger: HTMLButtonElement) => {
         setError("");
         if (
             booking.movedForward &&
             !booking.carryForward &&
             booking.status === "Approved"
         ) {
-            setError("");
-            setCancelAction("rebook");
+            openCancellation("rebook", trigger);
             return;
         }
         navigate("/student/slots");
     };
 
+    const copyReference = async () => {
+        if (copyStatus === "copying") return;
+        setCopyStatus("copying");
+        try {
+            await navigator.clipboard.writeText(booking.reference);
+            setCopyStatus("copied");
+        } catch {
+            setCopyStatus("failed");
+        }
+    };
+
+    const recoveryAction =
+        booking.status === "Cancelled" ||
+        booking.status === "No Show" ||
+        (booking.movedForward && booking.status === "Approved");
+    const recoveryActionLabel =
+        booking.status === "Cancelled" || booking.status === "No Show"
+            ? "Book a consultation"
+            : "Choose another slot";
     return (
-        <main className="student-page">
-            <div className="page-header detail-title">
+        <main className="student-page booking-details-page">
+            <header className="page-header detail-title">
                 <div>
-                    <span className="eyebrow">
-                        Booking reference · {booking.reference}
-                    </span>
                     <h1>Booking details</h1>
-                    <p>
-                        Review the consultation schedule and current booking
-                        status.
-                    </p>
+                    <p>View your consultation information.</p>
                 </div>
                 <button
                     className="secondary-button"
                     type="button"
                     onClick={() => navigate("/student/bookings")}
                 >
-                    <Icon name="arrow" size={16} />
+                    <span className="booking-back-arrow">
+                        <Icon name="arrow" size={16} />
+                    </span>
                     Back to my bookings
                 </button>
-            </div>
+            </header>
 
-            <div className="details-layout">
-                <div>
-                    <section className="panel booking-detail-card">
-                        <div className="detail-card-heading">
-                            <div className="large-icon">
-                                <Icon name="calendar" size={22} />
-                            </div>
-                            <div>
-                                <h2>{booking.purpose}</h2>
-                                <p>
-                                    {slot?.topic ?? "Consultation slot"} ·{" "}
-                                    {booking.reference}
-                                </p>
-                            </div>
-                            <div className="detail-status">
-                                <StatusBadge status={booking.status} />
-                            </div>
-                        </div>
-                        <div className="detail-grid compact">
-                            <div>
-                                <span>Date</span>
-                                <strong>
-                                    {booking.carryForward
-                                        ? "Awaiting available slot"
-                                        : slot
-                                          ? formatDate(
-                                                schedule?.date ?? slot.date,
-                                            )
-                                          : "Not available"}
-                                </strong>
-                            </div>
-                            <div>
-                                <span>Time</span>
-                                <strong>
-                                    {booking.carryForward
-                                        ? "You are prioritized when a slot opens"
-                                        : slot
-                                          ? formatTime(
-                                                schedule?.startTime ??
-                                                    slot.startTime,
-                                            ) +
-                                            " – " +
-                                            formatTime(
-                                                schedule?.endTime ??
-                                                    slot.endTime,
-                                            )
-                                          : "Not available"}
-                                </strong>
-                            </div>
-                            <div>
-                                <span>Facilitator</span>
-                                <strong>
-                                    {slot?.instructor ?? "Not assigned"}
-                                </strong>
-                            </div>
-                            <div>
-                                <span>Location</span>
-                                <strong>
-                                    {slot?.location ?? "Check with WIL"}
-                                </strong>
-                            </div>
-                            <div>
-                                <span>Submitted</span>
-                                <strong>{timestamp(booking.createdAt)}</strong>
-                            </div>
-                            <div>
-                                <span>Last updated</span>
-                                <strong>{timestamp(booking.updatedAt)}</strong>
-                            </div>
-                        </div>
-                        {(booking.status === "No Show" ||
-                            booking.movedForward) && (
-                            <div className="notice-banner booking-rebook-notice">
-                                <Icon name="info" size={17} />
-                                <span>
-                                    {booking.status === "No Show"
-                                        ? "Your group was marked as a no-show. Please book another available consultation slot."
-                                        : booking.carryForward
-                                          ? "Your group has priority for the next available slot. If you prefer another schedule, rebook here."
-                                          : "The instructor ended early and your booking was moved. If this schedule does not work, choose another slot."}
-                                </span>
+            {showCancellationToast && (
+                <div
+                    className="booking-cancellation-toast"
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                >
+                    <span className="booking-cancellation-toast-icon">
+                        <Icon name="check" size={16} />
+                    </span>
+                    <span>Booking cancelled successfully.</span>
+                    <button
+                        type="button"
+                        className="booking-cancellation-toast-dismiss"
+                        aria-label="Dismiss cancellation notification"
+                        onClick={() => setShowCancellationToast(false)}
+                    >
+                        <Icon name="close" size={16} />
+                    </button>
+                </div>
+            )}
+
+            <div className="booking-details-content">
+                <section
+                    className="panel booking-overview-card"
+                    aria-labelledby="booking-overview-title"
+                >
+                    <div className="booking-overview-heading">
+                        <h2
+                            id="booking-overview-title"
+                            ref={bookingHeadingRef}
+                            tabIndex={-1}
+                        >
+                            Booking status
+                        </h2>
+                        <StatusBadge status={booking.status} />
+                    </div>
+
+                    <BookingConsultationInfo
+                        reference={booking.reference}
+                        date={scheduleDate}
+                        scheduleLabel={displayedScheduleLabel}
+                        startTime={scheduleStart}
+                        endTime={scheduleEnd}
+                        scheduleFallback={
+                            booking.carryForward
+                                ? "Awaiting available slot"
+                                : "Time unavailable"
+                        }
+                        instructor={
+                            booking.carryForward
+                                ? "Not assigned"
+                                : (slot?.instructor ?? "Not assigned")
+                        }
+                        bookingType={booking.purpose}
+                        queuePosition={queuePosition}
+                    />
+
+                    <div className="booking-meta-grid">
+                        <div className="booking-meta-field booking-reference-field">
+                            <span className="booking-detail-label">
+                                Booking reference
+                            </span>
+                            <div className="booking-reference-value">
+                                <strong>{booking.reference}</strong>
                                 <button
-                                    className="text-button"
+                                    className="booking-copy-button"
                                     type="button"
-                                    onClick={() => void handleRebook()}
+                                    onClick={() => void copyReference()}
+                                    disabled={copyStatus === "copying"}
+                                    aria-label="Copy full booking reference"
+                                    aria-busy={copyStatus === "copying"}
+                                    title="Copy booking reference"
                                 >
-                                    Rebook
+                                    {copyStatus === "copied" ? (
+                                        <Icon name="check" size={17} />
+                                    ) : (
+                                        <svg
+                                            width="17"
+                                            height="17"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.8"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <rect
+                                                x="8"
+                                                y="8"
+                                                width="12"
+                                                height="12"
+                                                rx="2"
+                                            />
+                                            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+                                        </svg>
+                                    )}
                                 </button>
                             </div>
-                        )}
-                        {booking.notes && (
-                            <div className="notes-field readonly-notes">
-                                <label>Notes from your group</label>
-                                <p>{booking.notes}</p>
-                            </div>
-                        )}
-                    </section>
-
-                    <section className="panel updates-card">
-                        <span className="eyebrow">Status history</span>
-                        <h2>Booking updates</h2>
-                        <div className="timeline">
-                            <div>
-                                <i>
-                                    <Icon name="check" size={14} />
-                                </i>
-                                <section>
-                                    <strong>Booking submitted</strong>
-                                    <p>
-                                        Your group submitted this consultation
-                                        request.
-                                    </p>
-                                    <span>{timestamp(booking.createdAt)}</span>
-                                </section>
-                            </div>
-                            <div className="current">
-                                <i>
-                                    <Icon
-                                        name={
-                                            booking.status === "Cancelled" ||
-                                            booking.status === "Rejected" ||
-                                            booking.status === "No Show"
-                                                ? "info"
-                                                : "clock"
-                                        }
-                                        size={14}
-                                    />
-                                </i>
-                                <section>
-                                    <strong>{timelineLabel}</strong>
-                                    <p>
-                                        {booking.status === "Pending"
-                                            ? "No approval decision has been recorded yet."
-                                            : booking.status === "Approved"
-                                              ? "Your booking has been marked approved in this workspace."
-                                              : booking.status === "Completed"
-                                                ? "This consultation has been marked completed."
-                                                : booking.status === "Cancelled"
-                                                  ? "Your group cancelled this booking."
-                                                  : booking.status === "No Show"
-                                                    ? "The instructor recorded a no-show. Please book another available consultation slot."
-                                                    : "This booking has been marked rejected."}
-                                    </p>
-                                    <span>{timestamp(booking.updatedAt)}</span>
-                                </section>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-
-                <aside>
-                    <section className="panel queue-card">
-                        <span className="live-label">
-                            <i /> Booking status
-                        </span>
-                        <h2>{booking.status}</h2>
-                        <p>
-                            {booking.status === "Pending"
-                                ? "The request is waiting for review. Queue information is not available until a facilitator session is running."
-                                : booking.status === "Approved"
-                                  ? "Keep this reference handy. Live queue details will appear when a facilitator starts the session."
-                                  : booking.status === "No Show"
-                                    ? "Your group must select another available consultation slot."
-                                    : booking.carryForward
-                                      ? "Your group is first in line for the next available slot."
-                                      : "This booking is no longer waiting for a consultation."}
-                        </p>
-                        <div className="queue-number">
-                            <span>Booking reference</span>
-                            <strong className="reference-number">
-                                {booking.reference}
-                            </strong>
-                        </div>
-                        {canCancel && (
-                            <button
-                                className="danger-button full"
-                                type="button"
-                                onClick={handleCancel}
+                            <span
+                                className="booking-copy-feedback"
+                                role="status"
+                                aria-live="polite"
                             >
-                                <Icon name="close" size={16} />
-                                Cancel booking
-                            </button>
+                                {copyStatus === "copied"
+                                    ? "Reference copied."
+                                    : copyStatus === "failed"
+                                      ? "Copy unavailable. Select the reference to copy it."
+                                      : ""}
+                            </span>
+                        </div>
+                        {(canCancel || recoveryAction) && (
+                            <div className="booking-detail-actions">
+                                {canCancel && (
+                                    <button
+                                        className="danger-button booking-cancel-inline"
+                                        type="button"
+                                        onClick={(event) =>
+                                            openCancellation(
+                                                "cancel",
+                                                event.currentTarget,
+                                            )
+                                        }
+                                    >
+                                        <Icon name="close" size={16} />
+                                        Cancel booking
+                                    </button>
+                                )}
+                                {recoveryAction && (
+                                    <button
+                                        className="primary-button book-consultation booking-recovery-inline"
+                                        type="button"
+                                        onClick={(event) =>
+                                            handleRebook(event.currentTarget)
+                                        }
+                                    >
+                                        {recoveryActionLabel}
+                                    </button>
+                                )}
+                            </div>
                         )}
-                        {message && (
-                            <p className="form-success" role="status">
-                                {message}
-                            </p>
-                        )}
-                        {error && (
-                            <p className="form-error" role="alert">
-                                {error}
-                            </p>
-                        )}
-                        <button
-                            className="secondary-button full support-action"
-                            type="button"
-                            onClick={() => navigate("/student/support")}
-                        >
-                            <Icon name="info" size={16} />
-                            View support details
-                        </button>
-                    </section>
+                    </div>
 
-                    <section className="panel instructions">
-                        <h2>What happens next?</h2>
-                        <ul>
-                            <li>
-                                Keep the booking reference for any follow-up.
-                            </li>
-                            <li>Check My Bookings for status changes.</li>
-                            <li>
-                                Use Support details if your schedule looks
-                                incorrect.
-                            </li>
-                        </ul>
-                    </section>
-                </aside>
+                    {booking.notes && (
+                        <div className="booking-notes">
+                            <h3>Notes from your group</h3>
+                            <p>{booking.notes}</p>
+                        </div>
+                    )}
+                </section>
+
+                <section
+                    className="panel booking-history-card"
+                    aria-labelledby="booking-history-title"
+                >
+                    <h2 id="booking-history-title">Booking history</h2>
+                    <ol className="booking-history-list">
+                        <li>
+                            <span
+                                className="booking-history-marker"
+                                aria-hidden="true"
+                            >
+                                <Icon name="file" size={15} />
+                            </span>
+                            <strong>Booking submitted</strong>
+                            <time dateTime={booking.createdAt}>
+                                {timestamp(booking.createdAt)}
+                            </time>
+                        </li>
+                    </ol>
+                </section>
             </div>
+
             {cancelAction && (
                 <div
-                    className="modal-backdrop"
+                    className="modal-backdrop booking-cancel-backdrop"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="cancel-booking-title"
-                    onClick={() => {
-                        if (!isCancelling) setCancelAction(null);
+                    aria-describedby="cancel-booking-description booking-cancel-summary"
+                    onClick={(event) => {
+                        if (
+                            event.target === event.currentTarget &&
+                            !isCancelling
+                        ) {
+                            setCancelAction(null);
+                        }
                     }}
                 >
                     <section
-                        className="password-reset-modal cancellation-modal"
+                        ref={dialogRef}
+                        tabIndex={-1}
+                        className="password-reset-modal cancellation-modal booking-cancel-modal"
                         onClick={(event) => event.stopPropagation()}
+                        aria-busy={isCancelling}
                     >
                         <div className="modal-header">
                             <div className="modal-title-wrap">
-                                <div className="reset-modal-icon">
-                                    <Icon name="info" size={18} />
-                                </div>
-                                <div>
-                                    <h2 id="cancel-booking-title">
-                                        Cancel booking?
-                                    </h2>
-                                    <p>{booking.reference}</p>
-                                </div>
+                                <h2 id="cancel-booking-title">
+                                    Cancel booking?
+                                </h2>
+                                <p
+                                    className="modal-description"
+                                    id="cancel-booking-description"
+                                >
+                                    Are you sure you want to cancel this
+                                    consultation?
+                                </p>
                             </div>
                             <button
                                 type="button"
@@ -428,20 +560,46 @@ export default function BookingDetails() {
                             </button>
                         </div>
                         <div className="modal-body">
-                            <p className="modal-description">
-                                {cancelAction === "rebook"
-                                    ? "This will cancel the moved booking so you can choose another available slot. Continue?"
-                                    : "Are you sure you want to cancel this booking? Its slot will become available to other groups."}
-                            </p>
+                            <div
+                                className="booking-cancel-summary"
+                                id="booking-cancel-summary"
+                                role="group"
+                                aria-label="Consultation details"
+                            >
+                                <h3>{booking.purpose}</h3>
+                                <dl>
+                                    <div>
+                                        <dt>Date</dt>
+                                        <dd>
+                                            {datePresentation && scheduleDate
+                                                ? formatDate(scheduleDate)
+                                                : booking.carryForward
+                                                  ? "Awaiting available slot"
+                                                  : "Unavailable"}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt>Time</dt>
+                                        <dd>
+                                            {scheduleStart && scheduleEnd
+                                                ? timeRange
+                                                : booking.carryForward
+                                                  ? "Awaiting available slot"
+                                                  : "Unavailable"}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
                             {error && (
-                                <p className="form-error" role="alert">
+                                <BookingFeedback kind="error" role="alert">
                                     {error}
-                                </p>
+                                </BookingFeedback>
                             )}
                             <div className="modal-footer">
                                 <button
+                                    ref={keepBookingRef}
                                     type="button"
-                                    className="modal-cancel-btn"
+                                    className="secondary-button booking-cancel-keep-button"
                                     onClick={() => setCancelAction(null)}
                                     disabled={isCancelling}
                                 >
@@ -449,12 +607,12 @@ export default function BookingDetails() {
                                 </button>
                                 <button
                                     type="button"
-                                    className="danger-button"
+                                    className="danger-button booking-cancel-confirm-button"
                                     onClick={() => void confirmCancellation()}
                                     disabled={isCancelling}
                                 >
                                     {isCancelling
-                                        ? "Cancelling..."
+                                        ? "Cancelling…"
                                         : "Cancel booking"}
                                 </button>
                             </div>

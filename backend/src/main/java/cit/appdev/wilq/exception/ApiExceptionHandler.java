@@ -10,6 +10,19 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(GroupProfileIncompleteException.class)
+    public ResponseEntity<Map<String, Object>> groupProfileIncomplete(GroupProfileIncompleteException e) {
+        return ResponseEntity.status(409).body(Map.of(
+                "code", e.code(),
+                "message", "Complete your group and leader details first."));
+    }
+
+    @ExceptionHandler(LeaderConflictException.class)
+    public ResponseEntity<Map<String, Object>> leaderConflict(LeaderConflictException e) {
+        return ResponseEntity.status(409).body(Map.of(
+                "code", e.code(), "message", e.getMessage(), "fieldErrors", e.fieldErrors()));
+    }
+
     @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
     public ResponseEntity<Map<String, String>> authentication() {
         return ResponseEntity.status(401).body(Map.of("message", "Invalid credentials"));

@@ -22,7 +22,8 @@ export type IconName =
     | "users"
     | "shield"
     | "search"
-    | "danger";
+    | "danger"
+    | "trash";
 
 const paths: Record<IconName, ReactNode> = {
     grid: (
@@ -132,6 +133,12 @@ const paths: Record<IconName, ReactNode> = {
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
             <line x1="12" y1="9" x2="12" y2="13" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
+        </>
+    ),
+    trash: (
+        <>
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+            <path d="M10 11v5M14 11v5" />
         </>
     ),
 };

@@ -44,6 +44,7 @@ public class AuthService {
 
     @Transactional
     public AccountResponse register(RegisterRequest request) {
+        validateRegistrationAcademicCombination(request);
 
         String username = request.getUsername().trim();
 
@@ -79,13 +80,43 @@ public class AuthService {
         studentGroup.setAccount(savedAccount);
         studentGroup.setGroupName(request.getGroupName().trim());
         studentGroup.setProjectType(request.getProjectType().trim());
-        studentGroup.setProgram(request.getProgram());
-        studentGroup.setSection(request.getSection());
+        String program = request.getProgram() == null ? null : request.getProgram().trim();
+        String section = request.getSection() == null ? null : request.getSection().trim();
+        studentGroup.setProgram(program);
+        studentGroup.setSection("Not applicable".equals(program) ? null : (section == null || section.isBlank() ? null : section));
         studentGroup.setEmail(request.getEmail());
 
         studentGroupRepository.save(studentGroup);
 
         return AccountMapper.toResponse(savedAccount);
+    }
+
+    private void validateRegistrationAcademicCombination(RegisterRequest request) {
+        String program = request.getProgram() == null ? null : request.getProgram().trim();
+        String section = request.getSection() == null ? null : request.getSection().trim();
+        if (program == null || program.isBlank()) {
+            if (section != null && !section.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Section requires a Program");
+            }
+            return;
+        }
+        if ("Not applicable".equals(program)) {
+            if (section != null && !section.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Section must be null when Program is Not applicable");
+            }
+            return;
+        }
+        if (!"BSCS".equals(program) && !"BSIT".equals(program)) {
+            return;
+        }
+        if (section == null || section.isBlank()) return;
+        if ("BSCS".equals(program) && !"F1".equals(section) && !"F2".equals(section) && !"F3".equals(section)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid section for BSCS");
+        }
+        if ("BSIT".equals(program) && java.util.stream.IntStream.rangeClosed(1, 10)
+                .noneMatch(i -> ("G" + i).equals(section))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid section for BSIT");
+        }
     }
 
     @Transactional

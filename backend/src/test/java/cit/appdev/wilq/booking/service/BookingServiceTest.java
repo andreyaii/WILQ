@@ -3,6 +3,7 @@ package cit.appdev.wilq.booking.service;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,6 +12,7 @@ import cit.appdev.wilq.entity.account.Account;
 import cit.appdev.wilq.entity.booking.Booking;
 import cit.appdev.wilq.entity.booking.BookingReview;
 import cit.appdev.wilq.entity.booking.BookingStatus;
+import cit.appdev.wilq.entity.consultation.ConsultationSession;
 import cit.appdev.wilq.entity.slot.Slot;
 import cit.appdev.wilq.entity.studentgroup.StudentGroup;
 import cit.appdev.wilq.repository.account.AccountRepository;
@@ -22,6 +24,8 @@ import cit.appdev.wilq.repository.slot.SlotRepository;
 import cit.appdev.wilq.repository.groupmember.GroupMemberRepository;
 import cit.appdev.wilq.service.notification.StudentNotificationService;
 import cit.appdev.wilq.service.booking.BookingService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -82,6 +86,98 @@ class BookingServiceTest {
         assertFalse(BookingService.reservesSlot("Completed", "VALID", false));
         assertFalse(BookingService.reservesSlot("Approved", "VALID", true));
         assertFalse(BookingService.reservesSlot("No Show", "VALID", false));
+    }
+
+    @Test
+    void verificationKeepsPendingReviewDistinctFromOperationalApproval() {
+        Booking booking = verificationBooking("Approved", false);
+        when(bookings.findByReference(booking.getReference())).thenReturn(Optional.of(booking));
+        when(reviews.findByBooking_IdOrderByReviewedAtDesc(booking.getId())).thenReturn(List.of());
+
+        var pending = service.verifyForNas(booking.getReference());
+
+        assertEquals(booking.getReference(), pending.reference());
+        assertEquals("WILQ Group", pending.groupName());
+        assertEquals("WILQ-G7", pending.groupCode());
+        assertEquals(booking.getExpectedStartTime(), pending.consultationStart());
+        assertEquals(
+                booking.getExpectedStartTime().plusMinutes(30),
+                pending.consultationEnd());
+        assertEquals("Consultation", pending.bookingType());
+        assertEquals("instructor", pending.instructor());
+        assertEquals("Approved", pending.operationalStatus());
+        assertEquals("Pending review", pending.bookingStatus());
+        assertEquals("Pending review", pending.reviewStatus());
+
+        BookingReview review = new BookingReview();
+        review.setReviewResult("VALID");
+        when(reviews.findByBooking_IdOrderByReviewedAtDesc(booking.getId())).thenReturn(List.of(review));
+
+        var approved = service.verifyForNas(booking.getReference());
+
+        assertEquals("Approved", approved.bookingStatus());
+        assertEquals("Valid", approved.reviewStatus());
+    }
+
+    @Test
+    void verificationReturnsCurrentTerminalBookingStates() {
+        for (String status : List.of("Cancelled", "Completed", "No Show")) {
+            Booking booking = verificationBooking(status, false);
+            when(bookings.findByReference(booking.getReference())).thenReturn(Optional.of(booking));
+            when(reviews.findByBooking_IdOrderByReviewedAtDesc(booking.getId())).thenReturn(List.of());
+
+            var response = service.verifyForNas(booking.getReference());
+
+            assertEquals(status, response.bookingStatus());
+            assertEquals(status, response.operationalStatus());
+        }
+    }
+
+    @Test
+    void completedVerificationUsesPersistedConsultationTimes() {
+        Booking booking = verificationBooking("Completed", false);
+        ConsultationSession session = new ConsultationSession();
+        session.setActualStart(LocalDateTime.of(2026, 12, 2, 9, 5));
+        session.setActualEnd(LocalDateTime.of(2026, 12, 2, 9, 42));
+        booking.setConsultation(session);
+        when(bookings.findByReference(booking.getReference())).thenReturn(Optional.of(booking));
+        when(reviews.findByBooking_IdOrderByReviewedAtDesc(booking.getId())).thenReturn(List.of());
+
+        var response = service.verifyForNas(booking.getReference());
+
+        assertEquals(session.getActualStart(), response.consultationStart());
+        assertEquals(session.getActualEnd(), response.consultationEnd());
+    }
+
+    @Test
+    void verificationDoesNotResolveDeletedOrAnotherInstructorsBooking() {
+        Booking deletedBooking = verificationBooking("Cancelled", true);
+        when(bookings.findByReference(deletedBooking.getReference())).thenReturn(Optional.of(deletedBooking));
+
+        ResponseStatusException deletedError = assertThrows(
+                ResponseStatusException.class,
+                () -> service.verifyForNas(deletedBooking.getReference()));
+        assertEquals(HttpStatus.NOT_FOUND, deletedError.getStatusCode());
+
+        when(bookings.findByReference("WILQ-Gone")).thenReturn(Optional.empty());
+        ResponseStatusException missingError = assertThrows(
+                ResponseStatusException.class,
+                () -> service.verifyForNas("WILQ-Gone"));
+        assertEquals(HttpStatus.NOT_FOUND, missingError.getStatusCode());
+        assertEquals("Booking record not found.", missingError.getReason());
+
+        Booking booking = verificationBooking("Cancelled", false);
+        when(bookings.findByReference(booking.getReference())).thenReturn(Optional.of(booking));
+
+        var owned = service.verifyForInstructor(
+                booking.getSlot().getInstructor().getId(),
+                booking.getReference());
+        assertEquals(booking.getReference(), owned.reference());
+
+        ResponseStatusException ownershipError = assertThrows(
+                ResponseStatusException.class,
+                () -> service.verifyForInstructor(UUID.randomUUID(), booking.getReference()));
+        assertEquals(HttpStatus.NOT_FOUND, ownershipError.getStatusCode());
     }
 
     @Test
@@ -161,5 +257,37 @@ class BookingServiceTest {
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString());
+    }
+
+    private Booking verificationBooking(String statusName, boolean deleted) {
+        UUID instructorId = UUID.randomUUID();
+        Account instructor = Account.builder()
+                .id(instructorId)
+                .username("instructor")
+                .password("hash")
+                .build();
+
+        StudentGroup group = new StudentGroup();
+        group.setId(7L);
+        group.setGroupName("WILQ Group");
+
+        Slot slot = new Slot();
+        slot.setInstructor(instructor);
+        slot.setStartTime(LocalDateTime.of(2026, 12, 2, 9, 0));
+        slot.setEndTime(LocalDateTime.of(2026, 12, 2, 9, 30));
+
+        BookingStatus status = new BookingStatus();
+        status.setStatusName(statusName);
+
+        Booking booking = new Booking();
+        booking.setId(52L);
+        booking.setReference("WILQ-" + statusName.replace(" ", ""));
+        booking.setStudentGroup(group);
+        booking.setSlot(slot);
+        booking.setStatus(status);
+        booking.setPurpose("Consultation");
+        booking.setExpectedStartTime(slot.getStartTime());
+        booking.setDeleted(deleted);
+        return booking;
     }
 }
