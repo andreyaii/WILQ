@@ -24,8 +24,8 @@ public class RoleInitializer {
 
         return args -> {
             Integer unsupportedAccounts = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM app.tbl_account a JOIN app.tbl_role r ON a.role_id = r.id "
-                            + "WHERE r.role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')",
+                    "SELECT COUNT(*) FROM tbl_account a JOIN tbl_role r ON a.role_id = r.id "
+                           + "WHERE r.role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')",
                     Integer.class);
 
             if (unsupportedAccounts != null && unsupportedAccounts > 0) {
@@ -34,7 +34,7 @@ public class RoleInitializer {
             }
 
             jdbcTemplate.update(
-                    "DELETE FROM app.tbl_role WHERE role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')");
+                    "DELETE FROM tbl_role WHERE role_name NOT IN ('NAS', 'INSTRUCTOR', 'STUDENT_GROUP')");
 
             for (RoleName roleName : RoleName.values()) {
                 if (roleRepository.findByRoleName(roleName).isEmpty()) {

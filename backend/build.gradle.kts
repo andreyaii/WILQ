@@ -11,7 +11,7 @@ version = "0.0.1-SNAPSHOT"
 
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(27)
+		languageVersion = JavaLanguageVersion.of(26)
 	}
 }
 
@@ -31,8 +31,8 @@ dependencies {
 
     compileOnly("org.projectlombok:lombok:1.18.48")
 
-	runtimeOnly("org.postgresql:postgresql")
-
+	runtimeOnly("com.mysql:mysql-connector-j")
+	
 	annotationProcessor("org.projectlombok:lombok:1.18.48")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
