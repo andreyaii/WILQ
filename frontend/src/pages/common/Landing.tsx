@@ -121,8 +121,7 @@ export default function Landing({
                     state: {
                         authNotice: {
                             type: "success",
-                            message:
-                                "Account created successfully!",
+                            message: "Account created successfully!",
                         },
                     },
                 });

@@ -23,8 +23,7 @@ function assertNoVisualCollisions(events) {
             if (!overlaps) continue;
 
             assert.ok(
-                left.lane + 1 <= right.lane ||
-                    right.lane + 1 <= left.lane,
+                left.lane + 1 <= right.lane || right.lane + 1 <= left.lane,
                 `${left.booking.reference} and ${right.booking.reference} overlap in time and lane`,
             );
         }
@@ -67,10 +66,7 @@ test("only appointments with overlapping intervals share the column", () => {
     const first = booking("A", "09:00", "10:00");
     const overlapping = booking("B", "09:30", "10:30");
     const adjacent = booking("C", "10:30", "11:00");
-    const events = layoutCalendarEvents(
-        [first, overlapping, adjacent],
-        date,
-    );
+    const events = layoutCalendarEvents([first, overlapping, adjacent], date);
 
     assert.deepEqual(
         events.map(({ booking: item, lane, laneCount }) => [
@@ -155,9 +151,11 @@ test("appointments on different dates are laid out independently", () => {
 });
 
 test("long group names are retained in the event data", () => {
-    const name =
-        "Information Technology students from section three";
+    const name = "Information Technology students from section three";
     const event = booking("A", "09:00", "10:00", { groupName: name });
 
-    assert.equal(layoutCalendarEvents([event], date)[0].booking.groupName, name);
+    assert.equal(
+        layoutCalendarEvents([event], date)[0].booking.groupName,
+        name,
+    );
 });

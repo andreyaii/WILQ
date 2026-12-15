@@ -38,12 +38,7 @@ import { deleteBatch } from "./bookingDeletion";
 import { bookingStatus } from "./bookingStatus";
 
 export type BookingStatus =
-    | "Pending"
-    | "Approved"
-    | "Completed"
-    | "Cancelled"
-    | "Rejected"
-    | "No Show";
+    "Pending" | "Approved" | "Completed" | "Cancelled" | "Rejected" | "No Show";
 
 export type ConsultationSlot = {
     id: string;
@@ -787,7 +782,7 @@ export function StudentDataProvider({ children }: { children: ReactNode }) {
             if (!booking) throw new Error("The booking could not be found.");
             if (status !== "Approved" && status !== "Rejected") {
                 throw new Error("Only valid or invalid reviews are supported.");
-            }   
+            }
             applyBooking(
                 await reviewBooking(
                     Number(booking.id),

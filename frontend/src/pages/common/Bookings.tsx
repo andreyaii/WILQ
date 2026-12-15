@@ -15,12 +15,7 @@ import {
 } from "../../context/StudentDataContext.tsx";
 
 type FilterStatus =
-    | "All"
-    | "Pending"
-    | "Approved"
-    | "Completed"
-    | "Cancelled"
-    | "No Show";
+    "All" | "Pending" | "Approved" | "Completed" | "Cancelled" | "No Show";
 const PAGE_SIZE = 6;
 
 export default function Bookings() {

@@ -65,8 +65,7 @@ export function layoutCalendarEvents<T extends TimedBooking>(
     };
 
     for (const event of dayBookings) {
-        if (overlapGroup.length && event.startMinutes >= groupEnd)
-            flushGroup();
+        if (overlapGroup.length && event.startMinutes >= groupEnd) flushGroup();
         overlapGroup.push(event);
         groupEnd = Math.max(groupEnd, event.endMinutes);
     }

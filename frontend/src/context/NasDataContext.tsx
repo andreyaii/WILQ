@@ -8,12 +8,7 @@ import {
 } from "./StudentDataContext.tsx";
 
 export type NasBookingStatus =
-    | "Pending"
-    | "Valid"
-    | "Invalid"
-    | "Cancelled"
-    | "Completed"
-    | "No Show";
+    "Pending" | "Valid" | "Invalid" | "Cancelled" | "Completed" | "No Show";
 type QueueStatus = "Waiting" | "Next" | "In progress";
 
 export type NasBooking = {

@@ -76,12 +76,9 @@ export default function SubmittedBookings() {
     );
     const start = (currentPage - 1) * PAGE_SIZE;
     const displayed = filtered.slice(start, start + PAGE_SIZE);
-    const showSelection =
-        filter === "Cancelled" || filter === "Invalid";
+    const showSelection = filter === "Cancelled" || filter === "Invalid";
     const eligible = showSelection
-        ? filtered
-              .filter((row) => row.canDelete)
-              .map((row) => row.reference)
+        ? filtered.filter((row) => row.canDelete).map((row) => row.reference)
         : [];
     const targets = eligible.filter((reference) => selected.has(reference));
     const countFor = (status: FilterStatus) =>

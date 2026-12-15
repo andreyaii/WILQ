@@ -7,9 +7,9 @@ import { manilaDateKey } from "../../components/slotAvailability";
 import { useAuth } from "../../context/AuthContext";
 import { type NasBooking, useNasData } from "../../context/NasDataContext";
 import { useStudentData } from "../../context/StudentDataContext";
-import { formatNasDate, formatNasTime, NasStatusBadge } from "./NasComponents";
 import CalendarStatusLegend from "./CalendarStatusLegend";
 import { layoutCalendarEvents } from "./calendarLayout";
+import { formatNasDate, formatNasTime, NasStatusBadge } from "./NasComponents";
 
 function timeRange(booking: NasBooking) {
     return [booking.startTime, booking.endTime]
@@ -180,18 +180,14 @@ function WeekCalendar({
                                                         (hours.length * 60)) *
                                                         100 +
                                                     "%",
-                                                height:
-                                                    durationPercent + "%",
-                                                minHeight:
-                                                    `min(26px, ${durationPercent}%)`,
-                                                left:
-                                                    `calc(${(lane / laneCount) * 100}% + 4px)`,
-                                                width:
-                                                    `calc(${100 / laneCount}% - 8px)`,
+                                                height: durationPercent + "%",
+                                                minHeight: `min(26px, ${durationPercent}%)`,
+                                                left: `calc(${(lane / laneCount) * 100}% + 4px)`,
+                                                width: `calc(${100 / laneCount}% - 8px)`,
                                             }}
                                         >
                                             <strong>{booking.groupName}</strong>
-                                        <span>{label}</span>
+                                            <span>{label}</span>
                                         </button>
                                     );
                                 })}
