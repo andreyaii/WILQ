@@ -456,18 +456,101 @@
     min-width: 36px;
     border: 1px solid var(--line);
 }
-.nas-calendar-controls > div button {
+.nas-calendar-controls button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+.nas-calendar-controls > div:first-child button {
     padding: 0;
 }
-.nas-calendar-controls > div button:first-child svg {
+.nas-calendar-controls > div:first-child button:first-child svg {
     transform: rotate(180deg);
 }
-.nas-calendar-controls > button {
+.nas-calendar-section-header {
+    align-items: flex-start;
+}
+.nas-calendar-heading-actions {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-left: auto;
+}
+.nas-calendar-legend-control {
+    position: relative;
+    flex: 0 0 auto;
+}
+.nas-calendar-legend-toggle {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--secondary);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    font-size: 1rem;
+    font-weight: 700;
+}
+.nas-calendar-legend-toggle:hover {
+    color: var(--ink);
+    background: var(--mustard-soft);
+}
+.nas-calendar-legend-toggle:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 3px;
+}
+.nas-calendar-legend {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    z-index: 20;
+    width: min(190px, calc(100vw - 32px));
+    padding: 12px 14px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow-raised);
+    font-size: 0.8125rem;
+}
+.nas-calendar-legend ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.nas-calendar-legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.nas-calendar-legend-dot {
+    flex: 0 0 9px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+.nas-calendar-legend-dot.valid {
+    background: var(--green);
+}
+.nas-calendar-legend-dot.invalid {
+    background: var(--red);
+}
+.nas-calendar-legend-dot.pending {
+    background: var(--amber);
+}
+.nas-calendar-legend-dot.current {
+    background: var(--mustard);
 }
 @container (max-width: 430px) {
     .nas-calendar-controls strong {
         order: -1;
+        width: 100%;
+    }
+    .nas-calendar-heading-actions {
         width: 100%;
     }
 }
@@ -530,18 +613,25 @@
 .nas-calendar-booking {
     position: absolute;
     display: block;
-    padding: 5px 6px;
+    min-width: 0;
+    padding: 3px 5px;
     text-align: left;
     border-left: 3px solid currentColor;
     background: var(--amber-soft);
     color: var(--amber);
-    border-radius: 5px;
-    line-height: 1.35;
+    border-radius: 6px;
+    line-height: 1.2;
     overflow: hidden;
 }
 .nas-calendar-booking-valid {
     color: var(--green);
     background: var(--green-soft);
+}
+.nas-calendar-booking-current {
+    color: #9a6700;
+    background: var(--mustard-soft);
+    border-left: 4px solid var(--mustard);
+    box-shadow: inset 0 0 0 1px var(--mustard);
 }
 .nas-calendar-booking-completed {
     color: var(--navy);
@@ -550,17 +640,21 @@
 .nas-calendar-booking strong,
 .nas-calendar-booking span {
     display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 .nas-calendar-booking strong {
     color: var(--ink);
     font-weight: 600;
+    font-size: 0.6875rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .nas-calendar-booking span {
     position: absolute;
     visibility: hidden;
+    max-width: min(280px, 70vw);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 .nas-calendar-booking:is(:hover, :focus-visible) {
     z-index: 2;
@@ -571,6 +665,7 @@
     top: 100%;
     left: 0;
     width: max-content;
+    max-width: min(280px, 70vw);
     padding: 5px 8px;
     background: var(--navy);
     color: white;

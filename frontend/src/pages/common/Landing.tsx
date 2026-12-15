@@ -122,7 +122,7 @@ export default function Landing({
                         authNotice: {
                             type: "success",
                             message:
-                                "Account created successfully! You can now log in with your registered credentials.",
+                                "Account created successfully!",
                         },
                     },
                 });

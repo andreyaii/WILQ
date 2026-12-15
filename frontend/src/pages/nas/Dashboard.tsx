@@ -8,6 +8,8 @@ import { useAuth } from "../../context/AuthContext";
 import { type NasBooking, useNasData } from "../../context/NasDataContext";
 import { useStudentData } from "../../context/StudentDataContext";
 import { formatNasDate, formatNasTime, NasStatusBadge } from "./NasComponents";
+import CalendarStatusLegend from "./CalendarStatusLegend";
+import { layoutCalendarEvents } from "./calendarLayout";
 
 function timeRange(booking: NasBooking) {
     return [booking.startTime, booking.endTime]
@@ -36,12 +38,14 @@ function WeekCalendar({
     weekOffset,
     setWeekOffset,
     onSelect,
+    isNasView,
 }: {
     bookings: NasBooking[];
     todayKey: string;
     weekOffset: number;
     setWeekOffset: (offset: number) => void;
     onSelect: (booking: NasBooking) => void;
+    isNasView: boolean;
 }) {
     const today = new Date(`${todayKey}T00:00:00`);
     const start = new Date(today);
@@ -66,6 +70,7 @@ function WeekCalendar({
                     <button
                         type="button"
                         aria-label="Previous week"
+                        disabled={weekOffset <= 0}
                         onClick={() => setWeekOffset(weekOffset - 1)}
                     >
                         <Icon name="chevron" size={16} />
@@ -79,9 +84,6 @@ function WeekCalendar({
                     </button>
                 </div>
                 <strong aria-live="polite">{weekLabel}</strong>
-                <button type="button" onClick={() => setWeekOffset(0)}>
-                    Today
-                </button>
             </div>
             <div
                 className="nas-calendar-scroll"
@@ -118,20 +120,7 @@ function WeekCalendar({
                     </div>
                     {weekDays.map((day) => {
                         const key = dateKey(day);
-                        const dayBookings = bookings
-                            .filter((booking) => booking.date === key)
-                            .sort((a, b) =>
-                                a.startTime.localeCompare(b.startTime),
-                            );
-                        const laneEnds: string[] = [];
-                        const events = dayBookings.map((booking) => {
-                            let lane = laneEnds.findIndex(
-                                (end) => end <= booking.startTime,
-                            );
-                            if (lane === -1) lane = laneEnds.length;
-                            laneEnds[lane] = booking.endTime;
-                            return { booking, lane };
-                        });
+                        const events = layoutCalendarEvents(bookings, key);
                         return (
                             <div
                                 key={key}
@@ -146,29 +135,40 @@ function WeekCalendar({
                                         key={hour}
                                     />
                                 ))}
-                                {events.map(({ booking, lane }) => {
-                                    const [hour, minute] = booking.startTime
-                                        .split(":")
-                                        .map(Number);
-                                    const [endHour, endMinute] = booking.endTime
-                                        .split(":")
-                                        .map(Number);
-                                    const startMinutes = hour * 60 + minute;
-                                    const duration =
-                                        endHour * 60 + endMinute - startMinutes;
+                                {events.map((event) => {
+                                    const {
+                                        booking,
+                                        lane,
+                                        laneCount,
+                                        startMinutes,
+                                        endMinutes,
+                                    } = event;
+                                    const duration = endMinutes - startMinutes;
+                                    const currentlyEntertaining =
+                                        isNasView &&
+                                        (booking.sessionStatus ===
+                                            "In Progress" ||
+                                            booking.sessionStatus === "Paused");
                                     const label = [
                                         booking.groupName,
-                                        booking.status,
+                                        currentlyEntertaining
+                                            ? "In progress"
+                                            : booking.status,
                                         formatNasDate(key),
                                         timeRange(booking),
                                     ].join(", ");
+                                    const durationPercent =
+                                        (duration / (hours.length * 60)) * 100;
                                     return (
                                         <button
                                             type="button"
                                             key={booking.reference}
                                             className={
                                                 "nas-calendar-booking nas-calendar-booking-" +
-                                                booking.status.toLowerCase()
+                                                booking.status.toLowerCase() +
+                                                (currentlyEntertaining
+                                                    ? " nas-calendar-booking-current"
+                                                    : "")
                                             }
                                             aria-label={label}
                                             title={label}
@@ -181,23 +181,17 @@ function WeekCalendar({
                                                         100 +
                                                     "%",
                                                 height:
-                                                    (duration /
-                                                        (hours.length * 60)) *
-                                                        100 +
-                                                    "%",
+                                                    durationPercent + "%",
+                                                minHeight:
+                                                    `min(26px, ${durationPercent}%)`,
                                                 left:
-                                                    (lane / laneEnds.length) *
-                                                        100 +
-                                                    "%",
+                                                    `calc(${(lane / laneCount) * 100}% + 4px)`,
                                                 width:
-                                                    100 / laneEnds.length + "%",
+                                                    `calc(${100 / laneCount}% - 8px)`,
                                             }}
                                         >
                                             <strong>{booking.groupName}</strong>
-                                            <span>
-                                                {booking.status} &middot;{" "}
-                                                {timeRange(booking)}
-                                            </span>
+                                        <span>{label}</span>
                                         </button>
                                     );
                                 })}
@@ -379,9 +373,11 @@ export default function NasDashboard({
                 left.instructor.localeCompare(right.instructor) ||
                 left.reference.localeCompare(right.reference),
         )
-        .slice(0, 4);
+        .slice(0, 3);
     const calendarBookings = recent.filter(
         (booking) =>
+            booking.date >= todayKey &&
+            booking.status !== "Completed" &&
             booking.status !== "Cancelled" &&
             booking.status !== "Invalid" &&
             booking.status !== "No Show" &&
@@ -514,25 +510,38 @@ export default function NasDashboard({
                         </section>
                     </div>
                     <section className="panel">
-                        <div className="sd-line">
+                        <div className="sd-line nas-calendar-section-header">
                             <h2>Consultation bookings</h2>
-                            <div
-                                role="group"
-                                aria-label="Consultation bookings view"
-                                className="nas-view-toggle"
-                            >
-                                {(["calendar", "list"] as const).map((view) => (
-                                    <button
-                                        key={view}
-                                        type="button"
-                                        aria-pressed={submissionView === view}
-                                        onClick={() => setSubmissionView(view)}
-                                    >
-                                        {view === "calendar"
-                                            ? "Calendar"
-                                            : "List"}
-                                    </button>
-                                ))}
+                            <div className="nas-calendar-heading-actions">
+                                <div
+                                    role="group"
+                                    aria-label="Consultation bookings view"
+                                    className="nas-view-toggle"
+                                >
+                                    {(["calendar", "list"] as const).map(
+                                        (view) => (
+                                            <button
+                                                key={view}
+                                                type="button"
+                                                aria-pressed={
+                                                    submissionView === view
+                                                }
+                                                onClick={() =>
+                                                    setSubmissionView(view)
+                                                }
+                                            >
+                                                {view === "calendar"
+                                                    ? "Calendar"
+                                                    : "List"}
+                                            </button>
+                                        ),
+                                    )}
+                                </div>
+                                {submissionView === "calendar" && (
+                                    <CalendarStatusLegend
+                                        isInstructorView={instructorView}
+                                    />
+                                )}
                             </div>
                         </div>
                         {submissionView === "calendar" ? (
@@ -541,6 +550,7 @@ export default function NasDashboard({
                                 todayKey={todayKey}
                                 weekOffset={weekOffset}
                                 setWeekOffset={setWeekOffset}
+                                isNasView={!instructorView}
                                 onSelect={(booking) =>
                                     instructorView
                                         ? setSelectedBookingReference(

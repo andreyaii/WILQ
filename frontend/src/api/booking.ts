@@ -101,7 +101,8 @@ export const reviewBooking = (
     id: number,
     result: "VALID" | "INVALID",
     remarks?: string,
-) => api.post<ApiBooking>(`/nas/bookings/${id}/review`, { result, remarks });
+) => 
+    api.post<ApiBooking>(`/nas/bookings/${id}/review`, { result, remarks });
 
 export const removeBooking = (id: number, reason: string) =>
     api.delete<ApiBooking>(
