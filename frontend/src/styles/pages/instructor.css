@@ -175,7 +175,12 @@
 .instructor-page .slot-picker .session-hint {
     margin: -6px 0 16px;
 }
+.instructor-page .slot-picker .schedule-periods ul {
+    max-height: calc(4 * 60px + 3 * 8px);
+    overflow-y: auto;
+}
 .availability-row {
+    min-height: 60px;
     border: 1px solid var(--line);
     border-radius: 9px;
     padding: 9px 12px;
